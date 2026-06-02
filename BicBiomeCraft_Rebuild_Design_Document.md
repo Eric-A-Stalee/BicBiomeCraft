@@ -602,7 +602,23 @@ public record TreeDefinition(
 
 ## Part 6: Implementation Phases
 
+### Phase 0: Repository & Reference Setup
+
+> **STATUS: COMPLETE**
+>
+> - Git repo initialized
+> - Design doc frozen as original reference
+> - PoisenFox 1.7.10 cloned as reference implementation
+> - V7.0 decompiled with CFR decompiler
+
 ### Phase 1: Environment Setup & Original Analysis (Week 1-2)
+
+> **STATUS: COMPLETE**
+>
+> - V7.0 fully decompiled — 327 .java files via CFR
+> - Complete content catalog at `docs/CONTENT_CATALOG.md`
+> - 220 biome mystery solved: 165 unique IDs from 41 classes via M/MM/MS/D terrain-layer prefix registration
+> - All material stats, entity parameters, staff/projectile systems extracted
 
 **Goals:**
 - Set up Forge 1.7.10 development environment
@@ -622,6 +638,16 @@ public record TreeDefinition(
 - Version control from day one
 
 ### Phase 2: Data Layer Construction (Week 2-3)
+
+> **STATUS: COMPLETE**
+>
+> - 19 Java files in `com.bicbiomecraft.data`, zero Minecraft imports
+> - 54 BiomeDefinitions (41 active + 13 dead code completed)
+> - 8 MaterialDefinitions with exact extracted values
+> - 24 TreeDefinitions (6 colors × 4 shapes)
+> - 12 TurretDefinitions, 12 StaffDefinitions, 14 ProjectileDefinitions, 6 EntityDefinitions
+> - All records include `consolidatedFrom` provenance fields
+> - Data layer compiles standalone with `javac` — no Minecraft dependency
 
 **Goals:**
 - Build all definition records/classes (BiomeDefinition, MaterialDefinition, etc.)
@@ -708,17 +734,26 @@ Continue the pattern:
 ```
 bicbiomecraft/
 ├── src/main/java/com/bicbiomecraft/
-│   ├── data/                           # DATA LAYER - No MC imports
+│   ├── data/                           # DATA LAYER - No MC imports (Phase 2 COMPLETE)
 │   │   ├── BiomeDefinition.java
-│   │   ├── BiomeDefinitions.java       # All biome data populated
-│   │   ├── MaterialDefinition.java
-│   │   ├── MaterialDefinitions.java    # All material data populated
-│   │   ├── TreeDefinition.java
-│   │   ├── TreeDefinitions.java
-│   │   ├── ColorScheme.java
+│   │   ├── BiomeDefinitions.java       # 54 biomes (41 active + 13 dead code)
 │   │   ├── BiomeType.java
+│   │   ├── ColorScheme.java
+│   │   ├── TreeShape.java
 │   │   ├── SpecialEffect.java
-│   │   └── TreePalette.java
+│   │   ├── MaterialDefinition.java
+│   │   ├── MaterialDefinitions.java    # 8 materials, exact extracted values
+│   │   ├── TreeDefinition.java
+│   │   ├── TreeDefinitions.java        # 24 trees (6 colors × 4 shapes)
+│   │   ├── TerrainProfile.java
+│   │   ├── EntityDefinition.java
+│   │   ├── EntityDefinitions.java      # 6 entity definitions
+│   │   ├── StaffDefinition.java
+│   │   ├── StaffDefinitions.java       # 12 staff definitions
+│   │   ├── TurretDefinition.java
+│   │   ├── TurretDefinitions.java      # 12 turret definitions
+│   │   ├── ProjectileDefinition.java
+│   │   └── ProjectileDefinitions.java  # 14 projectile definitions
 │   │
 │   ├── api/                            # ABSTRACTION LAYER
 │   │   ├── IBiomeFactory.java
