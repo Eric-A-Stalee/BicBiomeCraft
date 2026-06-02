@@ -3,7 +3,8 @@ package com.bicbiomecraft.data;
 import java.util.List;
 
 /**
- * All 41 active biome behaviors consolidated from the original V7.0 mod's individual BiomeGen classes.
+ * All 54 biome behaviors consolidated from the original V7.0 mod's individual BiomeGen classes
+ * (41 active + 13 dead-code color variants completed in this rebuild).
  *
  * Original pattern: Each biome variant was a separate BiomeGen class — BiomeGenTung, BiomeGenTungDeath,
  * BiomeGenTungSForest, BiomeGenTungPillar, etc. Each class was registered at multiple height tiers
@@ -18,6 +19,9 @@ import java.util.List;
 public final class BiomeDefinitions {
 
     private BiomeDefinitions() {}
+
+    /** Count includes 13 dead-code color variants completed in this rebuild */
+    public static final int ORIGINAL_CLASS_COUNT = 54;
 
     // =====================================================================================
     // Shared terrain profile ID sets
@@ -1418,6 +1422,408 @@ public final class BiomeDefinitions {
 
 
     // =====================================================================================
+    // Dead Code — Color Variants (never registered in V7.0, completed here)
+    // =====================================================================================
+    // These 13 BiomeGen classes existed as compiled .class files in V7.0 but were never
+    // instantiated in xz.java (BiomeGenBase). They represent Color × BiomeType cross products
+    // the original author planned but never finished wiring up.
+    //
+    // In the rebuild, these are fulfilled by combining an existing BiomeType with a ColorScheme.
+    // They are listed here explicitly so every original class is accounted for.
+
+    // --- BLUE_GRASS ---
+    public static final BiomeDefinition BLUE_GRASS = new BiomeDefinition(
+        "bicbiome:blue_grass_biome",
+        "Blue Grass",
+        new String[]{"BiomeGenBlueGrass (V7.0 dead code — compiled but never registered)"},
+        BiomeType.GRASSLAND,
+        0x0000FF,           // skyColor
+        1.0f,               // temperature
+        0.5f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        14,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:blue_grass",      // surfaceBlockA
+        "bicbiome:tung_dirt",       // surfaceBlockB
+        "bicbiome:white_tree",      // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                       // monsterSpawns (inherited defaults)
+        null,                       // creatureSpawns (inherited defaults)
+        null,                       // waterCreatureSpawns (inherited defaults)
+        ColorScheme.BLUE
+    );
+
+    // --- GREEN_GRASS ---
+    public static final BiomeDefinition GREEN_GRASS = new BiomeDefinition(
+        "bicbiome:green_grass_biome",
+        "Green Grass",
+        new String[]{"BiomeGenGreenGrass (V7.0 dead code — compiled but never registered)"},
+        BiomeType.GRASSLAND,
+        0x66CC00,           // skyColor
+        1.0f,               // temperature
+        0.5f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        14,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:green_grass",     // surfaceBlockA
+        "bicbiome:tung_dirt",       // surfaceBlockB
+        "bicbiome:yellow_tree",     // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                       // monsterSpawns (inherited defaults)
+        null,                       // creatureSpawns (inherited defaults)
+        null,                       // waterCreatureSpawns (inherited defaults)
+        ColorScheme.GREEN
+    );
+
+    // --- ORANGE_GRASS ---
+    public static final BiomeDefinition ORANGE_GRASS = new BiomeDefinition(
+        "bicbiome:orange_grass_biome",
+        "Orange Grass",
+        new String[]{"BiomeGenOrangeGrass (V7.0 dead code — compiled but never registered)"},
+        BiomeType.GRASSLAND,
+        0xFF6600,           // skyColor
+        1.0f,               // temperature
+        0.5f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        14,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:orange_grass",    // surfaceBlockA
+        "bicbiome:tung_dirt",       // surfaceBlockB
+        "bicbiome:nether_tree",     // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                       // monsterSpawns (inherited defaults)
+        null,                       // creatureSpawns (inherited defaults)
+        null,                       // waterCreatureSpawns (inherited defaults)
+        ColorScheme.ORANGE
+    );
+
+    // --- PURPLE_GRASS ---
+    public static final BiomeDefinition PURPLE_GRASS = new BiomeDefinition(
+        "bicbiome:purple_grass_biome",
+        "Purple Grass",
+        new String[]{"BiomeGenPurpleGrass (V7.0 dead code — compiled but never registered)"},
+        BiomeType.GRASSLAND,
+        0xCC33FF,           // skyColor
+        1.0f,               // temperature
+        0.5f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        14,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:purple_grass",    // surfaceBlockA
+        "bicbiome:tung_dirt",       // surfaceBlockB
+        "bicbiome:purple_tree",     // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                       // monsterSpawns (inherited defaults)
+        null,                       // creatureSpawns (inherited defaults)
+        null,                       // waterCreatureSpawns (inherited defaults)
+        ColorScheme.PURPLE
+    );
+
+    // --- RED_GRASS ---
+    public static final BiomeDefinition RED_GRASS = new BiomeDefinition(
+        "bicbiome:red_grass_biome",
+        "Red Grass",
+        new String[]{"BiomeGenRedGrass (V7.0 dead code — compiled but never registered)"},
+        BiomeType.GRASSLAND,
+        0x993300,           // skyColor
+        1.0f,               // temperature
+        0.5f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        14,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:red_grass",       // surfaceBlockA
+        "bicbiome:tung_dirt",       // surfaceBlockB
+        "bicbiome:nether_tree",     // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                       // monsterSpawns (inherited defaults)
+        null,                       // creatureSpawns (inherited defaults)
+        null,                       // waterCreatureSpawns (inherited defaults)
+        ColorScheme.RED
+    );
+
+    // --- YELLOW_GRASS ---
+    public static final BiomeDefinition YELLOW_GRASS = new BiomeDefinition(
+        "bicbiome:yellow_grass_biome",
+        "Yellow Grass",
+        new String[]{"BiomeGenYellowGrass (V7.0 dead code — compiled but never registered)"},
+        BiomeType.GRASSLAND,
+        0xFFFF00,           // skyColor
+        1.0f,               // temperature
+        0.5f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        14,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:yellow_grass",    // surfaceBlockA
+        "bicbiome:tung_dirt",       // surfaceBlockB
+        "bicbiome:yellow_tree",     // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                       // monsterSpawns (inherited defaults)
+        null,                       // creatureSpawns (inherited defaults)
+        null,                       // waterCreatureSpawns (inherited defaults)
+        ColorScheme.YELLOW
+    );
+
+    // --- BLUE_JUNGLE ---
+    public static final BiomeDefinition BLUE_JUNGLE = new BiomeDefinition(
+        "bicbiome:blue_jungle",
+        "Blue Jungle",
+        new String[]{"BiomeGenBlueJungle (V7.0 dead code — compiled but never registered)"},
+        BiomeType.MEGA_JUNGLE,
+        0x0000FF,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        50,                 // reedsPerChunk (vines)
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:blue_grass",          // surfaceBlockA
+        "bicbiome:tung_dirt",           // surfaceBlockB
+        "bicbiome:white_huge_tree",     // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                           // monsterSpawns (inherited defaults)
+        NO_SPAWNS,                      // creatureSpawns
+        null,                           // waterCreatureSpawns (inherited defaults)
+        ColorScheme.BLUE
+    );
+
+    // --- GREEN_JUNGLE ---
+    public static final BiomeDefinition GREEN_JUNGLE = new BiomeDefinition(
+        "bicbiome:green_jungle",
+        "Green Jungle",
+        new String[]{"BiomeGenGreenJungle (V7.0 dead code — compiled but never registered)"},
+        BiomeType.MEGA_JUNGLE,
+        0x66CC00,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        50,                 // reedsPerChunk (vines)
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:green_grass",         // surfaceBlockA
+        "bicbiome:tung_dirt",           // surfaceBlockB
+        "bicbiome:yellow_huge_tree",    // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                           // monsterSpawns (inherited defaults)
+        NO_SPAWNS,                      // creatureSpawns
+        null,                           // waterCreatureSpawns (inherited defaults)
+        ColorScheme.GREEN
+    );
+
+    // --- ORANGE_JUNGLE ---
+    public static final BiomeDefinition ORANGE_JUNGLE = new BiomeDefinition(
+        "bicbiome:orange_jungle",
+        "Orange Jungle",
+        new String[]{"BiomeGenOrangeJungle (V7.0 dead code — compiled but never registered)"},
+        BiomeType.MEGA_JUNGLE,
+        0xFF6600,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        50,                 // reedsPerChunk (vines)
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:orange_grass",        // surfaceBlockA
+        "bicbiome:tung_dirt",           // surfaceBlockB
+        "bicbiome:nether_huge_tree",    // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                           // monsterSpawns (inherited defaults)
+        NO_SPAWNS,                      // creatureSpawns
+        null,                           // waterCreatureSpawns (inherited defaults)
+        ColorScheme.ORANGE
+    );
+
+    // --- PURPLE_JUNGLE ---
+    public static final BiomeDefinition PURPLE_JUNGLE = new BiomeDefinition(
+        "bicbiome:purple_jungle",
+        "Purple Jungle",
+        new String[]{"BiomeGenPurpleJungle (V7.0 dead code — compiled but never registered)"},
+        BiomeType.MEGA_JUNGLE,
+        0xCC33FF,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        50,                 // reedsPerChunk (vines)
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:purple_grass",        // surfaceBlockA
+        "bicbiome:tung_dirt",           // surfaceBlockB
+        "bicbiome:purple_huge_tree",    // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                           // monsterSpawns (inherited defaults)
+        NO_SPAWNS,                      // creatureSpawns
+        null,                           // waterCreatureSpawns (inherited defaults)
+        ColorScheme.PURPLE
+    );
+
+    // --- RED_JUNGLE ---
+    public static final BiomeDefinition RED_JUNGLE = new BiomeDefinition(
+        "bicbiome:red_jungle",
+        "Red Jungle",
+        new String[]{"BiomeGenRedJungle (V7.0 dead code — compiled but never registered)"},
+        BiomeType.MEGA_JUNGLE,
+        0x993300,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        50,                 // reedsPerChunk (vines)
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:red_grass",           // surfaceBlockA
+        "bicbiome:tung_dirt",           // surfaceBlockB
+        "bicbiome:nether_huge_tree",    // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                           // monsterSpawns (inherited defaults)
+        NO_SPAWNS,                      // creatureSpawns
+        null,                           // waterCreatureSpawns (inherited defaults)
+        ColorScheme.RED
+    );
+
+    // --- YELLOW_JUNGLE ---
+    public static final BiomeDefinition YELLOW_JUNGLE = new BiomeDefinition(
+        "bicbiome:yellow_jungle",
+        "Yellow Jungle",
+        new String[]{"BiomeGenYellowJungle (V7.0 dead code — compiled but never registered)"},
+        BiomeType.MEGA_JUNGLE,
+        0xFFFF00,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        50,                 // reedsPerChunk (vines)
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:yellow_grass",        // surfaceBlockA
+        "bicbiome:tung_dirt",           // surfaceBlockB
+        "bicbiome:yellow_huge_tree",    // treeGeneratorId
+        ALL_7_PROFILES,
+        null,                           // monsterSpawns (inherited defaults)
+        NO_SPAWNS,                      // creatureSpawns
+        null,                           // waterCreatureSpawns (inherited defaults)
+        ColorScheme.YELLOW
+    );
+
+    // --- DEAD_CODE_SWAMP ---
+    // BiomeGenSwamp: white sky, tung_grass surface, vanilla swamp trees.
+    public static final BiomeDefinition DEAD_CODE_SWAMP = new BiomeDefinition(
+        "bicbiome:dead_code_swamp",
+        "Swamp (Dead Code)",
+        new String[]{"BiomeGenSwamp (V7.0 dead code — compiled but never registered)"},
+        BiomeType.SWAMP,
+        0xFFFFFF,           // skyColor
+        1.0f,               // temperature
+        0.5f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        0,                  // treesPerChunk (vanilla swamp tree logic)
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",      // surfaceBlockA
+        "bicbiome:tung_dirt",       // surfaceBlockB
+        null,                       // treeGeneratorId (vanilla swamp tree)
+        ALL_7_PROFILES,
+        null,                       // monsterSpawns (inherited defaults)
+        null,                       // creatureSpawns (inherited defaults)
+        null,                       // waterCreatureSpawns (inherited defaults)
+        ColorScheme.TUNG
+    );
+
+
+    // =====================================================================================
     //  ALL DEFINITIONS — master array for iteration
     // =====================================================================================
 
@@ -1448,7 +1854,11 @@ public final class BiomeDefinitions {
         PURPLE_PILLAR, WHITE_PILLAR, YELLOW_PILLAR,
         // Geometric — Triangle
         TUNG_TRIANGLE, NETHER_TRIANGLE, GLASS_TRIANGLE,
-        PURPLE_TRIANGLE, WHITE_TRIANGLE, YELLOW_TRIANGLE
+        PURPLE_TRIANGLE, WHITE_TRIANGLE, YELLOW_TRIANGLE,
+        // Dead Code — Color Variants (V7.0 compiled but never registered; 13 entries)
+        BLUE_GRASS, GREEN_GRASS, ORANGE_GRASS, PURPLE_GRASS, RED_GRASS, YELLOW_GRASS,
+        BLUE_JUNGLE, GREEN_JUNGLE, ORANGE_JUNGLE, PURPLE_JUNGLE, RED_JUNGLE, YELLOW_JUNGLE,
+        DEAD_CODE_SWAMP
     };
 
     /**
