@@ -1,17 +1,60 @@
 package com.bicbiomecraft.data;
 
-public record TreeDefinition(
-    String id,
-    String displayName,
-    String[] consolidatedFrom,
-    String logBlockId,
-    String leafBlockId,
-    String saplingId,
-    String hugeSaplingId,
-    int minHeight,
-    int maxHeight,
-    int leafRadius,
-    TreeShape shape,
-    boolean hasVines,
-    float branchChance
-) {}
+public final class TreeDefinition {
+    private final String id;
+    private final String displayName;
+    private final String[] consolidatedFrom;
+    private final String logBlockId;
+    private final String leafBlockId;
+    private final String saplingId;
+    private final String hugeSaplingId;
+    private final int minHeight;
+    private final int maxHeight;
+    private final int leafRadius;
+    private final TreeShape shape;
+    private final boolean hasVines;
+    private final float branchChance;
+
+    public TreeDefinition(
+            String id,
+            String displayName,
+            String[] consolidatedFrom,
+            String logBlockId,
+            String leafBlockId,
+            String saplingId,
+            String hugeSaplingId,
+            int minHeight,
+            int maxHeight,
+            int leafRadius,
+            TreeShape shape,
+            boolean hasVines,
+            float branchChance) {
+        this.id = id;
+        this.displayName = displayName;
+        this.consolidatedFrom = consolidatedFrom;
+        this.logBlockId = logBlockId;
+        this.leafBlockId = leafBlockId;
+        this.saplingId = saplingId;
+        this.hugeSaplingId = hugeSaplingId;
+        this.minHeight = minHeight;
+        this.maxHeight = maxHeight;
+        this.leafRadius = leafRadius;
+        this.shape = shape;
+        this.hasVines = hasVines;
+        this.branchChance = branchChance;
+    }
+
+    public String id() { return id; }
+    public String displayName() { return displayName; }
+    public String[] consolidatedFrom() { return consolidatedFrom; }
+    public String logBlockId() { return logBlockId; }
+    public String leafBlockId() { return leafBlockId; }
+    public String saplingId() { return saplingId; }
+    public String hugeSaplingId() { return hugeSaplingId; }
+    public int minHeight() { return minHeight; }
+    public int maxHeight() { return maxHeight; }
+    public int leafRadius() { return leafRadius; }
+    public TreeShape shape() { return shape; }
+    public boolean hasVines() { return hasVines; }
+    public float branchChance() { return branchChance; }
+}

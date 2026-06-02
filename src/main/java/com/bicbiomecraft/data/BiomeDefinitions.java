@@ -1,5 +1,7 @@
 package com.bicbiomecraft.data;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -44,22 +46,22 @@ public final class BiomeDefinitions {
     // =====================================================================================
 
     /** Standard Tung biome monster spawns — used by most overworld biomes */
-    private static final List<BiomeDefinition.SpawnEntry> TUNG_MONSTERS = List.of(
+    private static final List<BiomeDefinition.SpawnEntry> TUNG_MONSTERS = Collections.unmodifiableList(Arrays.asList(
         new BiomeDefinition.SpawnEntry("bicbiome:tung_soul_eater", 2, 4, 4),
         new BiomeDefinition.SpawnEntry("bicbiome:tung_monster", 2, 4, 4)
-    );
+    ));
 
     /** Nether/Death biome monster spawns */
-    private static final List<BiomeDefinition.SpawnEntry> DEATH_MONSTERS = List.of(
+    private static final List<BiomeDefinition.SpawnEntry> DEATH_MONSTERS = Collections.unmodifiableList(Arrays.asList(
         new BiomeDefinition.SpawnEntry("minecraft:zombie_pigman", 5, 4, 4),
         new BiomeDefinition.SpawnEntry("minecraft:ghast", 5, 4, 4),
         new BiomeDefinition.SpawnEntry("minecraft:magma_cube", 2, 4, 4),
         new BiomeDefinition.SpawnEntry("bicbiome:tung_soul_eater", 2, 4, 4),
         new BiomeDefinition.SpawnEntry("bicbiome:tung_monster", 2, 4, 4)
-    );
+    ));
 
     /** Empty spawn lists — used when biome clears a category */
-    private static final List<BiomeDefinition.SpawnEntry> NO_SPAWNS = List.of();
+    private static final List<BiomeDefinition.SpawnEntry> NO_SPAWNS = Collections.<BiomeDefinition.SpawnEntry>emptyList();
 
 
     // =====================================================================================
