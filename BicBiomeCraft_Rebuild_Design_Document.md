@@ -22,12 +22,16 @@ The original BicBiomeCraft exists as compiled `.class` files in archived release
 
 **Scale of Content:**
 - 326 total classes in the mod
-- 54 biome classes (BiomeGen*)
+- 54 biome classes (BiomeGen*): 41 active + 13 dead-code (never registered)
 - 89 item classes (Item*)
 - 54 block classes (Block*)
 - 52 entity classes (Entity*)
 - Multiple world generators (WorldGen*)
 - Rendering classes (Render*)
+
+**Biome ID Reality Check:**
+
+V7.0 registered **165 unique biome IDs** by repeating each active biome class across M/MM/MS/D terrain-layer prefixes — the same class instance at multiple IDs with different height parameters. The "220+" marketing claim counted all array slots including these prefix duplicates. The actual number of unique visual biome types was ~41. The 13 dead-code BiomeGen classes (see "Completing the Dead Code" in Part 3) were compiled into the mod but never wired into the registration arrays.
 
 **Architecture Pattern: Enumeration by Copy-Paste**
 
@@ -144,6 +148,39 @@ The original mod conflates two different kinds of variation:
 The original mod treats both as the same kind of variation (separate classes), but they should be handled completely differently:
 - Behavioral variation → Different code (BiomeType implementations)
 - Cosmetic variation → Different data (parameters, potentially runtime-derived)
+
+### TerrainProfile: The Third Axis
+
+The original mod had THREE axes of variation, not two. In addition to behavioral and cosmetic variation, V7.0 used a terrain layering system where the same biome class was registered at multiple IDs with different depth/height parameters:
+
+| Prefix | Base Height | Height Variation | Purpose |
+|--------|------------|-----------------|---------|
+| (none) | 0.1 | 0.3 | Standard surface terrain |
+| M | 6.0 | 7.0 | Extreme height / elevated variant |
+| MM | 0.2 | 1.7 | Rolling hills variant |
+| MS | 0.1 | 0.8 | Shallow / gentle variant |
+| D, MD, MSD | various | various | Additional terrain diversity |
+
+This can be captured as a TerrainProfile parameter in BiomeDefinition:
+
+```java
+public record TerrainProfile(
+    String id,           // "surface", "elevated", "hills", "shallow"
+    float baseHeight,
+    float heightVariation,
+    String displaySuffix  // appended to biome name: "Tung Forest Hills"
+) {}
+```
+
+Each BiomeDefinition can specify which TerrainProfiles it should be registered with. The registration system creates one biome ID per (BiomeType × TerrainProfile) combination. This replaces the M/MM/MS/D prefix multiplication with clean data.
+
+Standard profiles used by most biomes:
+- SURFACE(0.1, 0.3)
+- ELEVATED(6.0, 7.0)
+- HILLS(0.2, 1.7)
+- SHALLOW(0.1, 0.8)
+
+This means the rebuild will register more biome IDs than the design doc originally planned (~15-20), but still far fewer than V7.0's 165. Approximately: 10-15 behavioral types × 4 terrain profiles = 40-60 biome IDs, well within the 256 limit.
 
 ### The Three-Layer Architecture
 
@@ -341,6 +378,14 @@ public class JungleBehavior implements IBiomeBehavior {
 
 **Result**: The grass color blends smoothly based on position noise. The trees are discretely colored (you can't blend block textures), but they follow the same noise pattern, so "blue zones" have blue-ish trees and "green zones" have green-ish trees. The visual effect is coherent variation without hard biome boundaries.
 
+### Completing the Dead Code
+
+The original mod had 13 BiomeGen classes that were compiled but never registered: BiomeGenBlueGrass, BiomeGenGreenGrass, BiomeGenOrangeGrass, BiomeGenPurpleGrass, BiomeGenRedGrass, BiomeGenYellowGrass, BiomeGenBlueJungle, BiomeGenGreenJungle, BiomeGenOrangeJungle, BiomeGenPurpleJungle, BiomeGenRedJungle, BiomeGenYellowJungle, and BiomeGenSwamp. These are clearly intended as color × biome-type cross products that were never wired up.
+
+In the rebuild, these don't need to be separate classes at all — they're exactly what the ChromaticColorProvider handles automatically. By using position-derived color noise, we get not just these 13 variants but infinite smooth color variation across all biome types. The dead code becomes a design validation: the original author wanted this content, our architecture delivers it inherently.
+
+BiomeGenSwamp is a special case: it exists as dead code alongside the active BiomeGenTungGSwamp, suggesting the author intended a generic swamp at some point. The rebuild captures this as `BiomeType.SWAMP` with a default color scheme, making the intent explicit.
+
 ### Material System: Parameterized Items
 
 For materials, the behavioral axis is the item category (sword, pickaxe, helmet, etc.) and the parametric axis is the material (Harmura, Skinkium, etc.).
@@ -465,9 +510,14 @@ Based on the original mod's class files, here's the proposed decomposition:
 
 ### Proposed Biome Registration
 
-Instead of 54 biomes, we register ~15-20:
+Each behavioral biome type gets registered with multiple terrain profiles. With 10-15 behavioral types and 4 standard terrain profiles, the total comes to approximately 40-60 biome IDs — compared to V7.0's 165 registered IDs (and the "220+" marketing claim that counted all array slots including prefix duplicates). Still well within the 256-ID limit.
+
+Note: the dead-code color variants (Blue/Green/Orange/Purple/Red/Yellow Grass and Jungle) will be implemented through the ChromaticColorProvider system — completing content the original author planned but never finished (see "Completing the Dead Code" below).
 
 ```
+// Each entry below is registered once per terrain profile (SURFACE, ELEVATED, HILLS, SHALLOW)
+// e.g. bicbiome:chromatic_grassland, bicbiome:chromatic_grassland_elevated, etc.
+
 bicbiome:chromatic_grassland     (BiomeType.GRASSLAND, ColorScheme.CHROMATIC)
 bicbiome:chromatic_jungle        (BiomeType.JUNGLE, ColorScheme.CHROMATIC)
 bicbiome:chromatic_jungle_huge   (BiomeType.JUNGLE_HUGE, ColorScheme.CHROMATIC)
@@ -483,7 +533,7 @@ bicbiome:death_lands             (BiomeType.SPECIAL_DEATH, ColorScheme.DEAD)
 // etc.
 ```
 
-The player experiences the same visual diversity (seeing blue, green, red, purple, etc. variants) but we use ~15 biome IDs instead of 54. The "220 biomes" marketing claim becomes "15 biomes with infinite color variation."
+The player experiences the same visual diversity (seeing blue, green, red, purple, etc. variants across varying terrain heights) but we use ~40-60 biome IDs instead of 165. The "220 biomes" marketing claim becomes "~12 biome types × 4 terrain profiles with infinite color variation."
 
 ---
 

@@ -1,0 +1,160 @@
+BicBiomeCraft V7.0 Biome Registration Analysis Report
+=====================================================
+
+## Summary
+
+The BicBiomeCraft V7.0 mod contains extensive custom biome registration code. All biomes are registered in a single obfuscated Minecraft class file that has been modified by the mod.
+
+## Key Files
+
+1. **Biome Registry Class (Root Level, Obfuscated)**
+   - File: /run/media/eas/DATA/Games/NXT/BicBiomeCraft/BicBiomesCraft7.0-Client&Server/Client&Server Classes/xz.class
+   - Decompiled to: /run/media/eas/DATA/Games/NXT/BicBiomeCraft/decompiled/v7.0/obfuscated/xz.java
+   - This is the vanilla Minecraft BiomeGenBase class that has been EXTENDED with custom BicBiomeCraft biomes
+
+2. **Biome Decorator for Custom Biomes**
+   - File: BiomeDecoratorBicBiome.class (Root level)
+   - Decompiled to: /run/media/eas/DATA/Games/NXT/BicBiomeCraft/decompiled/v7.0/BiomeDecoratorBicBiome.java
+   - Custom biome decorator extending vanilla functionality
+
+3. **Custom Biome Implementations**
+   - Located in: /run/media/eas/DATA/Games/NXT/BicBiomeCraft/decompiled/v7.0/tungmod2/common/
+   - 55+ BiomeGen*.java files containing specific biome implementations
+
+4. **World Generation**
+   - File: mod_tungGeneration.java
+   - Handles ore and structure generation based on biome type
+
+## Biome Registration Details
+
+All biomes are registered as public static final fields in the xz class (Minecraft's BiomeGenBase).
+
+### Registration Pattern:
+```java
+public static final xz BIOME_NAME = new BiomeGenXXX(ID).b(COLOR).a("Display Name").a(temperature, humidity).b(baseHeight, heightVariation);
+```
+
+Where:
+- ID: Integer biome ID (30-164)
+- b(COLOR): Biome color in hex
+- a("name"): Display name
+- a(temp, humid): Temperature and humidity settings
+- b(base, var): Base height and height variation
+
+### Total Biomes Registered: ~110+ custom biomes
+
+Categories include:
+1. **Tung Biomes** (IDs 30-51): Base Tung variants with different terrain types
+2. **Tung Death Biomes** (IDs 139-142): Dark/death-themed variations
+3. **Mountain/Terrain Variants (M-prefix)** (IDs 52-73): Mountain versions of Tung biomes
+4. **Secondary Terrain (MS-prefix)** (IDs 110-138): Smaller/secondary variants
+5. **Special Biomes (S-prefix)** (IDs 143-152): Snow, jungle, forest variants
+6. **Jungle Variants (T-prefix)** (IDs 153-164, 159-164): Tree and jungle variants
+7. **Desert/Plains Variants (D-prefix)** (IDs 110-131): Desert and plains variations
+8. **Mixed Variants (MD-prefix)** (IDs 110-349): Combinations of different terrain types
+
+## Key Biome Classes Used
+
+The biomes use the following implementations:
+- BiomeGenTung: Main Tung biome type (extends xz)
+- BiomeGenTungeadow: Meadow variant
+- BiomeGenTungRainforest: Rainforest variant
+- BiomeGenTungFIsland: Forest Island variant
+- BiomeGenTungFHills: Forest Hills variant
+- BiomeGenTungATWoods: Ancient Tree Woods variant
+- BiomeGenTungGlass: Glass/Glacier variant
+- BiomeGenTungTMountain: Mountain variant
+- BiomeGenTungDMountain: Dark Mountain variant
+- BiomeGenTungBTForest: Bright Tree Forest variant
+- BiomeGenTungGSwamp: Swamp variant
+- BiomeGenTungJungle: Jungle variant
+- BiomeGenTungSland: Sand Land variant
+- BiomeGenTungSeharra: Savanna variant
+- BiomeGenTungGHills: Great Hills variant
+- BiomeGenTungWland: Waste Land variant
+- BiomeGenTungSForest: Special Forest variant
+- BiomeGenTungDeath: Death/Hell variant
+- Plus variants for: Glass (Pillar/Triangle), Nether, Purple, White, Yellow biomes
+
+## Decorator System
+
+BiomeDecoratorBicBiome extends vanilla BiomeDecorator with custom ore generation:
+- Custom ore types: Wawokinium, BicBoinium, Skinkium, Harmura, Whlopmore, Crevbura, Penoium
+- Custom plants: Yamariki, hamuraika, sajamila, reyuki, Moss, Moss2
+- Custom structures: Cloud formations (CL, RCL, PCL)
+- Depth customization per biome
+
+## World Generation Integration
+
+mod_tungGeneration.java handles:
+1. Ore generation based on biome type
+2. Structure placement (clouds, moss patches)
+3. Biome-specific spawning rules
+4. Tree generation rules per biome
+
+Key generation features:
+- Conditional ore generation based on BiomeGen instanceof checks
+- Death/Nether biomes get special ore distributions
+- Temperature-based flora generation
+- Height-based structure generation
+
+## Technical Architecture
+
+The mod follows this hierarchy:
+```
+xz (BiomeGenBase) [MODIFIED VANILLA CLASS]
+├── yan (vanilla biome implementations)
+├── BiomeGenTung (custom Tung biome)
+│   ├── Multiple color/terrain variants
+│   └── Uses BiomeDecoratorBicBiome
+├── BiomeGenTungeadow
+├── BiomeGenTungRainforest
+├── BiomeGenTungFIsland
+└── [50+ other custom biome implementations]
+```
+
+Each custom biome:
+1. Registers as static field in xz
+2. Assigns biome ID (30-164)
+3. Sets color, temperature, humidity
+4. Uses BiomeDecoratorBicBiome for decoration
+5. Implements entity spawning (TungMonster, EntityTungSoulEater, etc.)
+
+## Biome IDs
+
+Standard Minecraft IDs (0-29) remain unchanged.
+Custom mod IDs: 30-164
+- 30-51: Base Tung variants
+- 52-73: Mountain Tung variants  
+- 74-109: Specialized variants
+- 110-138: Secondary terrain variants
+- 139-142: Death biome variants
+- 143-152: Special S-prefix biomes
+- 153-158: T-prefix jungle variants
+- 159-164: MM/Mountain-Mountain variants (some ID conflicts/reuse)
+
+## Findings
+
+1. **Extensive Biome System**: The mod adds 110+ custom biomes with systematic naming (prefixes like M, MM, MS, D, MD, etc.)
+
+2. **Modular Design**: Uses base BiomeGenTung class with minimal changes per variant, mainly changing:
+   - Temperature/humidity
+   - Base height/variation
+   - Color values
+   - Display names
+
+3. **Integrated Generation**: All biome-specific features (ore, plants, structures) are integrated through:
+   - BiomeDecoratorBicBiome
+   - mod_tungGeneration conditional generation
+
+4. **Spawn Integration**: Entities (TungMonster, TungSoulEater) spawn in specific biomes via ModLoader.addSpawn()
+
+5. **Vanilla Class Modification**: The xz class (BiomeGenBase) has been directly modified to include all custom biome static fields, allowing seamless integration with vanilla Minecraft biome systems.
+
+## File Locations
+
+Main decompiled files:
+- /run/media/eas/DATA/Games/NXT/BicBiomeCraft/decompiled/v7.0/obfuscated/xz.java (Main biome registry - 1100+ lines)
+- /run/media/eas/DATA/Games/NXT/BicBiomeCraft/decompiled/v7.0/BiomeDecoratorBicBiome.java
+- /run/media/eas/DATA/Games/NXT/BicBiomeCraft/decompiled/v7.0/tungmod2/common/BiomeGen*.java (55 biome implementations)
+- /run/media/eas/DATA/Games/NXT/BicBiomeCraft/decompiled/v7.0/tungmod2/common/mod_tungGeneration.java
