@@ -1,0 +1,1487 @@
+package com.bicbiomecraft.data;
+
+import java.util.List;
+
+/**
+ * All 41 active biome behaviors consolidated from the original V7.0 mod's individual BiomeGen classes.
+ *
+ * Original pattern: Each biome variant was a separate BiomeGen class — BiomeGenTung, BiomeGenTungDeath,
+ * BiomeGenTungSForest, BiomeGenTungPillar, etc. Each class was registered at multiple height tiers
+ * (surface, hills, shallow, elevated, deep, rolling, gentle) via the M/MM/MS/D/MD/MSD prefix system,
+ * producing hundreds of unique biome registrations from ~41 behavioral templates.
+ *
+ * Consolidated here into parameterized BiomeDefinition records organized by behavioral archetype.
+ * Cosmetic variation (color palette, tree type) is parameterized; terrain tiers are referenced by ID.
+ *
+ * Values extracted from: BiomeGen*.java (V7.0 decompile, xz.java base class)
+ */
+public final class BiomeDefinitions {
+
+    private BiomeDefinitions() {}
+
+    // =====================================================================================
+    // Shared terrain profile ID sets
+    // =====================================================================================
+
+    private static final String[] ALL_7_PROFILES = {
+        "surface", "hills", "shallow", "elevated", "deep", "rolling", "gentle"
+    };
+
+    private static final String[] FIRST_5_PROFILES = {
+        "surface", "hills", "shallow", "elevated", "deep"
+    };
+
+    private static final String[] FIRST_2_PROFILES = {
+        "surface", "hills"
+    };
+
+    // =====================================================================================
+    // Shared spawn lists
+    // =====================================================================================
+
+    /** Standard Tung biome monster spawns — used by most overworld biomes */
+    private static final List<BiomeDefinition.SpawnEntry> TUNG_MONSTERS = List.of(
+        new BiomeDefinition.SpawnEntry("bicbiome:tung_soul_eater", 2, 4, 4),
+        new BiomeDefinition.SpawnEntry("bicbiome:tung_monster", 2, 4, 4)
+    );
+
+    /** Nether/Death biome monster spawns */
+    private static final List<BiomeDefinition.SpawnEntry> DEATH_MONSTERS = List.of(
+        new BiomeDefinition.SpawnEntry("minecraft:zombie_pigman", 5, 4, 4),
+        new BiomeDefinition.SpawnEntry("minecraft:ghast", 5, 4, 4),
+        new BiomeDefinition.SpawnEntry("minecraft:magma_cube", 2, 4, 4),
+        new BiomeDefinition.SpawnEntry("bicbiome:tung_soul_eater", 2, 4, 4),
+        new BiomeDefinition.SpawnEntry("bicbiome:tung_monster", 2, 4, 4)
+    );
+
+    /** Empty spawn lists — used when biome clears a category */
+    private static final List<BiomeDefinition.SpawnEntry> NO_SPAWNS = List.of();
+
+
+    // =====================================================================================
+    //  GRASSLAND / OPEN LAND ARCHETYPES
+    // =====================================================================================
+
+    // --- TUNG_BASE ---
+    // Consolidated from: BiomeGenTung (IDs 30-35 × 7 tiers = ~42 registrations)
+    // The base Tung biome — the mod's signature terrain. Six climate variants (Desert/Forest/Hot/Cold/
+    // DaFuck/base) differ only in temperature and rainfall; in our architecture these become climate
+    // parameters applied to the same definition at registration time.
+    // skyColor=0x99FFFF, surfaceA=tung_grass, surfaceB=tung_dirt, clears creature/waterCreature spawns
+    public static final BiomeDefinition TUNG_BASE = new BiomeDefinition(
+        "bicbiome:tung_base",
+        "Tung",
+        new String[]{"BiomeGenTung", "BiomeGenTungDesert", "BiomeGenTungForest",
+                      "BiomeGenTungHot", "BiomeGenTungCold", "BiomeGenTungDaFuck"},
+        BiomeType.GRASSLAND,
+        0x99FFFF,           // skyColor
+        1.0f,               // temperature (base variant; Desert=2.0, Hot=2.0, Cold=0.0, DaFuck=0.4, Forest=0.7)
+        0.5f,               // rainfall (base variant; Desert=0.0, Hot=0.0, Cold=0.5, DaFuck=0.6, Forest=0.8)
+        false,              // enableSnow
+        false,              // disableRain
+        0,                  // treesPerChunk (default)
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",  // surfaceBlockA
+        "bicbiome:tung_dirt",   // surfaceBlockB
+        null,                   // treeGeneratorId (default/vanilla)
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,              // creatureSpawns (cleared)
+        NO_SPAWNS,              // waterCreatureSpawns (cleared)
+        ColorScheme.TUNG
+    );
+
+    // --- TUNG_MEADOW ---
+    // Consolidated from: BiomeGenTungeadow (IDs 36 × 7 tiers)
+    // Lush meadow with high flowers and grass, no trees. Deep green sky.
+    public static final BiomeDefinition TUNG_MEADOW = new BiomeDefinition(
+        "bicbiome:tung_meadow",
+        "Tung Meadow",
+        new String[]{"BiomeGenTungeadow"},
+        BiomeType.MEADOW,
+        0x006600,           // skyColor
+        2.3f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        -1,                 // treesPerChunk (none)
+        9,                  // flowersPerChunk
+        12,                 // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.TUNG
+    );
+
+    // --- TUNG_SLAND ---
+    // Consolidated from: BiomeGenTungSland (IDs 47 × 7 tiers)
+    // Barren red-sky wasteland — virtually no vegetation.
+    public static final BiomeDefinition TUNG_SLAND = new BiomeDefinition(
+        "bicbiome:tung_sland",
+        "Tung Sland",
+        new String[]{"BiomeGenTungSland"},
+        BiomeType.GRASSLAND,
+        0xFF0000,           // skyColor
+        0.4f,               // temperature
+        0.6f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        -999,               // treesPerChunk (none)
+        3,                  // flowersPerChunk
+        -999,               // grassPerChunk (none)
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.TUNG
+    );
+
+    // --- TUNG_SAVANNA ---
+    // Consolidated from: BiomeGenTungSeharra (IDs 48 × 7 tiers)
+    // Dry savanna — high grass, almost no flowers, rain disabled. Dark red sky.
+    public static final BiomeDefinition TUNG_SAVANNA = new BiomeDefinition(
+        "bicbiome:tung_savanna",
+        "Tung Savanna",
+        new String[]{"BiomeGenTungSeharra"},
+        BiomeType.SAVANNA,
+        0x990000,           // skyColor
+        2.0f,               // temperature
+        0.0f,               // rainfall
+        false,              // enableSnow
+        true,               // disableRain
+        -999,               // treesPerChunk (none)
+        1,                  // flowersPerChunk
+        17,                 // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.TUNG
+    );
+
+    // --- TUNG_GHILLS ---
+    // Consolidated from: BiomeGenTungGHills (IDs 49 × 7 tiers)
+    // Gentle hills with orange sky — minimal vegetation override.
+    public static final BiomeDefinition TUNG_GHILLS = new BiomeDefinition(
+        "bicbiome:tung_ghills",
+        "Tung Green Hills",
+        new String[]{"BiomeGenTungGHills"},
+        BiomeType.HILLS,
+        0xFF6600,           // skyColor
+        0.9f,               // temperature
+        1.4f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        0,                  // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.ORANGE
+    );
+
+
+    // =====================================================================================
+    //  FOREST ARCHETYPES
+    // =====================================================================================
+
+    // --- TUNG_SFOREST ---
+    // Consolidated from: BiomeGenTungSForest (IDs 51 × 7 tiers)
+    // Snowy white-tree forest with blue sky. Always generates white trees.
+    public static final BiomeDefinition TUNG_SFOREST = new BiomeDefinition(
+        "bicbiome:tung_sforest",
+        "Tung Snow Forest",
+        new String[]{"BiomeGenTungSForest"},
+        BiomeType.FOREST,
+        0x0033FF,           // skyColor
+        0.0f,               // temperature
+        0.5f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        1,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:white_tree",  // treeGeneratorId — always white trees
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.WHITE
+    );
+
+    // --- TUNG_BTFOREST ---
+    // Consolidated from: BiomeGenTungBTForest (IDs 44 × 7 tiers)
+    // Dense purple-sky forest.
+    public static final BiomeDefinition TUNG_BTFOREST = new BiomeDefinition(
+        "bicbiome:tung_btforest",
+        "Tung BT Forest",
+        new String[]{"BiomeGenTungBTForest"},
+        BiomeType.FOREST,
+        0x9900FF,           // skyColor
+        1.0f,               // temperature
+        0.9f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        7,                  // treesPerChunk
+        0,                  // flowersPerChunk
+        1,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId (default)
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.PURPLE
+    );
+
+    // --- TUNG_ATWOODS ---
+    // Consolidated from: BiomeGenTungATWoods (IDs 40 × 7 tiers)
+    // Warm, dry woodland with green sky.
+    public static final BiomeDefinition TUNG_ATWOODS = new BiomeDefinition(
+        "bicbiome:tung_atwoods",
+        "Tung AT Woods",
+        new String[]{"BiomeGenTungATWoods"},
+        BiomeType.FOREST,
+        0x00CC00,           // skyColor
+        2.0f,               // temperature
+        0.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        9,                  // treesPerChunk
+        0,                  // flowersPerChunk
+        6,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.GREEN
+    );
+
+    // --- TUNG_FHILLS ---
+    // Consolidated from: BiomeGenTungFHills (IDs 39 × 7 tiers)
+    // Forested hills with magenta sky.
+    public static final BiomeDefinition TUNG_FHILLS = new BiomeDefinition(
+        "bicbiome:tung_fhills",
+        "Tung Forested Hills",
+        new String[]{"BiomeGenTungFHills"},
+        BiomeType.FOREST,
+        0x993399,           // skyColor
+        0.8f,               // temperature
+        1.2f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        7,                  // treesPerChunk
+        1,                  // flowersPerChunk
+        5,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.PURPLE
+    );
+
+    // --- TUNG_GLACIER ---
+    // Consolidated from: BiomeGenTungGlass (IDs 41 × 7 tiers)
+    // Surreal glass/bookshelf landscape with glass trees. Blue sky.
+    public static final BiomeDefinition TUNG_GLACIER = new BiomeDefinition(
+        "bicbiome:tung_glacier",
+        "Tung Glacier",
+        new String[]{"BiomeGenTungGlass"},
+        BiomeType.GLACIER,
+        0x0033FF,           // skyColor
+        0.0f,               // temperature
+        0.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        20,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "minecraft:glass",      // surfaceBlockA
+        "minecraft:bookshelf",  // surfaceBlockB
+        "bicbiome:glass_tree",  // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.GLASS
+    );
+
+    // --- SYELLOW_FOREST ---
+    // Consolidated from: BiomeGenSYellowForest (IDs 144 × 2 tiers)
+    // Yellow-themed forest, 2-tier variant.
+    public static final BiomeDefinition SYELLOW_FOREST = new BiomeDefinition(
+        "bicbiome:syellow_forest",
+        "Yellow Forest",
+        new String[]{"BiomeGenSYellowForest"},
+        BiomeType.FOREST,
+        0x00FFFF,           // skyColor (0xFFFF = 0x00FFFF)
+        0.9f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId (default)
+        FIRST_2_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.YELLOW
+    );
+
+    // --- SWINTER ---
+    // Consolidated from: BiomeGenSWinter (IDs 145 × 2 tiers)
+    // Winter forest with white trees. Purple sky.
+    public static final BiomeDefinition SWINTER = new BiomeDefinition(
+        "bicbiome:swinter",
+        "Winter Forest",
+        new String[]{"BiomeGenSWinter"},
+        BiomeType.WINTER,
+        0x9900FF,           // skyColor
+        0.8f,               // temperature
+        0.9f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        7,                  // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:white_tree",  // treeGeneratorId
+        FIRST_2_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.WHITE
+    );
+
+
+    // =====================================================================================
+    //  HILLS / MOUNTAIN ARCHETYPES
+    // =====================================================================================
+
+    // --- TUNG_TMOUNTAIN ---
+    // Consolidated from: BiomeGenTungTMountain (IDs 42 × 7 tiers)
+    // Tung mountain with magenta sky, dense trees.
+    public static final BiomeDefinition TUNG_TMOUNTAIN = new BiomeDefinition(
+        "bicbiome:tung_tmountain",
+        "Tung Mountain",
+        new String[]{"BiomeGenTungTMountain"},
+        BiomeType.MOUNTAIN,
+        0xFF00FF,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        1,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.TUNG
+    );
+
+    // --- TUNG_DMOUNTAIN ---
+    // Consolidated from: BiomeGenTungDMountain (IDs 43 × 7 tiers)
+    // Desert mountain — purple trees, cacti, reeds, dead bushes. Rain disabled. Cyan sky.
+    public static final BiomeDefinition TUNG_DMOUNTAIN = new BiomeDefinition(
+        "bicbiome:tung_dmountain",
+        "Tung Desert Mountain",
+        new String[]{"BiomeGenTungDMountain"},
+        BiomeType.MOUNTAIN,
+        0x00FFFF,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        true,               // disableRain
+        20,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        2,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        50,                 // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        10,                 // cactiPerChunk
+        "bicbiome:desert_block",    // surfaceBlockA
+        "bicbiome:desert_block",    // surfaceBlockB
+        "bicbiome:purple_tree",     // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.PURPLE
+    );
+
+
+    // =====================================================================================
+    //  SWAMP ARCHETYPE
+    // =====================================================================================
+
+    // --- TUNG_GSWAMP ---
+    // Consolidated from: BiomeGenTungGSwamp (IDs 45 × 7 tiers)
+    // Swampy terrain with mushrooms, reeds, water lilies, clay. Green sky.
+    public static final BiomeDefinition TUNG_GSWAMP = new BiomeDefinition(
+        "bicbiome:tung_gswamp",
+        "Tung Swamp",
+        new String[]{"BiomeGenTungGSwamp"},
+        BiomeType.SWAMP,
+        0x00FF00,           // skyColor
+        0.6f,               // temperature
+        0.7f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        2,                  // treesPerChunk
+        -999,               // flowersPerChunk (none)
+        0,                  // grassPerChunk
+        1,                  // deadBushPerChunk
+        8,                  // mushroomsPerChunk
+        10,                 // reedsPerChunk
+        1,                  // clayPerChunk
+        4,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.GREEN
+    );
+
+
+    // =====================================================================================
+    //  JUNGLE ARCHETYPES
+    // =====================================================================================
+
+    // --- TUNG_JUNGLE ---
+    // Consolidated from: BiomeGenTungJungle (IDs 46 × 7 tiers)
+    // Dense vanilla-style jungle with heavy vegetation. Cyan-blue sky.
+    public static final BiomeDefinition TUNG_JUNGLE = new BiomeDefinition(
+        "bicbiome:tung_jungle",
+        "Tung Jungle",
+        new String[]{"BiomeGenTungJungle"},
+        BiomeType.JUNGLE,
+        0x24BADC,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        6,                  // flowersPerChunk
+        20,                 // grassPerChunk
+        0,                  // deadBushPerChunk
+        4,                  // mushroomsPerChunk
+        70,                 // reedsPerChunk
+        4,                  // clayPerChunk
+        15,                 // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.TUNG
+    );
+
+    // --- TUNG_MEGA_JUNGLE ---
+    // Consolidated from: BiomeGenTTungJungle (IDs 153 × 5 tiers)
+    // Mega jungle with huge tung trees. Tung sky color.
+    public static final BiomeDefinition TUNG_MEGA_JUNGLE = new BiomeDefinition(
+        "bicbiome:tung_mega_jungle",
+        "Tung Mega Jungle",
+        new String[]{"BiomeGenTTungJungle"},
+        BiomeType.MEGA_JUNGLE,
+        0x99FFFF,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:tung_huge_tree",  // treeGeneratorId
+        FIRST_5_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.TUNG
+    );
+
+    // --- NETHER_MEGA_JUNGLE ---
+    // Consolidated from: BiomeGenTNetherJungle (IDs 154 × 2 tiers)
+    // Nether-themed mega jungle — netherrack/soul sand surface, death spawns. Red sky.
+    public static final BiomeDefinition NETHER_MEGA_JUNGLE = new BiomeDefinition(
+        "bicbiome:nether_mega_jungle",
+        "Nether Mega Jungle",
+        new String[]{"BiomeGenTNetherJungle"},
+        BiomeType.MEGA_JUNGLE,
+        0xFF0000,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "minecraft:netherrack",     // surfaceBlockA
+        "minecraft:soul_sand",      // surfaceBlockB
+        "bicbiome:nether_huge_tree", // treeGeneratorId
+        FIRST_2_PROFILES,
+        DEATH_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.NETHER
+    );
+
+    // --- GLASS_MEGA_JUNGLE ---
+    // Consolidated from: BiomeGenTGlassJungle (IDs 155 × 2 tiers)
+    // Glass-themed mega jungle — glass/bookshelf surface. Tung sky color.
+    public static final BiomeDefinition GLASS_MEGA_JUNGLE = new BiomeDefinition(
+        "bicbiome:glass_mega_jungle",
+        "Glass Mega Jungle",
+        new String[]{"BiomeGenTGlassJungle"},
+        BiomeType.MEGA_JUNGLE,
+        0x99FFFF,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "minecraft:glass",          // surfaceBlockA
+        "minecraft:bookshelf",      // surfaceBlockB
+        "bicbiome:glass_huge_tree", // treeGeneratorId
+        FIRST_2_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.GLASS
+    );
+
+    // --- PURPLE_MEGA_JUNGLE ---
+    // Consolidated from: BiomeGenTPurpleJungle (IDs 156 × 2 tiers)
+    // Purple-themed mega jungle. Cyan-blue sky.
+    public static final BiomeDefinition PURPLE_MEGA_JUNGLE = new BiomeDefinition(
+        "bicbiome:purple_mega_jungle",
+        "Purple Mega Jungle",
+        new String[]{"BiomeGenTPurpleJungle"},
+        BiomeType.MEGA_JUNGLE,
+        0x24BADC,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:purple_huge_tree", // treeGeneratorId
+        FIRST_2_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.PURPLE
+    );
+
+    // --- WHITE_MEGA_JUNGLE ---
+    // Consolidated from: BiomeGenTWhiteJungle (IDs 157 × 2 tiers)
+    // White-themed mega jungle. Light cyan sky.
+    public static final BiomeDefinition WHITE_MEGA_JUNGLE = new BiomeDefinition(
+        "bicbiome:white_mega_jungle",
+        "White Mega Jungle",
+        new String[]{"BiomeGenTWhiteJungle"},
+        BiomeType.MEGA_JUNGLE,
+        0x66FFFF,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:white_huge_tree",  // treeGeneratorId
+        FIRST_2_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.WHITE
+    );
+
+    // --- YELLOW_MEGA_JUNGLE ---
+    // Consolidated from: BiomeGenTYellowJungle (IDs 158 × 2 tiers)
+    // Yellow-themed mega jungle. Cyan-blue sky.
+    public static final BiomeDefinition YELLOW_MEGA_JUNGLE = new BiomeDefinition(
+        "bicbiome:yellow_mega_jungle",
+        "Yellow Mega Jungle",
+        new String[]{"BiomeGenTYellowJungle"},
+        BiomeType.MEGA_JUNGLE,
+        0x24BADC,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:yellow_huge_tree", // treeGeneratorId
+        FIRST_2_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.YELLOW
+    );
+
+    // --- SBIG_JUNGLE ---
+    // Consolidated from: BiomeGenSBigJungle (IDs 146 × 2 tiers)
+    // Vanilla-style big jungle with standard huge trees. Cyan-blue sky.
+    public static final BiomeDefinition SBIG_JUNGLE = new BiomeDefinition(
+        "bicbiome:sbig_jungle",
+        "Big Jungle",
+        new String[]{"BiomeGenSBigJungle"},
+        BiomeType.MEGA_JUNGLE,
+        0x24BADC,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId (vanilla huge jungle trees)
+        FIRST_2_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.TUNG
+    );
+
+    // --- SSNOW_BIG_JUNGLE ---
+    // Consolidated from: BiomeGenSSnowBigJungle (IDs 147 × 2 tiers)
+    // Snow-covered big jungle. Blue sky, enableSnow=true.
+    public static final BiomeDefinition SSNOW_BIG_JUNGLE = new BiomeDefinition(
+        "bicbiome:ssnow_big_jungle",
+        "Snow Big Jungle",
+        new String[]{"BiomeGenSSnowBigJungle"},
+        BiomeType.MEGA_JUNGLE,
+        0x0033FF,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        true,               // enableSnow
+        false,              // disableRain
+        80,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId (vanilla huge jungle trees)
+        FIRST_2_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.WHITE
+    );
+
+    // --- SALL_TREES ---
+    // Consolidated from: BiomeGenSAllTrees (IDs 143 × 5 tiers)
+    // The most diverse biome — 8 different tree types. Extreme tree density.
+    public static final BiomeDefinition SALL_TREES = new BiomeDefinition(
+        "bicbiome:sall_trees",
+        "All Trees",
+        new String[]{"BiomeGenSAllTrees"},
+        BiomeType.ALL_TREES,
+        0x24BADC,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        100,                // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId (uses all 8 tree types via decorator)
+        FIRST_5_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.CHROMATIC
+    );
+
+
+    // =====================================================================================
+    //  RAINFOREST / ISLAND ARCHETYPES
+    // =====================================================================================
+
+    // --- TUNG_RAINFOREST ---
+    // Consolidated from: BiomeGenTungRainforest (IDs 37 × 7 tiers)
+    // Lush rainforest with deep purple sky.
+    public static final BiomeDefinition TUNG_RAINFOREST = new BiomeDefinition(
+        "bicbiome:tung_rainforest",
+        "Tung Rainforest",
+        new String[]{"BiomeGenTungRainforest"},
+        BiomeType.RAINFOREST,
+        0x660066,           // skyColor
+        1.1f,               // temperature
+        1.4f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        7,                  // treesPerChunk
+        2,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.PURPLE
+    );
+
+    // --- TUNG_FISLAND ---
+    // Consolidated from: BiomeGenTungFIsland (IDs 38 × 7 tiers)
+    // Island biome — base height below sea level (-0.8). Green-cyan sky.
+    // Note: base height is handled by the terrain profile system, but this biome's
+    // profile overrides baseHeight to -0.8 for the island effect.
+    public static final BiomeDefinition TUNG_FISLAND = new BiomeDefinition(
+        "bicbiome:tung_fisland",
+        "Tung Island",
+        new String[]{"BiomeGenTungFIsland"},
+        BiomeType.ISLAND,
+        0x33FF66,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        3,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        null,               // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.GREEN
+    );
+
+
+    // =====================================================================================
+    //  WASTELAND ARCHETYPE
+    // =====================================================================================
+
+    // --- TUNG_WLAND ---
+    // Consolidated from: BiomeGenTungWland (IDs 50 × 7 tiers)
+    // Desolate wasteland — yellow trees on wland_block surface. Red-orange sky. Rain disabled.
+    public static final BiomeDefinition TUNG_WLAND = new BiomeDefinition(
+        "bicbiome:tung_wland",
+        "Tung Wasteland",
+        new String[]{"BiomeGenTungWland"},
+        BiomeType.WASTELAND,
+        0xFF3300,           // skyColor
+        2.0f,               // temperature
+        0.0f,               // rainfall
+        false,              // enableSnow
+        true,               // disableRain
+        20,                 // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        3,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        -999,               // reedsPerChunk (none)
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:wland_block",     // surfaceBlockA
+        "bicbiome:wland_block",     // surfaceBlockB
+        "bicbiome:yellow_tree",     // treeGeneratorId
+        ALL_7_PROFILES,
+        TUNG_MONSTERS,
+        NO_SPAWNS,              // creatureSpawns (cleared)
+        NO_SPAWNS,
+        ColorScheme.YELLOW
+    );
+
+
+    // =====================================================================================
+    //  DEATH / NETHER ARCHETYPE
+    // =====================================================================================
+
+    // --- TUNG_DEATH ---
+    // Consolidated from: BiomeGenTungDeath (IDs 139-142, 4 tiers)
+    // Nether-surface biome — netherrack/soul sand surface, nether-type mob spawns,
+    // nether trees with fire generation. Rain disabled. Red sky.
+    private static final String[] DEATH_4_PROFILES = {
+        "surface", "hills", "shallow", "elevated"
+    };
+
+    public static final BiomeDefinition TUNG_DEATH = new BiomeDefinition(
+        "bicbiome:tung_death",
+        "Tung Death",
+        new String[]{"BiomeGenTungDeath"},
+        BiomeType.DEATH,
+        0xFF0000,           // skyColor
+        1.6f,               // temperature
+        3.0f,               // rainfall
+        false,              // enableSnow
+        true,               // disableRain
+        5,                  // treesPerChunk
+        0,                  // flowersPerChunk
+        0,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        0,                  // mushroomsPerChunk
+        0,                  // reedsPerChunk
+        0,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "minecraft:netherrack",     // surfaceBlockA
+        "minecraft:soul_sand",      // surfaceBlockB
+        "bicbiome:nether_tree",     // treeGeneratorId (alternates with fire generation)
+        DEATH_4_PROFILES,
+        DEATH_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.DEAD
+    );
+
+
+    // =====================================================================================
+    //  GEOMETRIC ARCHETYPES — PILLAR (6 color variants)
+    // =====================================================================================
+    // Consolidated from: BiomeGenTungPillar, BiomeGenNetherPillar, BiomeGenGlassPillar,
+    //   BiomeGenPurplePillar, BiomeGenWhitePillar, BiomeGenYellowPillar
+    // All share: skyColor=0x00FFFF, treesPerChunk=10, grass=4, flowers=4, reeds=3, clay=4, mushrooms=3
+    // Each uses its color-appropriate pillar tree generator and surface blocks.
+
+    /** Shared terrain profiles for geometric biomes — single tier only */
+    private static final String[] GEOMETRIC_1_PROFILE = {"surface"};
+
+    // --- TUNG_PILLAR (ID 160) ---
+    public static final BiomeDefinition TUNG_PILLAR = new BiomeDefinition(
+        "bicbiome:tung_pillar",
+        "Tung Pillar",
+        new String[]{"BiomeGenTungPillar"},
+        BiomeType.GEOMETRIC_PILLAR,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:tung_pillar_tree",    // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.TUNG
+    );
+
+    // --- NETHER_PILLAR (ID 161) ---
+    public static final BiomeDefinition NETHER_PILLAR = new BiomeDefinition(
+        "bicbiome:nether_pillar",
+        "Nether Pillar",
+        new String[]{"BiomeGenNetherPillar"},
+        BiomeType.GEOMETRIC_PILLAR,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "minecraft:netherrack",
+        "minecraft:soul_sand",
+        "bicbiome:nether_pillar_tree",  // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        DEATH_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.NETHER
+    );
+
+    // --- GLASS_PILLAR (ID 162) ---
+    public static final BiomeDefinition GLASS_PILLAR = new BiomeDefinition(
+        "bicbiome:glass_pillar",
+        "Glass Pillar",
+        new String[]{"BiomeGenGlassPillar"},
+        BiomeType.GEOMETRIC_PILLAR,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "minecraft:glass",
+        "minecraft:bookshelf",
+        "bicbiome:glass_pillar_tree",   // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.GLASS
+    );
+
+    // --- PURPLE_PILLAR (ID 163) ---
+    public static final BiomeDefinition PURPLE_PILLAR = new BiomeDefinition(
+        "bicbiome:purple_pillar",
+        "Purple Pillar",
+        new String[]{"BiomeGenPurplePillar"},
+        BiomeType.GEOMETRIC_PILLAR,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:purple_pillar_tree",  // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.PURPLE
+    );
+
+    // --- WHITE_PILLAR (ID 164) ---
+    public static final BiomeDefinition WHITE_PILLAR = new BiomeDefinition(
+        "bicbiome:white_pillar",
+        "White Pillar",
+        new String[]{"BiomeGenWhitePillar"},
+        BiomeType.GEOMETRIC_PILLAR,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:white_pillar_tree",   // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.WHITE
+    );
+
+    // --- YELLOW_PILLAR (ID 165) ---
+    public static final BiomeDefinition YELLOW_PILLAR = new BiomeDefinition(
+        "bicbiome:yellow_pillar",
+        "Yellow Pillar",
+        new String[]{"BiomeGenYellowPillar"},
+        BiomeType.GEOMETRIC_PILLAR,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:yellow_pillar_tree",  // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.YELLOW
+    );
+
+
+    // =====================================================================================
+    //  GEOMETRIC ARCHETYPES — TRIANGLE (6 color variants)
+    // =====================================================================================
+    // Consolidated from: BiomeGenTungTriangle, BiomeGenNetherTriangle, BiomeGenGlassTriangle,
+    //   BiomeGenPurpleTriangle, BiomeGenWhiteTriangle, BiomeGenYellowTriangle
+    // Same shared parameters as Pillar variants but with triangle tree generators.
+
+    // --- TUNG_TRIANGLE (ID 166) ---
+    public static final BiomeDefinition TUNG_TRIANGLE = new BiomeDefinition(
+        "bicbiome:tung_triangle",
+        "Tung Triangle",
+        new String[]{"BiomeGenTungTriangle"},
+        BiomeType.GEOMETRIC_TRIANGLE,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:tung_triangle_tree",  // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.TUNG
+    );
+
+    // --- NETHER_TRIANGLE (ID 167) ---
+    public static final BiomeDefinition NETHER_TRIANGLE = new BiomeDefinition(
+        "bicbiome:nether_triangle",
+        "Nether Triangle",
+        new String[]{"BiomeGenNetherTriangle"},
+        BiomeType.GEOMETRIC_TRIANGLE,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "minecraft:netherrack",
+        "minecraft:soul_sand",
+        "bicbiome:nether_triangle_tree", // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        DEATH_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.NETHER
+    );
+
+    // --- GLASS_TRIANGLE (ID 168) ---
+    public static final BiomeDefinition GLASS_TRIANGLE = new BiomeDefinition(
+        "bicbiome:glass_triangle",
+        "Glass Triangle",
+        new String[]{"BiomeGenGlassTriangle"},
+        BiomeType.GEOMETRIC_TRIANGLE,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "minecraft:glass",
+        "minecraft:bookshelf",
+        "bicbiome:glass_triangle_tree", // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.GLASS
+    );
+
+    // --- PURPLE_TRIANGLE (ID 169) ---
+    public static final BiomeDefinition PURPLE_TRIANGLE = new BiomeDefinition(
+        "bicbiome:purple_triangle",
+        "Purple Triangle",
+        new String[]{"BiomeGenPurpleTriangle"},
+        BiomeType.GEOMETRIC_TRIANGLE,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:purple_triangle_tree", // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.PURPLE
+    );
+
+    // --- WHITE_TRIANGLE (ID 170) ---
+    public static final BiomeDefinition WHITE_TRIANGLE = new BiomeDefinition(
+        "bicbiome:white_triangle",
+        "White Triangle",
+        new String[]{"BiomeGenWhiteTriangle"},
+        BiomeType.GEOMETRIC_TRIANGLE,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:white_triangle_tree", // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.WHITE
+    );
+
+    // --- YELLOW_TRIANGLE (ID 171) ---
+    public static final BiomeDefinition YELLOW_TRIANGLE = new BiomeDefinition(
+        "bicbiome:yellow_triangle",
+        "Yellow Triangle",
+        new String[]{"BiomeGenYellowTriangle"},
+        BiomeType.GEOMETRIC_TRIANGLE,
+        0x00FFFF,           // skyColor
+        1.0f,               // temperature
+        1.0f,               // rainfall
+        false,              // enableSnow
+        false,              // disableRain
+        10,                 // treesPerChunk
+        4,                  // flowersPerChunk
+        4,                  // grassPerChunk
+        0,                  // deadBushPerChunk
+        3,                  // mushroomsPerChunk
+        3,                  // reedsPerChunk
+        4,                  // clayPerChunk
+        0,                  // waterLilyPerChunk
+        0,                  // cactiPerChunk
+        "bicbiome:tung_grass",
+        "bicbiome:tung_dirt",
+        "bicbiome:yellow_triangle_tree", // treeGeneratorId
+        GEOMETRIC_1_PROFILE,
+        TUNG_MONSTERS,
+        NO_SPAWNS,
+        NO_SPAWNS,
+        ColorScheme.YELLOW
+    );
+
+
+    // =====================================================================================
+    //  ALL DEFINITIONS — master array for iteration
+    // =====================================================================================
+
+    public static final BiomeDefinition[] ALL = {
+        // Grassland / Open Land
+        TUNG_BASE, TUNG_MEADOW, TUNG_SLAND, TUNG_SAVANNA, TUNG_GHILLS,
+        // Forest
+        TUNG_SFOREST, TUNG_BTFOREST, TUNG_ATWOODS, TUNG_FHILLS, TUNG_GLACIER,
+        SYELLOW_FOREST, SWINTER,
+        // Hills / Mountain
+        TUNG_TMOUNTAIN, TUNG_DMOUNTAIN,
+        // Swamp
+        TUNG_GSWAMP,
+        // Jungle
+        TUNG_JUNGLE,
+        // Mega Jungle
+        TUNG_MEGA_JUNGLE, NETHER_MEGA_JUNGLE, GLASS_MEGA_JUNGLE,
+        PURPLE_MEGA_JUNGLE, WHITE_MEGA_JUNGLE, YELLOW_MEGA_JUNGLE,
+        SBIG_JUNGLE, SSNOW_BIG_JUNGLE, SALL_TREES,
+        // Rainforest / Island
+        TUNG_RAINFOREST, TUNG_FISLAND,
+        // Wasteland
+        TUNG_WLAND,
+        // Death / Nether
+        TUNG_DEATH,
+        // Geometric — Pillar
+        TUNG_PILLAR, NETHER_PILLAR, GLASS_PILLAR,
+        PURPLE_PILLAR, WHITE_PILLAR, YELLOW_PILLAR,
+        // Geometric — Triangle
+        TUNG_TRIANGLE, NETHER_TRIANGLE, GLASS_TRIANGLE,
+        PURPLE_TRIANGLE, WHITE_TRIANGLE, YELLOW_TRIANGLE
+    };
+
+    /**
+     * Look up a BiomeDefinition by its id.
+     *
+     * @param id the biome id (e.g. "bicbiome:tung_base")
+     * @return the matching definition, or null if not found
+     */
+    public static BiomeDefinition byId(String id) {
+        for (BiomeDefinition def : ALL) {
+            if (def.id().equals(id)) {
+                return def;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Return all definitions matching a given BiomeType archetype.
+     *
+     * @param type the archetype to filter by
+     * @return array of matching definitions (never null, may be empty)
+     */
+    public static BiomeDefinition[] byType(BiomeType type) {
+        int count = 0;
+        for (BiomeDefinition def : ALL) {
+            if (def.type() == type) count++;
+        }
+        BiomeDefinition[] result = new BiomeDefinition[count];
+        int i = 0;
+        for (BiomeDefinition def : ALL) {
+            if (def.type() == type) result[i++] = def;
+        }
+        return result;
+    }
+}
