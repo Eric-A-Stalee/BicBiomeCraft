@@ -1,0 +1,42 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+bin/
+
+# Java (but preserve original mod classes)
+*.jar
+*.war
+*.ear
+!tools/*.jar
+!BicBiomesCraft7.0-Client&Server/**/*.class
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Minecraft / Forge
+run/
+logs/
+*.log
+eclipse/
+
+# Decompiler output (tracked separately, can be regenerated)
+decompiled/
+
+# Tools (can be re-downloaded)
+tools/
+
+# Claude Code
+.claude/plans/

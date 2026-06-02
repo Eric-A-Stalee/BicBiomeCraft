@@ -1,0 +1,6 @@
+This mod takes up alot of class files so it wont be capable with most other mods.
+
+Note: If you say texture packs dont work. They do. Check out my proof at my forum page.
+
+
+DO NOT USE MC PATCHER TO INSTALL YOUR MODS
