@@ -215,7 +215,8 @@ public class ParameterizedBiome extends BiomeGenBase {
         // region and the Voronoi boundary is a phantom).
         Block[] zoneBlocks;
         if (blend.isBlending() && blend.secondary() != null && blend.secondary() != chunkZone
-                && neighborHasZone(storage, chunkX, chunkZ, blend.secondary())) {
+                && neighborHasZone(storage, chunkX, chunkZ, blend.secondary())
+                && chunkZone.isBlendCompatibleWith(blend.secondary())) {
             // In transition strip near a real zone boundary: per-position roll decides
             // primary (stored zone) vs secondary (validated neighbor zone)
             double roll = ZoneResolver.sampleBlendNoise(seed, x, z);
@@ -644,9 +645,11 @@ public class ParameterizedBiome extends BiomeGenBase {
 
         // If this chunk is not a fire zone, check if a neighboring stored chunk
         // has a fire zone (for blend-edge fire on netherrack that bled in).
+        // Only allow blend fire if this zone is compatible with NETHER — prevents
+        // fire bleeding into cold/crystal family zones (GLASS, CRYSTAL, WHITE).
         if (!hasFireZone) {
             ZoneType thisZone = resolveZone(world, worldSeed, chunkX + 8, chunkZ + 8, archetype);
-            if (!thisZone.generatesFire()) {
+            if (!thisZone.generatesFire() && thisZone.isBlendCompatibleWith(ZoneType.NETHER)) {
                 // Check cardinal neighbor chunks in ZoneStorage for fire zones
                 int cX = (chunkX + 8) >> 4;
                 int cZ = (chunkZ + 8) >> 4;
@@ -677,7 +680,12 @@ public class ParameterizedBiome extends BiomeGenBase {
             ZoneType posZone = resolveZone(world, worldSeed, x, z, archetype);
 
             if (!posZone.generatesFire()) {
-                // Not a fire zone — check if a neighboring chunk in ZoneStorage has
+                // Not a fire zone — only consider blend fire if this zone is
+                // compatible with NETHER (same warm family or TUNG neutral)
+                if (!posZone.isBlendCompatibleWith(ZoneType.NETHER)) {
+                    continue;
+                }
+                // Check if a neighboring chunk in ZoneStorage has
                 // a fire zone and Voronoi blend puts netherrack here
                 int pChunkX = x >> 4;
                 int pChunkZ = z >> 4;
