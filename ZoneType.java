@@ -29,7 +29,13 @@ public enum ZoneType {
     WHITE("bicbiome:tung_grass", "bicbiome:tung_dirt", "white", false),
 
     /** Yellow zone — normal tung surface, golden feel, Yellow trees. */
-    YELLOW("bicbiome:tung_grass", "bicbiome:tung_dirt", "yellow", false);
+    YELLOW("bicbiome:tung_grass", "bicbiome:tung_dirt", "yellow", false),
+
+    /** Crystal zone — quartz surface, crystalline feel, Glass trees. No hostile mobs. */
+    CRYSTAL("minecraft:quartz_block", "minecraft:quartz_block", "glass", false),
+
+    /** Mushroom zone — mycelium/dirt surface, mystical feel, Purple trees. Mooshrooms only, no hostile mobs. */
+    MUSHROOM("minecraft:mycelium", "minecraft:dirt", "purple", false);
 
     private final String surfaceBlock;
     private final String fillerBlock;
@@ -82,17 +88,34 @@ public enum ZoneType {
     }
 
     /**
+     * Whether this zone suppresses all hostile mob spawns.
+     * CRYSTAL and MUSHROOM zones are peaceful — no hostile mobs spawn at all.
+     */
+    public boolean suppressesHostileMobs() {
+        return this == CRYSTAL || this == MUSHROOM;
+    }
+
+    /**
+     * Whether this zone spawns mooshrooms (like vanilla mushroom island).
+     */
+    public boolean spawnsMooshrooms() {
+        return this == MUSHROOM;
+    }
+
+    /**
      * Returns a display-friendly name for this zone type.
      */
     public String displayName() {
         switch (this) {
-            case TUNG:   return "Tung";
-            case NETHER: return "Nether";
-            case GLASS:  return "Glass";
-            case PURPLE: return "Purple";
-            case WHITE:  return "White";
-            case YELLOW: return "Yellow";
-            default:     return "Unknown";
+            case TUNG:     return "Tung";
+            case NETHER:   return "Nether";
+            case GLASS:    return "Glass";
+            case PURPLE:   return "Purple";
+            case WHITE:    return "White";
+            case YELLOW:   return "Yellow";
+            case CRYSTAL:  return "Crystal";
+            case MUSHROOM: return "Mushroom";
+            default:       return "Unknown";
         }
     }
 }

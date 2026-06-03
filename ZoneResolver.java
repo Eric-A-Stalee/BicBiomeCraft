@@ -23,24 +23,25 @@ public final class ZoneResolver {
      * Palette index to ZoneType mapping.
      *
      * Palette indices from ChromaticColorProvider (0-9) map to zone types:
-     *   0 (Blue)        -> GLASS
+     *   0 (Blue)        -> CRYSTAL   // TEST: was GLASS. For release, revert to GLASS
      *   1 (Green)       -> TUNG
      *   2 (Red)         -> NETHER
      *   3 (Yellow)      -> YELLOW
      *   4 (Orange)      -> NETHER
-     *   5 (Purple)      -> PURPLE
+     *   5 (Purple)      -> MUSHROOM  // TEST: was PURPLE. For release, revert to PURPLE
      *   6 (Lime)        -> TUNG
      *   7 (DeepOrange)  -> NETHER
      *   8 (Violet)      -> PURPLE
      *   9 (BrownRed)    -> NETHER
      */
+    // TEST: Crystal and Mushroom at high frequency. For release, use rare roll instead
     private static final ZoneType[] ZONE_MAP = {
-        ZoneType.GLASS,   // 0: Blue
+        ZoneType.CRYSTAL, // 0: Blue        -- TEST: was GLASS
         ZoneType.TUNG,    // 1: Green
         ZoneType.NETHER,  // 2: Red
         ZoneType.YELLOW,  // 3: Yellow
         ZoneType.NETHER,  // 4: Orange
-        ZoneType.PURPLE,  // 5: Purple
+        ZoneType.MUSHROOM,// 5: Purple      -- TEST: was PURPLE
         ZoneType.TUNG,    // 6: Lime
         ZoneType.NETHER,  // 7: DeepOrange
         ZoneType.PURPLE,  // 8: Violet
@@ -57,10 +58,33 @@ public final class ZoneResolver {
      */
     public static ZoneType getZone(long worldSeed, int x, int z) {
         int index = CHROMATIC.getPaletteIndex(worldSeed, x, z);
+        ZoneType zone;
         if (index >= 0 && index < ZONE_MAP.length) {
-            return ZONE_MAP[index];
+            zone = ZONE_MAP[index];
+        } else {
+            zone = ZoneType.TUNG; // fallback
         }
-        return ZoneType.TUNG; // fallback
+
+        // -----------------------------------------------------------------
+        // RELEASE: Rare roll approach (uncomment this block and revert
+        // ZONE_MAP indices 0 and 5 to GLASS and PURPLE respectively).
+        //
+        // Uses a secondary palette index from an offset position to create
+        // independent rare zone pockets (~5% Crystal, ~5% Mushroom).
+        // The large offset (50000) ensures this noise is uncorrelated with
+        // the primary palette noise.
+        //
+        //   int rareIndex = CHROMATIC.getPaletteIndex(worldSeed, x + 50000, z + 50000);
+        //   // getPaletteIndex returns 0-9; treat 9 as Crystal (~10%) and 8 as Mushroom (~10%).
+        //   // For ~5% each, also condition on the primary index being even/odd:
+        //   if (rareIndex == 9 && (index % 2 == 0)) {
+        //       zone = ZoneType.CRYSTAL;   // ~5% of terrain
+        //   } else if (rareIndex == 8 && (index % 2 == 1)) {
+        //       zone = ZoneType.MUSHROOM;  // ~5% of terrain
+        //   }
+        // -----------------------------------------------------------------
+
+        return zone;
     }
 
     /**
