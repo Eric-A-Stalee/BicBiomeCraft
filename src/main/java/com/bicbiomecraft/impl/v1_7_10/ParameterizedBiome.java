@@ -15,10 +15,12 @@ import net.minecraft.entity.monster.EntityBlaze;
 import net.minecraft.entity.monster.EntityGhast;
 import net.minecraft.entity.monster.EntityMagmaCube;
 import net.minecraft.entity.monster.EntityPigZombie;
+import net.minecraft.entity.passive.EntityMooshroom;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.gen.feature.WorldGenAbstractTree;
+import net.minecraft.world.gen.feature.WorldGenBigMushroom;
 import net.minecraftforge.event.terraingen.TerrainGen;
 
 import java.util.Random;
@@ -33,7 +35,7 @@ import static net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.Ev
  * Within a single registered biome ID, everything varies by position — surface blocks,
  * mob spawns, fire generation, trees, and colors — all driven by the same noise function
  * for coherence. The noise maps positions to a palette index (0-9), and that index
- * determines the "zone type" (Tung, Nether, Glass, Purple, White, Yellow).
+ * determines the "zone type" (Tung, Nether, Glass, Purple, White, Yellow, Crystal, Mushroom).
  *
  * Color variation is handled at RENDER TIME:
  * - Biomes with ColorScheme.CHROMATIC use ChromaticColorProvider for position-based
@@ -66,6 +68,13 @@ public class ParameterizedBiome extends BiomeGenBase {
     private static Block cachedBookshelf;
     private static Block cachedTungGrass;
     private static Block cachedTungDirt;
+    private static Block cachedQuartzBlock;
+    private static Block cachedQuartzFiller;
+    private static Block cachedMycelium;
+    private static Block cachedDirt;
+    private static Block cachedIce;
+    private static Block cachedPackedIce;
+    private static Block cachedGlowstone;
     private static boolean zoneBlocksCached = false;
 
     public ParameterizedBiome(int biomeId, BiomeDefinition definition, TerrainProfile profile) {
@@ -144,6 +153,13 @@ public class ParameterizedBiome extends BiomeGenBase {
                 }
             }
         }
+
+        // Add mooshrooms for MUSHROOM zones (filtered by SubBiomeSpawnHandler at spawn time).
+        // High weight ensures they dominate creature spawns in mushroom zones.
+        if (zoneVariationEnabled) {
+            this.spawnableCreatureList.add(new BiomeGenBase.SpawnListEntry(
+                EntityMooshroom.class, 8, 4, 8));
+        }
         if (definition.waterCreatureSpawns() != null) {
             for (BiomeDefinition.SpawnEntry entry : definition.waterCreatureSpawns()) {
                 Class entityClass = resolveEntityClass(entry.entityId());
@@ -215,6 +231,10 @@ public class ParameterizedBiome extends BiomeGenBase {
                 return new Block[]{ cachedNetherrack, cachedSoulSand };
             case GLASS:
                 return new Block[]{ cachedGlass, cachedBookshelf };
+            case CRYSTAL:
+                return new Block[]{ cachedQuartzBlock, cachedQuartzFiller };
+            case MUSHROOM:
+                return new Block[]{ cachedMycelium, cachedDirt };
             case TUNG:
             case PURPLE:
             case WHITE:
@@ -235,6 +255,13 @@ public class ParameterizedBiome extends BiomeGenBase {
         cachedSoulSand = Blocks.soul_sand;
         cachedGlass = Blocks.glass;
         cachedBookshelf = Blocks.bookshelf;
+        cachedQuartzBlock = Blocks.quartz_block;
+        cachedQuartzFiller = Blocks.quartz_block;
+        cachedMycelium = Blocks.mycelium;
+        cachedDirt = Blocks.dirt;
+        cachedIce = Blocks.ice;
+        cachedPackedIce = Blocks.packed_ice;
+        cachedGlowstone = Blocks.glowstone;
 
         // Mod blocks: try ModBlocks registry first, fall back to vanilla dirt/grass
         Block tungGrass = ModBlocks.get("bicbiome:tung_grass");
@@ -395,6 +422,16 @@ public class ParameterizedBiome extends BiomeGenBase {
         if (zoneVariationEnabled) {
             generateZoneFire(world, random, chunkX, chunkZ, worldSeed);
         }
+
+        // --- Crystal zone decoration: scatter ice, packed ice, and glowstone ---
+        if (zoneVariationEnabled) {
+            generateCrystalDecoration(world, random, chunkX, chunkZ, worldSeed);
+        }
+
+        // --- Mushroom zone decoration: giant mushrooms and scattered mushroom blocks ---
+        if (zoneVariationEnabled) {
+            generateMushroomDecoration(world, random, chunkX, chunkZ, worldSeed);
+        }
     }
 
     /**
@@ -448,6 +485,124 @@ public class ParameterizedBiome extends BiomeGenBase {
                 if (blockAt == Blocks.air) {
                     world.setBlock(x, y, z, Blocks.fire, 0, 2);
                 }
+            }
+        }
+    }
+
+    /**
+     * Generates crystalline decoration in CRYSTAL zone areas within this chunk.
+     * Scatters ice, packed_ice, and glowstone on the surface for a sparkling crystalline feel.
+     * 48 attempts to place decorative blocks.
+     */
+    private void generateCrystalDecoration(World world, Random random, int chunkX, int chunkZ, long worldSeed) {
+        // Quick check: sample center and corners for CRYSTAL zone presence
+        boolean hasCrystalZone = false;
+        int[][] samplePoints = {
+            {chunkX + 8, chunkZ + 8},
+            {chunkX, chunkZ},
+            {chunkX + 15, chunkZ},
+            {chunkX, chunkZ + 15},
+            {chunkX + 15, chunkZ + 15}
+        };
+
+        for (int[] point : samplePoints) {
+            if (ZoneResolver.getZone(worldSeed, point[0], point[1]) == ZoneType.CRYSTAL) {
+                hasCrystalZone = true;
+                break;
+            }
+        }
+
+        if (!hasCrystalZone) {
+            return;
+        }
+
+        ensureZoneBlocksCached();
+
+        // 48 attempts to scatter crystal decoration
+        for (int attempt = 0; attempt < 48; attempt++) {
+            int x = chunkX + random.nextInt(16) + 8;
+            int z = chunkZ + random.nextInt(16) + 8;
+
+            // Only place in actual CRYSTAL zone positions
+            if (ZoneResolver.getZone(worldSeed, x, z) != ZoneType.CRYSTAL) {
+                continue;
+            }
+
+            int y = world.getHeightValue(x, z);
+
+            // Place on top of the surface if the spot is air
+            Block blockAt = world.getBlock(x, y, z);
+            if (blockAt == Blocks.air) {
+                // Weighted random: 40% ice, 35% packed_ice, 25% glowstone
+                int roll = random.nextInt(20);
+                Block decoration;
+                if (roll < 8) {
+                    decoration = cachedIce;
+                } else if (roll < 15) {
+                    decoration = cachedPackedIce;
+                } else {
+                    decoration = cachedGlowstone;
+                }
+                world.setBlock(x, y, z, decoration, 0, 2);
+            }
+        }
+    }
+
+    /**
+     * Generates mushroom decoration in MUSHROOM zone areas within this chunk.
+     * Places giant mushrooms (WorldGenBigMushroom) and scatters red/brown mushroom blocks.
+     */
+    private void generateMushroomDecoration(World world, Random random, int chunkX, int chunkZ, long worldSeed) {
+        // Quick check: sample center and corners for MUSHROOM zone presence
+        boolean hasMushroomZone = false;
+        int[][] samplePoints = {
+            {chunkX + 8, chunkZ + 8},
+            {chunkX, chunkZ},
+            {chunkX + 15, chunkZ},
+            {chunkX, chunkZ + 15},
+            {chunkX + 15, chunkZ + 15}
+        };
+
+        for (int[] point : samplePoints) {
+            if (ZoneResolver.getZone(worldSeed, point[0], point[1]) == ZoneType.MUSHROOM) {
+                hasMushroomZone = true;
+                break;
+            }
+        }
+
+        if (!hasMushroomZone) {
+            return;
+        }
+
+        // Giant mushroom generation: 3 attempts per chunk (like vanilla mushroom island)
+        WorldGenBigMushroom bigMushroomGen = new WorldGenBigMushroom();
+        for (int attempt = 0; attempt < 3; attempt++) {
+            int x = chunkX + random.nextInt(16) + 8;
+            int z = chunkZ + random.nextInt(16) + 8;
+
+            if (ZoneResolver.getZone(worldSeed, x, z) != ZoneType.MUSHROOM) {
+                continue;
+            }
+
+            int y = world.getHeightValue(x, z);
+            bigMushroomGen.generate(world, random, x, y, z);
+        }
+
+        // Scatter small mushroom blocks on the surface: 32 attempts
+        for (int attempt = 0; attempt < 32; attempt++) {
+            int x = chunkX + random.nextInt(16) + 8;
+            int z = chunkZ + random.nextInt(16) + 8;
+
+            if (ZoneResolver.getZone(worldSeed, x, z) != ZoneType.MUSHROOM) {
+                continue;
+            }
+
+            int y = world.getHeightValue(x, z);
+            Block blockAt = world.getBlock(x, y, z);
+            if (blockAt == Blocks.air) {
+                // 50/50 red or brown mushroom
+                Block mushroom = random.nextBoolean() ? Blocks.red_mushroom : Blocks.brown_mushroom;
+                world.setBlock(x, y, z, mushroom, 0, 2);
             }
         }
     }

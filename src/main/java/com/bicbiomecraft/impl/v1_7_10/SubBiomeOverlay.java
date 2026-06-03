@@ -65,6 +65,12 @@ public class SubBiomeOverlay {
                 if (zone.spawnsNetherMobs()) {
                     overlay.append(" [NETHER MOBS]");
                 }
+                if (zone.suppressesHostileMobs()) {
+                    overlay.append(" [PEACEFUL]");
+                }
+                if (zone.spawnsMooshrooms()) {
+                    overlay.append(" [MOOSHROOMS]");
+                }
 
                 event.left.add(overlay.toString());
 
