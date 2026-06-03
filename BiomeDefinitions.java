@@ -76,7 +76,7 @@ public final class BiomeDefinitions {
     // skyColor=0x99FFFF, surfaceA=tung_grass, surfaceB=tung_dirt, clears creature/waterCreature spawns
     public static final BiomeDefinition TUNG_BASE = new BiomeDefinition(
         "bicbiome:tung_base",
-        "Tung",
+        "Tung Grasslands",
         new String[]{"BiomeGenTung", "BiomeGenTungDesert", "BiomeGenTungForest",
                       "BiomeGenTungHot", "BiomeGenTungCold", "BiomeGenTungDaFuck"},
         BiomeType.GRASSLAND,
@@ -205,7 +205,7 @@ public final class BiomeDefinitions {
     // Gentle hills with orange sky — minimal vegetation override.
     public static final BiomeDefinition TUNG_GHILLS = new BiomeDefinition(
         "bicbiome:tung_ghills",
-        "Tung Green Hills",
+        "Tung Hills",
         new String[]{"BiomeGenTungGHills"},
         BiomeType.HILLS,
         0xFF6600,           // skyColor
@@ -242,7 +242,7 @@ public final class BiomeDefinitions {
     // Snowy white-tree forest with blue sky. Always generates white trees.
     public static final BiomeDefinition TUNG_SFOREST = new BiomeDefinition(
         "bicbiome:tung_sforest",
-        "Tung Snow Forest",
+        "Tung Forest",
         new String[]{"BiomeGenTungSForest"},
         BiomeType.FOREST,
         0x0033FF,           // skyColor
@@ -434,7 +434,7 @@ public final class BiomeDefinitions {
     // Winter forest with white trees. Purple sky.
     public static final BiomeDefinition SWINTER = new BiomeDefinition(
         "bicbiome:swinter",
-        "Winter Forest",
+        "Tung Snowlands",
         new String[]{"BiomeGenSWinter"},
         BiomeType.WINTER,
         0x9900FF,           // skyColor
@@ -609,7 +609,7 @@ public final class BiomeDefinitions {
     // Mega jungle with huge tung trees. Tung sky color.
     public static final BiomeDefinition TUNG_MEGA_JUNGLE = new BiomeDefinition(
         "bicbiome:tung_mega_jungle",
-        "Tung Mega Jungle",
+        "Tung Big Jungle",
         new String[]{"BiomeGenTTungJungle"},
         BiomeType.MEGA_JUNGLE,
         0x99FFFF,           // skyColor
@@ -865,7 +865,7 @@ public final class BiomeDefinitions {
     // The most diverse biome — 8 different tree types. Extreme tree density.
     public static final BiomeDefinition SALL_TREES = new BiomeDefinition(
         "bicbiome:sall_trees",
-        "All Trees",
+        "Tung Wilds",
         new String[]{"BiomeGenSAllTrees"},
         BiomeType.ALL_TREES,
         0x24BADC,           // skyColor
@@ -1436,7 +1436,7 @@ public final class BiomeDefinitions {
     // --- BLUE_GRASS ---
     public static final BiomeDefinition BLUE_GRASS = new BiomeDefinition(
         "bicbiome:blue_grass_biome",
-        "Blue Grass",
+        "Blue Grasslands",
         new String[]{"BiomeGenBlueGrass (V7.0 dead code — compiled but never registered)"},
         BiomeType.GRASSLAND,
         0x0000FF,           // skyColor
@@ -1466,7 +1466,7 @@ public final class BiomeDefinitions {
     // --- GREEN_GRASS ---
     public static final BiomeDefinition GREEN_GRASS = new BiomeDefinition(
         "bicbiome:green_grass_biome",
-        "Green Grass",
+        "Green Grasslands",
         new String[]{"BiomeGenGreenGrass (V7.0 dead code — compiled but never registered)"},
         BiomeType.GRASSLAND,
         0x66CC00,           // skyColor
@@ -1496,7 +1496,7 @@ public final class BiomeDefinitions {
     // --- ORANGE_GRASS ---
     public static final BiomeDefinition ORANGE_GRASS = new BiomeDefinition(
         "bicbiome:orange_grass_biome",
-        "Orange Grass",
+        "Orange Grasslands",
         new String[]{"BiomeGenOrangeGrass (V7.0 dead code — compiled but never registered)"},
         BiomeType.GRASSLAND,
         0xFF6600,           // skyColor
@@ -1526,7 +1526,7 @@ public final class BiomeDefinitions {
     // --- PURPLE_GRASS ---
     public static final BiomeDefinition PURPLE_GRASS = new BiomeDefinition(
         "bicbiome:purple_grass_biome",
-        "Purple Grass",
+        "Purple Grasslands",
         new String[]{"BiomeGenPurpleGrass (V7.0 dead code — compiled but never registered)"},
         BiomeType.GRASSLAND,
         0xCC33FF,           // skyColor
@@ -1556,7 +1556,7 @@ public final class BiomeDefinitions {
     // --- RED_GRASS ---
     public static final BiomeDefinition RED_GRASS = new BiomeDefinition(
         "bicbiome:red_grass_biome",
-        "Red Grass",
+        "Red Grasslands",
         new String[]{"BiomeGenRedGrass (V7.0 dead code — compiled but never registered)"},
         BiomeType.GRASSLAND,
         0x993300,           // skyColor
@@ -1586,7 +1586,7 @@ public final class BiomeDefinitions {
     // --- YELLOW_GRASS ---
     public static final BiomeDefinition YELLOW_GRASS = new BiomeDefinition(
         "bicbiome:yellow_grass_biome",
-        "Yellow Grass",
+        "Yellow Grasslands",
         new String[]{"BiomeGenYellowGrass (V7.0 dead code — compiled but never registered)"},
         BiomeType.GRASSLAND,
         0xFFFF00,           // skyColor
@@ -1797,7 +1797,7 @@ public final class BiomeDefinitions {
     // BiomeGenSwamp: white sky, tung_grass surface, vanilla swamp trees.
     public static final BiomeDefinition DEAD_CODE_SWAMP = new BiomeDefinition(
         "bicbiome:dead_code_swamp",
-        "Swamp (Dead Code)",
+        "Tung Swamp",
         new String[]{"BiomeGenSwamp (V7.0 dead code — compiled but never registered)"},
         BiomeType.SWAMP,
         0xFFFFFF,           // skyColor
