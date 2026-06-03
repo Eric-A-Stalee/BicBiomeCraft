@@ -1034,12 +1034,44 @@ Replaced noise with Voronoi cell assignment. With ~2000-block cells, each (x, z)
 Zone is determined once per biome region, not per coordinate:
 
 1. When a biome region is first encountered, query Voronoi to pick an initial zone seed
-2. Flood-fill that zone assignment to all connected chunks of the same biome type
-3. Store the chunk→zone mapping in `WorldSavedData` for persistence across sessions
+2. **Store the seed zone in `ZoneStorage` before starting the flood-fill** (critical — see race condition fix below)
+3. Flood-fill that zone assignment to all connected chunks of the same biome type
+4. **Skip chunks that already have an assignment** (critical — see race condition fix below)
+5. Store the chunk→zone mapping in `ZoneStorage` (`WorldSavedData`) for persistence across sessions
 
 This guarantees: every chunk in a contiguous biome region has the same zone, always, regardless of region shape or position. The Voronoi seed still provides spatial variety (adjacent regions tend to differ), but the flood-fill makes the zone a property of the region rather than a function of coordinates.
 
-**Key insight:** The zone is a PROPERTY of the biome region, not a function of (x, z) coordinates. Coordinate-based approaches (noise, Voronoi) approximate this but cannot guarantee it. Flood-fill makes it explicit and correct by construction. `WorldSavedData` ensures the assignment is deterministic — generate the same world twice and the same regions get the same zones.
+**Key insight:** The zone is a PROPERTY of the biome region, not a function of (x, z) coordinates. Coordinate-based approaches (noise, Voronoi) approximate this but cannot guarantee it. Flood-fill makes it explicit and correct by construction. `ZoneStorage` (a `WorldSavedData` subclass) ensures the assignment is deterministic and persistent across sessions.
+
+### Race Condition Fixes (Implemented)
+
+Two bugs were found and fixed in the flood-fill implementation:
+
+**Bug 1 — Late seed storage:** The Voronoi seed zone was being stored in `ZoneStorage` *after* the flood-fill loop started. Chunks processed in the first iteration of the fill read stale/empty storage and computed wrong zones by falling back to per-position logic. Fix: write the seed zone to `ZoneStorage` *before* calling the flood-fill method.
+
+**Bug 2 — Unconditional overwrite:** When the flood-fill visited a chunk reachable by two paths (e.g. an L-shaped region where a chunk is adjacent to two already-filled chunks), it overwrote the existing correct assignment with a second write. In edge cases this could flip a chunk to a different zone mid-fill. Fix: check `ZoneStorage` before writing; if a zone is already assigned for that chunk, skip it.
+
+Both fixes together ensure that a flood-fill started from any seed converges to a single consistent zone for the entire connected region.
+
+### Zone Blend Compatibility Families (Implemented)
+
+To prevent jarring visual transitions at zone boundaries, zones are grouped into blend-compatibility families. Zones from different families are not allowed to visually blend at their edges — the boundary is a hard cut. Zones within the same family can use smooth transition logic.
+
+| Family | Members |
+|--------|---------|
+| Cold | GLASS, CRYSTAL, WHITE |
+| Warm | NETHER, YELLOW |
+| Neutral | TUNG, PURPLE, MUSHROOM |
+
+### Zone Weights Derived from V7.0 Class Inventory (Implemented)
+
+Rather than assigning arbitrary weights to each zone type, the weights were derived from the original V7.0 BiomeGen class inventory. The number of BiomeGen classes per color/type combination implicitly encodes the original author's frequency intentions. This produced 11 weight tables — one per archetype cluster (e.g. grassland, jungle, forest, etc.) — with zone frequencies that match how often each color appeared in the original.
+
+Vanilla biome weights were reduced 40% to achieve an approximate 50/50 split between BicBiomeCraft and vanilla biomes during world generation, replacing the earlier 33%/67% split.
+
+### F3 Debug Overlay Reads Actual Blocks (Implemented)
+
+`SubBiomeOverlay` (the F3 debug overlay) determines the displayed zone by sampling the block directly below the player at runtime. It does NOT read from `ZoneStorage`. This design choice means the F3 display always reflects what is actually rendered, even during debugging when storage state and world state might temporarily diverge. Zone labels, fire flags, and nether-mob flags are all derived from the sampled block identity.
 
 ### Summary Table
 
@@ -1048,7 +1080,7 @@ This guarantees: every chunk in a contiguous biome region has the same zone, alw
 | Per-position noise (scale 0.01) | Chaotic patchwork | No | Yes (seed-based) | Rejected — no identity |
 | Large-scale noise (scale 0.0003) | Smooth gradient | No (gradients bisect) | Yes | Rejected — gradients inherently split |
 | Voronoi cells (~2000 block) | Discrete cell edges | ~90-95% | Yes | Rejected — still coordinate-based |
-| Flood-fill + WorldSavedData | Per-region, explicit | 100% | Yes | Correct — zone is a region property |
+| Flood-fill + ZoneStorage | Per-region, explicit | 100% | Yes | Correct — zone is a region property |
 
 ---
 
@@ -1119,6 +1151,33 @@ should not change.
 
 ---
 
-*Document Version: 1.0*
+---
+
+## Appendix C: Recent Git History (as of 2026-06-03)
+
+```
+8daf54c Fix zone storage race conditions + F3 reads actual blocks
+3d6440d Add zone blend compatibility — no more nether in glass zones
+cbdf352 Derive zone weights from original V7.0 biome class inventory
+a2d8e20 Fix tree color matching zones + mooshroom spawn bypass
+524fc3b Route all zone lookups through ZoneStorage — fix phantom boundaries
+52b27a3 Audit all archetype definitions against original extraction data
+09febd9 Flood-fill zone persistence — zone as region property, not coordinate function
+eb16670 Replace noise-based zones with Voronoi cells + vanilla weight reduction
+9cf8a16 Critical: zone scale 10x larger + colors follow zone type
+4369dde Add coremod philosophy to design doc + coremod evolution research
+333d5ca Rebalance biome weights against vanilla pool — 33% ours / 67% vanilla
+0bd5d72 Fix missing tree textures + reduce jungle frequency
+3515974 Fix tree shapes per archetype, terrain profiles, biome sizes
+d6758cb Fix critical zone distribution bug + mooshrooms + tree visuals
+367cae3 Add zone boundary bleed transitions
+02ba436 Rework zone system: coherent regions with hybrids, archetype gating
+5642e66 Add Crystal and Mushroom zone types + zone expansion ideas doc
+a791bfa Update docs, README, and memory — Phase 4 complete
+b6b1cfd Sub-biome variation system, custom terrain, dictionaries, name fixes
+0ddb902 Fix crashes, textures, and biome registration philosophy
+```
+
+*Document Version: 1.1 (updated 2026-06-03)*
 *Created: Design conversation with Claude*
 *For use with: Claude Code implementation*
