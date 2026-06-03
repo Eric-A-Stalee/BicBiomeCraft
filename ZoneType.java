@@ -20,42 +20,31 @@ public enum ZoneType {
     // --- Pure zones: uniform surface ---
 
     /** Natural Tung zone — tung dirt/grass surface, standard Tung mobs, Tung trees. */
-    TUNG("Tung", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, false),
+    TUNG("Tung", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, false, ColorScheme.TUNG),
 
-    /** Nether zone — netherrack/soul_sand surface, nether mobs, fire generation. */
-    NETHER("Nether", "minecraft:netherrack", "minecraft:soul_sand", "nether", true, false),
+    NETHER("Nether", "minecraft:netherrack", "minecraft:soul_sand", "nether", true, false, ColorScheme.NETHER),
 
-    /** Glass zone — glass/bookshelf surface, cold feel, Glass trees. */
-    GLASS("Glass", "minecraft:glass", "minecraft:bookshelf", "glass", false, false),
+    GLASS("Glass", "minecraft:glass", "minecraft:bookshelf", "glass", false, false, ColorScheme.GLASS),
 
-    /** Purple zone — normal tung surface, mystical feel, Purple trees. */
-    PURPLE("Purple", "bicbiome:tung_grass", "bicbiome:tung_dirt", "purple", false, false),
+    PURPLE("Purple", "bicbiome:tung_grass", "bicbiome:tung_dirt", "purple", false, false, ColorScheme.PURPLE),
 
-    /** White zone — normal tung surface, ethereal feel, White trees. */
-    WHITE("White", "bicbiome:tung_grass", "bicbiome:tung_dirt", "white", false, false),
+    WHITE("White", "bicbiome:tung_grass", "bicbiome:tung_dirt", "white", false, false, ColorScheme.WHITE),
 
-    /** Yellow zone — normal tung surface, golden feel, Yellow trees. */
-    YELLOW("Yellow", "bicbiome:tung_grass", "bicbiome:tung_dirt", "yellow", false, false),
+    YELLOW("Yellow", "bicbiome:tung_grass", "bicbiome:tung_dirt", "yellow", false, false, ColorScheme.YELLOW),
 
-    /** Crystal zone — quartz surface, crystalline feel, Glass trees. No hostile mobs. */
-    CRYSTAL("Crystal", "minecraft:quartz_block", "minecraft:quartz_block", "glass", false, false),
+    CRYSTAL("Crystal", "minecraft:quartz_block", "minecraft:quartz_block", "glass", false, false, null),
 
-    /** Mushroom zone — mycelium/dirt surface, mystical feel, Purple trees. Mooshrooms only, no hostile mobs. */
-    MUSHROOM("Mushroom", "minecraft:mycelium", "minecraft:dirt", "purple", false, false),
+    MUSHROOM("Mushroom", "minecraft:mycelium", "minecraft:dirt", "purple", false, false, null),
 
     // --- Hybrid zones: mixed tung + exotic surface ---
 
-    /** Hybrid Nether — 30-40% netherrack patches on tung grass, mixed mobs, reduced fire. */
-    NETHER_HYBRID("Hybrid Nether", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true),
+    NETHER_HYBRID("Hybrid Nether", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, ColorScheme.NETHER),
 
-    /** Hybrid Glass — 30-40% glass patches on tung grass, mixed aesthetics. */
-    GLASS_HYBRID("Hybrid Glass", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true),
+    GLASS_HYBRID("Hybrid Glass", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, ColorScheme.GLASS),
 
-    /** Hybrid Crystal — 30-40% quartz patches on tung grass, hostile mobs allowed. */
-    CRYSTAL_HYBRID("Hybrid Crystal", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true),
+    CRYSTAL_HYBRID("Hybrid Crystal", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, null),
 
-    /** Hybrid Mushroom — 30-40% mycelium patches on tung grass, hostile mobs allowed. */
-    MUSHROOM_HYBRID("Hybrid Mushroom", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true);
+    MUSHROOM_HYBRID("Hybrid Mushroom", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, null);
 
     private final String displayNameStr;
     private final String surfaceBlock;
@@ -63,15 +52,17 @@ public enum ZoneType {
     private final String treeFamily;
     private final boolean pureFireGen;
     private final boolean hybrid;
+    private final ColorScheme colorScheme;
 
     ZoneType(String displayNameStr, String surfaceBlock, String fillerBlock,
-             String treeFamily, boolean pureFireGen, boolean hybrid) {
+             String treeFamily, boolean pureFireGen, boolean hybrid, ColorScheme colorScheme) {
         this.displayNameStr = displayNameStr;
         this.surfaceBlock = surfaceBlock;
         this.fillerBlock = fillerBlock;
         this.treeFamily = treeFamily;
         this.pureFireGen = pureFireGen;
         this.hybrid = hybrid;
+        this.colorScheme = colorScheme;
     }
 
     /**
@@ -281,5 +272,9 @@ public enum ZoneType {
      */
     public String displayName() {
         return displayNameStr;
+    }
+
+    public ColorScheme colorScheme() {
+        return colorScheme;
     }
 }

@@ -2,7 +2,9 @@ package com.bicbiomecraft.data;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * All 54 biome behaviors consolidated from the original V7.0 mod's individual BiomeGen classes
@@ -1895,5 +1897,44 @@ public final class BiomeDefinitions {
             if (def.type() == type) result[i++] = def;
         }
         return result;
+    }
+
+    // =====================================================================================
+    //  Zone-specific definition lookup
+    // =====================================================================================
+
+    private static Map<String, BiomeDefinition> zoneIndex;
+
+    private static String zoneKey(BiomeType type, ColorScheme color) {
+        return type.name() + ":" + color.name();
+    }
+
+    private static void ensureZoneIndex() {
+        if (zoneIndex != null) return;
+        zoneIndex = new HashMap<String, BiomeDefinition>();
+        for (BiomeDefinition def : ALL) {
+            String key = zoneKey(def.type(), def.colorScheme());
+            // First definition for each (type, colorScheme) wins — archetype reps
+            // are listed first in ALL[], so they become the TUNG entries.
+            if (!zoneIndex.containsKey(key)) {
+                zoneIndex.put(key, def);
+            }
+        }
+    }
+
+    /**
+     * Look up a zone-specific BiomeDefinition for a given archetype and zone.
+     * Returns the definition whose BiomeType and ColorScheme match, or null
+     * if no zone-specific variant exists (e.g., CRYSTAL zones have no definitions).
+     *
+     * This allows zone-specific decoration rates: a NETHER zone in a MEGA_JUNGLE
+     * biome uses NETHER_MEGA_JUNGLE's sparse vegetation, not the lush Tung archetype.
+     */
+    public static BiomeDefinition forZone(BiomeType archetype, ZoneType zone) {
+        if (zone == null) return null;
+        ColorScheme color = zone.colorScheme();
+        if (color == null) return null;
+        ensureZoneIndex();
+        return zoneIndex.get(zoneKey(archetype, color));
     }
 }
