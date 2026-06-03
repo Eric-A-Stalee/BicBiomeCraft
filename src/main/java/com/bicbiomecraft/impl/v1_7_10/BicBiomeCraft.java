@@ -2,6 +2,7 @@ package com.bicbiomecraft.impl.v1_7_10;
 
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.Mod.EventHandler;
+import cpw.mods.fml.common.Mod.Instance;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
@@ -23,6 +24,10 @@ public class BicBiomeCraft {
     public static final String NAME    = "BicBiomeCraft";
     public static final String VERSION = "8.0.0-1.7.10";
 
+    /** FML-injected singleton — used by EntityRegistry.registerModEntity. */
+    @Instance(MODID)
+    public static BicBiomeCraft instance;
+
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         ModBlocks.registerAll();
@@ -38,8 +43,6 @@ public class BicBiomeCraft {
 
     @EventHandler
     public void postInit(FMLPostInitializationEvent event) {
-        // World gen registration and cross-mod compatibility hooks go here.
-        // Biome ore generation and tree world generators are registered in
-        // ModBiomes so that they run after all biomes are known.
+        ModWorldGen.register();
     }
 }

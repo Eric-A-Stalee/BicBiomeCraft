@@ -1,0 +1,134 @@
+# BicBiomeCraft Language File
+# Generated from consolidated definitions
+
+# === Materials — Tools ===
+item.harmura_sword.name=Harmura Sword
+item.harmura_pickaxe.name=Harmura Pickaxe
+item.harmura_axe.name=Harmura Axe
+item.harmura_spade.name=Harmura Spade
+item.harmura_hoe.name=Harmura Hoe
+item.skinkium_sword.name=Skinkium Sword
+item.skinkium_pickaxe.name=Skinkium Pickaxe
+item.skinkium_axe.name=Skinkium Axe
+item.skinkium_spade.name=Skinkium Spade
+item.skinkium_hoe.name=Skinkium Hoe
+item.wakadewia_sword.name=Wakadewia Sword
+item.wakadewia_pickaxe.name=Wakadewia Pickaxe
+item.wakadewia_axe.name=Wakadewia Axe
+item.wakadewia_spade.name=Wakadewia Spade
+item.wakadewia_hoe.name=Wakadewia Hoe
+item.bicboinium_sword.name=BicBoinium Sword
+item.bicboinium_pickaxe.name=BicBoinium Pickaxe
+item.bicboinium_axe.name=BicBoinium Axe
+item.bicboinium_spade.name=BicBoinium Spade
+item.bicboinium_hoe.name=BicBoinium Hoe
+item.whlopmore_sword.name=Whlopmore Sword
+item.whlopmore_pickaxe.name=Whlopmore Pickaxe
+item.whlopmore_axe.name=Whlopmore Axe
+item.whlopmore_spade.name=Whlopmore Spade
+item.whlopmore_hoe.name=Whlopmore Hoe
+item.crevbura_sword.name=Crevbura Sword
+item.crevbura_pickaxe.name=Crevbura Pickaxe
+item.crevbura_axe.name=Crevbura Axe
+item.crevbura_spade.name=Crevbura Spade
+item.crevbura_hoe.name=Crevbura Hoe
+item.penoium_sword.name=Penoium Sword
+item.penoium_pickaxe.name=Penoium Pickaxe
+item.penoium_axe.name=Penoium Axe
+item.penoium_spade.name=Penoium Spade
+item.penoium_hoe.name=Penoium Hoe
+item.tung_sword.name=Tung Sword
+item.tung_pickaxe.name=Tung Pickaxe
+item.tung_axe.name=Tung Axe
+item.tung_spade.name=Tung Spade
+item.tung_hoe.name=Tung Hoe
+
+# === Materials — Armor ===
+item.harmura_helmet.name=Harmura Helmet
+item.harmura_chestplate.name=Harmura Chestplate
+item.harmura_leggings.name=Harmura Leggings
+item.harmura_boots.name=Harmura Boots
+item.skinkium_helmet.name=Skinkium Helmet
+item.skinkium_chestplate.name=Skinkium Chestplate
+item.skinkium_leggings.name=Skinkium Leggings
+item.skinkium_boots.name=Skinkium Boots
+item.wakadewia_helmet.name=Wakadewia Helmet
+item.wakadewia_chestplate.name=Wakadewia Chestplate
+item.wakadewia_leggings.name=Wakadewia Leggings
+item.wakadewia_boots.name=Wakadewia Boots
+item.bicboinium_helmet.name=BicBoinium Helmet
+item.bicboinium_chestplate.name=BicBoinium Chestplate
+item.bicboinium_leggings.name=BicBoinium Leggings
+item.bicboinium_boots.name=BicBoinium Boots
+item.whlopmore_helmet.name=Whlopmore Helmet
+item.whlopmore_chestplate.name=Whlopmore Chestplate
+item.whlopmore_leggings.name=Whlopmore Leggings
+item.whlopmore_boots.name=Whlopmore Boots
+item.crevbura_helmet.name=Crevbura Helmet
+item.crevbura_chestplate.name=Crevbura Chestplate
+item.crevbura_leggings.name=Crevbura Leggings
+item.crevbura_boots.name=Crevbura Boots
+item.penoium_helmet.name=Penoium Helmet
+item.penoium_chestplate.name=Penoium Chestplate
+item.penoium_leggings.name=Penoium Leggings
+item.penoium_boots.name=Penoium Boots
+item.tung_helmet.name=Tung Helmet
+item.tung_chestplate.name=Tung Chestplate
+item.tung_leggings.name=Tung Leggings
+item.tung_boots.name=Tung Boots
+
+# === Materials — Ingots ===
+item.harmura_ingot.name=Harmura Ingot
+item.skinkium_ingot.name=Skinkium Crystal
+item.wakadewia_ingot.name=Wakadewia Crystal
+item.bicboinium_ingot.name=BicBoinium Ingot
+item.whlopmore_ingot.name=Whlopmore Ingot
+item.crevbura_ingot.name=Crevbura Crystal
+item.penoium_ingot.name=Penoium Ingot
+item.tung_ingot.name=Tung Ingot
+
+# === Ore Blocks ===
+tile.harmura_ore.name=Harmura Ore
+tile.skinkium_ore.name=Skinkium Ore
+tile.wakadewia_ore.name=Wakadewia Ore
+tile.bicboinium_ore.name=BicBoinium Ore
+tile.whlopmore_ore.name=Whlopmore Ore
+tile.crevbura_ore.name=Crevbura Ore
+tile.penoium_ore.name=Penoium Ore
+tile.tung_ore.name=Tung Ore
+
+# === Tree Blocks ===
+tile.tung_log.name=Tung Log
+tile.tung_leaf.name=Tung Leaves
+tile.nether_log.name=Nether Log
+tile.nether_leaf.name=Nether Leaves
+tile.glass_log.name=Glass Log
+tile.glass_leaf.name=Glass Leaves
+tile.purple_log.name=Purple Log
+tile.purple_leaf.name=Purple Leaves
+tile.white_log.name=White Log
+tile.white_leaf.name=White Leaves
+tile.yellow_log.name=Yellow Log
+tile.yellow_leaf.name=Yellow Leaves
+
+# === Staffs ===
+item.bongika_staff.name=Bongika Staff
+item.warsong_bongika_staff.name=Warsong Bongika Staff
+item.omega_bongika_staff.name=Omega Bongika Staff
+item.firerar_staff.name=Firerar Staff
+item.warsong_firerar_staff.name=Warsong Firerar Staff
+item.glassium_staff.name=Glassium Staff
+item.teleporium_staff.name=Goodmaki Staff
+item.warsong_teleporium_staff.name=Warsong Teleporium Staff
+item.legendary_warsong_teleporium_staff.name=Legendary Warsong Teleporium Staff
+item.forbidden_staff.name=Forbidden Staff
+item.warsong_forbidden_staff.name=Warsong Forbidden Staff
+item.legendary_warsong_forbidden_staff.name=Legendary Warsong Forbidden Staff
+
+# === Entities ===
+entity.bicbiomecraft.tung_monster.name=Tung Monster
+entity.bicbiomecraft.tung_soul_eater.name=Tung Soul Eater
+entity.bicbiomecraft.tung_boss.name=Tung
+entity.bicbiomecraft.wonderer.name=Wonderer
+entity.bicbiomecraft.ninja.name=Ninja
+entity.bicbiomecraft.giant_ninja.name=Giant Ninja

@@ -5,6 +5,7 @@ import com.bicbiomecraft.data.MaterialDefinitions;
 import com.bicbiomecraft.data.StaffDefinition;
 import com.bicbiomecraft.data.StaffDefinitions;
 import cpw.mods.fml.common.registry.GameRegistry;
+import net.minecraft.block.Block;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -29,12 +30,8 @@ import net.minecraft.item.ItemStack;
  *   leggings    "XXX / X_X / X_X"
  *   boots       "X_X / X_X"
  *
- * Staff upgrade pattern (Warsong / Legendary):
- *   "_X_ / XSX / _X_"  where X = tungingot, S = base staff
- *
- * TODO: flesh out each registration block once ParameterizedIngot /
- *       ParameterizedSword etc. are fully implemented and the item registry
- *       lookup via ModItems.get() is reliable.
+ * Staff upgrade pattern (Warsong / Legendary / Omega):
+ *   " X_ / XSX / _X_"  where X = tung_ingot, S = base staff
  */
 public class ModRecipes {
 
@@ -51,21 +48,41 @@ public class ModRecipes {
 
     private static void registerToolRecipes() {
         for (MaterialDefinition mat : MaterialDefinitions.ALL) {
-            String base   = stripNamespace(mat.id());
-            Item   ingot  = ModItems.get(base + "_ingot");
-            if (ingot == null) continue;  // skip if item not yet registered
+            String prefix = mat.id().replace("bicbiome:", "");
+            Item ingot = ModItems.get(prefix + "_ingot");
+            if (ingot == null) continue;
 
-            Item pick   = ModItems.get(base + "_pickaxe");
-            Item axe    = ModItems.get(base + "_axe");
-            Item sword  = ModItems.get(base + "_sword");
-            Item hoe    = ModItems.get(base + "_hoe");
-            Item spade  = ModItems.get(base + "_spade");
+            Item sword   = ModItems.get(prefix + "_sword");
+            Item pickaxe = ModItems.get(prefix + "_pickaxe");
+            Item axe     = ModItems.get(prefix + "_axe");
+            Item spade   = ModItems.get(prefix + "_spade");
+            Item hoe     = ModItems.get(prefix + "_hoe");
 
-            if (pick  != null) GameRegistry.addRecipe(new ItemStack(pick),  "XXX", " S ", " S ", 'X', ingot, 'S', Items.stick);
-            if (axe   != null) GameRegistry.addRecipe(new ItemStack(axe),   "XX ", "XS ", " S ", 'X', ingot, 'S', Items.stick);
-            if (sword != null) GameRegistry.addRecipe(new ItemStack(sword),  " X ", " X ", " S ", 'X', ingot, 'S', Items.stick);
-            if (hoe   != null) GameRegistry.addRecipe(new ItemStack(hoe),   "XX ", " S ", " S ", 'X', ingot, 'S', Items.stick);
-            if (spade != null) GameRegistry.addRecipe(new ItemStack(spade),  " X ", " S ", " S ", 'X', ingot, 'S', Items.stick);
+            if (sword != null) {
+                GameRegistry.addRecipe(new ItemStack(sword),
+                        " I ", " I ", " S ",
+                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.stick));
+            }
+            if (pickaxe != null) {
+                GameRegistry.addRecipe(new ItemStack(pickaxe),
+                        "III", " S ", " S ",
+                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.stick));
+            }
+            if (axe != null) {
+                GameRegistry.addRecipe(new ItemStack(axe),
+                        "II ", "IS ", " S ",
+                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.stick));
+            }
+            if (spade != null) {
+                GameRegistry.addRecipe(new ItemStack(spade),
+                        " I ", " S ", " S ",
+                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.stick));
+            }
+            if (hoe != null) {
+                GameRegistry.addRecipe(new ItemStack(hoe),
+                        "II ", " S ", " S ",
+                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.stick));
+            }
         }
     }
 
@@ -75,108 +92,78 @@ public class ModRecipes {
 
     private static void registerArmorRecipes() {
         for (MaterialDefinition mat : MaterialDefinitions.ALL) {
-            String base  = stripNamespace(mat.id());
-            Item   ingot = ModItems.get(base + "_ingot");
+            String prefix = mat.id().replace("bicbiome:", "");
+            Item ingot = ModItems.get(prefix + "_ingot");
             if (ingot == null) continue;
 
-            Item helmet     = ModItems.get(base + "_helmet");
-            Item chestplate = ModItems.get(base + "_chestplate");
-            Item leggings   = ModItems.get(base + "_leggings");
-            Item boots      = ModItems.get(base + "_boots");
+            Item helmet     = ModItems.get(prefix + "_helmet");
+            Item chestplate = ModItems.get(prefix + "_chestplate");
+            Item leggings   = ModItems.get(prefix + "_leggings");
+            Item boots      = ModItems.get(prefix + "_boots");
 
-            if (helmet     != null) GameRegistry.addRecipe(new ItemStack(helmet),     "XXX", "X X",           'X', ingot);
-            if (chestplate != null) GameRegistry.addRecipe(new ItemStack(chestplate), "X X", "XXX", "XXX",    'X', ingot);
-            if (leggings   != null) GameRegistry.addRecipe(new ItemStack(leggings),   "XXX", "X X", "X X",    'X', ingot);
-            if (boots      != null) GameRegistry.addRecipe(new ItemStack(boots),      "X X", "X X",           'X', ingot);
+            if (helmet != null) {
+                GameRegistry.addRecipe(new ItemStack(helmet),
+                        "III", "I I",
+                        'I', new ItemStack(ingot));
+            }
+            if (chestplate != null) {
+                GameRegistry.addRecipe(new ItemStack(chestplate),
+                        "I I", "III", "III",
+                        'I', new ItemStack(ingot));
+            }
+            if (leggings != null) {
+                GameRegistry.addRecipe(new ItemStack(leggings),
+                        "III", "I I", "I I",
+                        'I', new ItemStack(ingot));
+            }
+            if (boots != null) {
+                GameRegistry.addRecipe(new ItemStack(boots),
+                        "I I", "I I",
+                        'I', new ItemStack(ingot));
+            }
         }
     }
 
     // -------------------------------------------------------------------------
-    // Smelting — ore block → ingot
+    // Smelting — ore block → ingot (1.0 XP each)
     // -------------------------------------------------------------------------
 
     private static void registerSmeltingRecipes() {
         for (MaterialDefinition mat : MaterialDefinitions.ALL) {
-            String base    = stripNamespace(mat.id());
-            Item   ingot   = ModItems.get(base + "_ingot");
-            net.minecraft.block.Block oreBlock = ModBlocks.get(mat.id() + "_ore");
-            if (ingot != null && oreBlock != null) {
-                // XP reward scales loosely with harvest level, matching the
-                // values in the original Bicbiome.java (2.0 – 6.0 XP).
-                float xp = 2.0f + mat.harvestLevel() * 0.5f;
-                GameRegistry.addSmelting(oreBlock, new ItemStack(ingot), xp);
+            String prefix = mat.id().replace("bicbiome:", "");
+            Block ore   = ModBlocks.get(mat.id() + "_ore");
+            Item  ingot = ModItems.get(prefix + "_ingot");
+            if (ore != null && ingot != null) {
+                GameRegistry.addSmelting(ore, new ItemStack(ingot), 1.0f);
             }
         }
     }
 
     // -------------------------------------------------------------------------
-    // Staff recipes — base craft + Warsong/Legendary upgrade chain
+    // Staff upgrade recipes — Warsong / Legendary / Omega only
+    // BASE staffs are not crafted here (they require unique ammo items not
+    // covered by this data-driven loop).
     // -------------------------------------------------------------------------
 
     private static void registerStaffRecipes() {
-        // The tung ingot is the universal staff component (matches original).
         Item tungIngot = ModItems.get("tung_ingot");
+        if (tungIngot == null) return;
 
         for (StaffDefinition staff : StaffDefinitions.ALL) {
-            Item staffItem = ModItems.get(stripNamespace(staff.id()));
-            if (staffItem == null) continue;
+            if (staff.tier() == StaffDefinition.StaffTier.BASE) continue;
 
-            switch (staff.tier()) {
-                case BASE: {
-                    // Base staff: "  S / _X_ / X  "  where X = tungIngot,
-                    // S = the ammo/component item.
-                    Item ammo = resolveAmmoItem(staff.ammoItemId());
-                    if (tungIngot != null && ammo != null) {
-                        GameRegistry.addRecipe(new ItemStack(staffItem),
-                                "  S", " X ", "X  ", 'X', tungIngot, 'S', ammo);
-                    }
-                    break;
-                }
-                case WARSONG:
-                case OMEGA:
-                case LEGENDARY: {
-                    // Upgrade staff: " X_ / XSX / _X_"  where X = tungIngot,
-                    // S = the staff being upgraded (craftFrom).
-                    Item source = resolveStaffItem(staff.craftFrom());
-                    if (tungIngot != null && source != null) {
-                        GameRegistry.addRecipe(new ItemStack(staffItem),
-                                " X ", "XSX", " X ", 'X', tungIngot, 'S', source);
-                    }
-                    break;
-                }
-                default:
-                    break;
-            }
+            String staffName = staff.id().replace("bicbiome:", "");
+            Item staffItem = ModItems.get(staffName);
+            String craftFromId = staff.craftFrom();
+            if (craftFromId == null || staffItem == null) continue;
+
+            Item baseStaff = ModItems.get(craftFromId.replace("bicbiome:", ""));
+            if (baseStaff == null) continue;
+
+            // Cross pattern: TungIngot on 4 cardinal sides, base staff in centre
+            GameRegistry.addRecipe(new ItemStack(staffItem),
+                    " I ", "ISI", " I ",
+                    'I', new ItemStack(tungIngot), 'S', new ItemStack(baseStaff));
         }
-    }
-
-    // -------------------------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------------------------
-
-    /** Resolve an ammo item id (may be a vanilla item name or a mod item). */
-    private static Item resolveAmmoItem(String ammoId) {
-        if (ammoId == null || ammoId.isEmpty()) return null;
-        // Try mod registry first, fall back to vanilla Items field lookup.
-        Item mod = ModItems.get(stripNamespace(ammoId));
-        if (mod != null) return mod;
-        // Common vanilla ammo items used in the original recipes:
-        if ("minecraft:coal".equals(ammoId))      return Items.coal;
-        if ("minecraft:gunpowder".equals(ammoId)) return Items.gunpowder;
-        if ("minecraft:porkchop".equals(ammoId))  return Items.porkchop;
-        if ("minecraft:glass".equals(ammoId))     return net.minecraft.init.Blocks.glass != null ? Item.getItemFromBlock(net.minecraft.init.Blocks.glass) : null;
-        if ("minecraft:obsidian".equals(ammoId))  return Item.getItemFromBlock(net.minecraft.init.Blocks.obsidian);
-        return null;
-    }
-
-    /** Resolve the source staff item for an upgrade recipe. */
-    private static Item resolveStaffItem(String staffId) {
-        if (staffId == null || staffId.isEmpty()) return null;
-        return ModItems.get(stripNamespace(staffId));
-    }
-
-    private static String stripNamespace(String id) {
-        int colon = id.indexOf(':');
-        return colon >= 0 ? id.substring(colon + 1) : id;
     }
 }

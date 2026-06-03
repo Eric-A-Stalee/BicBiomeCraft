@@ -100,17 +100,34 @@ public class ParameterizedStaff extends Item {
         }
 
         if (!world.isRemote) {
-            // TODO: Spawn projectile entity resolved from definition.projectileId()
-            //   e.g. EntityBongikaArrow, EntityFirerarArrow, etc.
-            // Example (replace EntityBongikaArrow with the resolved class):
-            //   EntityBongikaArrow arrow = new EntityBongikaArrow(world, player, charge * 2.0F);
-            //   if (charge == 1.0F) arrow.setIsCritical(true);
-            //   int power = EnchantmentHelper.getEnchantmentLevel(Enchantment.power.effectId, stack);
-            //   if (power > 0) arrow.setDamage(arrow.getDamage() + power * 0.5D + 0.5D);
-            //   int punch = EnchantmentHelper.getEnchantmentLevel(Enchantment.punch.effectId, stack);
-            //   if (punch > 0) arrow.setKnockbackStrength(punch);
-            //   if (EnchantmentHelper.getEnchantmentLevel(Enchantment.flame.effectId, stack) > 0) arrow.setFire(100);
-            //   world.spawnEntityInWorld(arrow);
+            com.bicbiomecraft.data.ProjectileDefinition projDef = null;
+            for (com.bicbiomecraft.data.ProjectileDefinition pd
+                    : com.bicbiomecraft.data.ProjectileDefinitions.ALL) {
+                if (pd.id().equals(definition.projectileId())) {
+                    projDef = pd;
+                    break;
+                }
+            }
+            ParameterizedProjectile arrow = new ParameterizedProjectile(
+                    world, player, charge * 2.0F, projDef);
+            if (charge == 1.0F) {
+                arrow.setIsCritical(true);
+            }
+            int power = EnchantmentHelper.getEnchantmentLevel(
+                    Enchantment.power.effectId, stack);
+            if (power > 0) {
+                arrow.setDamage(arrow.getDamage() + power * 0.5D + 0.5D);
+            }
+            int punch = EnchantmentHelper.getEnchantmentLevel(
+                    Enchantment.punch.effectId, stack);
+            if (punch > 0) {
+                arrow.setKnockbackStrength(punch);
+            }
+            if (EnchantmentHelper.getEnchantmentLevel(
+                    Enchantment.flame.effectId, stack) > 0) {
+                arrow.setFire(100);
+            }
+            world.spawnEntityInWorld(arrow);
         }
 
         stack.damageItem(1, player);
