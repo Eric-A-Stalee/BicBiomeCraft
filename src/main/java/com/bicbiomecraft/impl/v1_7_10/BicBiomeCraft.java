@@ -1,11 +1,13 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.Mod.EventHandler;
 import cpw.mods.fml.common.Mod.Instance;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
+import cpw.mods.fml.relauncher.Side;
 
 /**
  * Main mod entry point for BicBiomeCraft on Forge 1.7.10.
@@ -39,6 +41,11 @@ public class BicBiomeCraft {
         ModBiomes.registerAll();
         ModEntities.registerAll();
         ModRecipes.registerAll();
+
+        // Register entity renderers on the client side only.
+        if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
+            ClientProxy.registerRenderers();
+        }
     }
 
     @EventHandler
