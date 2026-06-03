@@ -57,6 +57,12 @@ public class ModBiomes {
                     continue;
                 }
 
+                if (nextId >= 256) {
+                    System.err.println("[BicBiomeCraft] Biome ID limit reached (256). Skipping: "
+                        + def.id() + " " + profileId);
+                    continue;
+                }
+
                 ParameterizedBiome biome = new ParameterizedBiome(nextId++, def, profile);
                 ALL_BIOMES.add(biome);
 
