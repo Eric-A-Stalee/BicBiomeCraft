@@ -23,12 +23,18 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
  * name with the biome archetype name.
  *
  * Uses {@link ZoneResolver} to determine the zone type at the player's position,
- * ensuring the overlay is consistent with surface blocks, trees, spawns, and colors.
+ * replicating the EXACT same noise calls and blend roll that genTerrainBlocks() uses
+ * so the overlay matches what was actually generated on the ground.
+ *
+ * In blend strips, the overlay shows the EFFECTIVE zone (whichever zone's surface
+ * won the per-position blend roll), not just the primary zone. For hybrid zones,
+ * it also indicates whether the exotic or tung surface is at the player's feet.
  *
  * Examples:
- *   Pure zone:   "Sub-biome: Nether Jungle [FIRE]"
- *   Hybrid zone: "Sub-biome: Hybrid Nether Jungle [FIRE] [MIXED]"
- *   Peaceful:    "Sub-biome: Crystal Hills [PEACEFUL]"
+ *   Pure zone:     "Sub-biome: Nether Jungle [FIRE]"
+ *   Hybrid zone:   "Sub-biome: Hybrid Nether Jungle [FIRE] [MIXED:EXOTIC]"
+ *   Blend zone:    "Sub-biome: Crystal Hills [BLEND 8% from Tung] [PEACEFUL]"
+ *   Peaceful:      "Sub-biome: Crystal Hills [PEACEFUL]"
  */
 @SideOnly(Side.CLIENT)
 public class SubBiomeOverlay {
@@ -49,39 +55,89 @@ public class SubBiomeOverlay {
                 ParameterizedBiome paramBiome = (ParameterizedBiome) biome;
                 String displayName = paramBiome.getDefinition().displayName();
 
-                // Resolve the zone type with blend info at the player's current position
+                // Resolve the zone type with blend info at the player's current position.
+                // IMPORTANT: must use the same noise parameters as genTerrainBlocks():
+                //   - worldSeed from world.getSeed()
+                //   - block coordinates (not chunk coordinates)
+                //   - same archetype parameter
+                //   - same seed offset (98765, built into ZoneResolver)
+                //   - same noise scale (0.002, built into ZoneResolver)
                 long worldSeed = world.getSeed();
-                ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, x, z,
-                        paramBiome.getDefinition().type());
-                ZoneType zone = blend.primary();
-                String zoneName = zone.displayName();
+                BiomeType archetype = paramBiome.getDefinition().type();
 
-                // Build sub-biome name: replace "Tung" prefix with zone type name
-                String subBiomeName = buildSubBiomeName(displayName, zoneName);
+                // Use ZoneStorage for the primary zone (flood-fill coherent),
+                // with Voronoi fallback if storage is not yet populated.
+                int chunkX = x >> 4;
+                int chunkZ = z >> 4;
+                ZoneStorage storage = ZoneStorage.get(world);
+                ZoneType storedZone = storage.getZone(chunkX, chunkZ);
+                ZoneType zone;
+                if (storedZone != null) {
+                    zone = storedZone;
+                } else {
+                    // Fallback to Voronoi — storage will be populated when the chunk generates
+                    zone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+                }
+
+                // Blend info is still computed via Voronoi for per-block transition display
+                ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, x, z,
+                        archetype);
+
+                // Determine the EFFECTIVE zone at this exact position — this is what
+                // genTerrainBlocks() actually placed on the ground. In blend strips,
+                // the per-position blend roll decides whether primary or secondary
+                // zone's surface was used. We replicate that same roll here so the
+                // overlay matches the visual terrain exactly.
+                ZoneType effectiveZone = zone;
+                if (blend.isBlending() && blend.secondary() != null) {
+                    double roll = ZoneResolver.sampleBlendNoise(worldSeed, x, z);
+                    if (roll < blend.blendRatio()) {
+                        effectiveZone = blend.secondary();
+                    }
+                }
+
+                // For hybrid zones, determine the effective surface at this position
+                // (tung grass or exotic) using the same mix noise as genTerrainBlocks()
+                boolean isExoticSurface = false;
+                if (effectiveZone.isHybrid()) {
+                    double mixValue = ZoneResolver.sampleMixNoise(worldSeed, x, z);
+                    if (mixValue < effectiveZone.secondaryMixRate()) {
+                        isExoticSurface = true;
+                    }
+                }
+
+                String effectiveName = effectiveZone.displayName();
+                String subBiomeName = buildSubBiomeName(displayName, effectiveName);
 
                 // Build overlay with zone-specific tags
                 StringBuilder overlay = new StringBuilder();
                 overlay.append("Sub-biome: ").append(subBiomeName);
 
-                // Show blend transition info
+                // Show blend transition info (which zones are meeting here)
                 if (blend.isBlending()) {
-                    String secondaryName = blend.secondary().displayName();
-                    String secondarySubName = buildSubBiomeName(displayName, secondaryName);
                     int pct = (int) (blend.blendRatio() * 100);
-                    overlay.append(" -> ").append(secondarySubName);
-                    overlay.append(" [BLEND ").append(pct).append("%]");
+                    overlay.append(" [BLEND ").append(pct).append("%");
+                    if (effectiveZone != zone) {
+                        // The secondary zone won the roll at this position
+                        overlay.append(" from ").append(zone.displayName());
+                    }
+                    overlay.append("]");
                 }
 
-                if (zone.generatesFire()) {
+                if (effectiveZone.generatesFire()) {
                     overlay.append(" [FIRE]");
                 }
-                if (zone.suppressesHostileMobs()) {
+                if (effectiveZone.suppressesHostileMobs()) {
                     overlay.append(" [PEACEFUL]");
                 }
-                if (zone.isHybrid()) {
-                    overlay.append(" [MIXED]");
+                if (effectiveZone.isHybrid()) {
+                    overlay.append(" [MIXED");
+                    if (isExoticSurface) {
+                        overlay.append(":EXOTIC");
+                    }
+                    overlay.append("]");
                 }
-                if (zone.spawnsMooshrooms()) {
+                if (effectiveZone.spawnsMooshrooms()) {
                     overlay.append(" [MOOSHROOMS]");
                 }
 

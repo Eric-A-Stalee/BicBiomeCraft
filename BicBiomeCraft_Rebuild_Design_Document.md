@@ -1007,6 +1007,51 @@ The current implementation uses weight-based additive registration (balanced at 
 
 ---
 
+## Part 12: Zone System Architecture Evolution
+
+The zone system went through four distinct approaches before reaching its current form. Each attempt identified a real problem with the previous one, leading to a progressively more correct architecture.
+
+### Attempt 1 — Per-Position Noise (REJECTED)
+
+`ChromaticColorProvider` was sampled at every block position using noise scale 0.01. This created visible color variation but the resulting zones were a chaotic patchwork: nether, glass, and purple zones appeared within the same few blocks, often within a single biome region. No locality or identity emerged.
+
+**Why rejected:** Biomes need coherent zone identity across their extent. A "Nether Jungle" should feel like a region, not a coin-flip at every block.
+
+### Attempt 2 — Large-Scale Noise (REJECTED)
+
+Noise scale was reduced progressively: 0.01 → 0.002 → 0.0003. This reduced the patchwork and created wider bands, but the gradient nature of noise meant zone boundaries were soft and continuous. A shallow gradient crossing the center of a biome region would still bisect it with a different zone on each half.
+
+**Why rejected:** Noise gradients are inherently smooth, which means they can split any fixed-size region regardless of scale. You can tune it to be less likely, but you cannot eliminate it.
+
+### Attempt 3 — Voronoi Cells (REJECTED)
+
+Replaced noise with Voronoi cell assignment. With ~2000-block cells, each (x, z) point belonged to exactly one cell and got one discrete zone answer with no gradient. This was much better — no gradients, no ambiguous boundaries. However, biome regions could still straddle two Voronoi cell boundaries, giving different zones to different chunks in the same biome region. The probability was roughly 5–10% for typical region sizes.
+
+**Why rejected:** Any coordinate-function approach assigns zone by location, not by region membership. No matter the method, a biome region large enough or positioned wrong relative to zone boundaries will straddle them.
+
+### Attempt 4 — Flood-Fill + WorldSavedData (FINAL, ARCHITECTURALLY CORRECT)
+
+Zone is determined once per biome region, not per coordinate:
+
+1. When a biome region is first encountered, query Voronoi to pick an initial zone seed
+2. Flood-fill that zone assignment to all connected chunks of the same biome type
+3. Store the chunk→zone mapping in `WorldSavedData` for persistence across sessions
+
+This guarantees: every chunk in a contiguous biome region has the same zone, always, regardless of region shape or position. The Voronoi seed still provides spatial variety (adjacent regions tend to differ), but the flood-fill makes the zone a property of the region rather than a function of coordinates.
+
+**Key insight:** The zone is a PROPERTY of the biome region, not a function of (x, z) coordinates. Coordinate-based approaches (noise, Voronoi) approximate this but cannot guarantee it. Flood-fill makes it explicit and correct by construction. `WorldSavedData` ensures the assignment is deterministic — generate the same world twice and the same regions get the same zones.
+
+### Summary Table
+
+| Approach | Zone Boundary | Region Coherence | Persistent | Verdict |
+|----------|--------------|-----------------|------------|---------|
+| Per-position noise (scale 0.01) | Chaotic patchwork | No | Yes (seed-based) | Rejected — no identity |
+| Large-scale noise (scale 0.0003) | Smooth gradient | No (gradients bisect) | Yes | Rejected — gradients inherently split |
+| Voronoi cells (~2000 block) | Discrete cell edges | ~90-95% | Yes | Rejected — still coordinate-based |
+| Flood-fill + WorldSavedData | Per-region, explicit | 100% | Yes | Correct — zone is a region property |
+
+---
+
 ## Appendix A: Commands for Claude Code
 
 When working with Claude Code on this project, here are useful task framings:

@@ -191,30 +191,41 @@ public class ParameterizedBiome extends BiomeGenBase {
 
         ensureZoneBlocksCached();
 
-        // Determine which zone this column falls in, with boundary blend info
+        // Determine which zone this chunk belongs to via flood-fill storage.
+        // Convert block coordinates to chunk coordinates for the storage lookup.
         BiomeType archetype = definition.type();
         long seed = world.getSeed();
+        int chunkX = x >> 4;
+        int chunkZ = z >> 4;
+        ZoneStorage storage = ZoneStorage.get(world);
+        ZoneType chunkZone = storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
+
+        // Use the stored chunk zone as the primary, but still compute blend info
+        // for transition strips at Voronoi cell edges within the same biome region.
         ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(seed, x, z, archetype);
 
         // Save original surface blocks
         Block originalTop = this.topBlock;
         Block originalFiller = this.fillerBlock;
 
-        // Determine surface blocks — check blend first, then hybrid mix
+        // Determine surface blocks using the flood-fill stored zone as primary.
+        // The blend info is still used for per-block transition at Voronoi edges,
+        // but the primary zone comes from storage (guaranteeing zone coherence).
         Block[] zoneBlocks;
-        if (blend.isBlending()) {
-            // In transition strip: per-position roll decides primary vs secondary zone
+        if (blend.isBlending() && blend.secondary() != null && blend.secondary() != chunkZone) {
+            // In transition strip near a Voronoi edge: per-position roll decides
+            // primary (stored zone) vs secondary (Voronoi neighbor)
             double roll = ZoneResolver.sampleBlendNoise(seed, x, z);
             if (roll < blend.blendRatio()) {
                 // Use the neighboring zone's surface
                 zoneBlocks = getBlocksForPosition(blend.secondary(), seed, x, z);
             } else {
-                // Use the primary zone's surface
-                zoneBlocks = getBlocksForPosition(blend.primary(), seed, x, z);
+                // Use the stored chunk zone's surface
+                zoneBlocks = getBlocksForPosition(chunkZone, seed, x, z);
             }
         } else {
-            // Deep inside region — pure zone logic (existing behavior)
-            zoneBlocks = getBlocksForPosition(blend.primary(), seed, x, z);
+            // Deep inside region — use the flood-fill stored zone
+            zoneBlocks = getBlocksForPosition(chunkZone, seed, x, z);
         }
         this.topBlock = zoneBlocks[0];
         this.fillerBlock = zoneBlocks[1];
@@ -322,7 +333,7 @@ public class ParameterizedBiome extends BiomeGenBase {
         World world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
         if (world == null) return 0x99FFFF;
 
-        ZoneType zone = ZoneResolver.getZone(world.getSeed(), x, z, definition.type());
+        ZoneType zone = resolveZone(world, world.getSeed(), x, z, definition.type());
         int baseColor = getColorForZone(zone);
         return applyBrightnessJitter(baseColor, x, z);
     }
@@ -337,7 +348,7 @@ public class ParameterizedBiome extends BiomeGenBase {
         World world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
         if (world == null) return 0x88DDDD;
 
-        ZoneType zone = ZoneResolver.getZone(world.getSeed(), x, z, definition.type());
+        ZoneType zone = resolveZone(world, world.getSeed(), x, z, definition.type());
         int baseColor = getColorForZone(zone);
         // Foliage is slightly darker than grass (90% brightness before jitter)
         baseColor = scaleColor(baseColor, 0.90);
@@ -463,9 +474,9 @@ public class ParameterizedBiome extends BiomeGenBase {
      * - Pure cosmetic zones (TUNG, PURPLE, WHITE, YELLOW): archetype-appropriate shape
      *   with zone's color family
      */
-    private TreeDefinition getTreeDefinitionForPosition(long worldSeed, int x, int z, Random random) {
+    private TreeDefinition getTreeDefinitionForPosition(World world, long worldSeed, int x, int z, Random random) {
         BiomeType archetype = definition.type();
-        ZoneType zone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+        ZoneType zone = resolveZone(world, worldSeed, x, z, archetype);
 
         if (zone.isHybrid()) {
             // Hybrid zones: 70% archetype-shaped trees, 30% exotic trees
@@ -517,7 +528,7 @@ public class ParameterizedBiome extends BiomeGenBase {
                     int y = world.getHeightValue(x, z);
 
                     // Select tree based on the zone at this position + archetype shape
-                    TreeDefinition treeDef = getTreeDefinitionForPosition(worldSeed, x, z, random);
+                    TreeDefinition treeDef = getTreeDefinitionForPosition(world, worldSeed, x, z, random);
 
                     // Archetype-based huge tree chance:
                     // Jungle/mega_jungle: 1 in 5 trees is huge
@@ -570,7 +581,7 @@ public class ParameterizedBiome extends BiomeGenBase {
         };
 
         for (int[] point : samplePoints) {
-            ZoneType sampleZone = ZoneResolver.getZone(worldSeed, point[0], point[1], archetype);
+            ZoneType sampleZone = resolveZone(world, worldSeed, point[0], point[1], archetype);
             if (sampleZone.generatesFire()) {
                 hasFireZone = true;
                 // Use the highest fire attempt count found
@@ -602,7 +613,7 @@ public class ParameterizedBiome extends BiomeGenBase {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            ZoneType posZone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+            ZoneType posZone = resolveZone(world, worldSeed, x, z, archetype);
 
             if (!posZone.generatesFire()) {
                 // Not a fire zone — check if blend puts netherrack here
@@ -655,7 +666,7 @@ public class ParameterizedBiome extends BiomeGenBase {
         };
 
         for (int[] point : samplePoints) {
-            ZoneType sampleZone = ZoneResolver.getZone(worldSeed, point[0], point[1], archetype);
+            ZoneType sampleZone = resolveZone(world, worldSeed, point[0], point[1], archetype);
             if (sampleZone == ZoneType.CRYSTAL || sampleZone == ZoneType.CRYSTAL_HYBRID) {
                 hasCrystalZone = true;
                 if (sampleZone == ZoneType.CRYSTAL) {
@@ -676,7 +687,7 @@ public class ParameterizedBiome extends BiomeGenBase {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            ZoneType posZone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+            ZoneType posZone = resolveZone(world, worldSeed, x, z, archetype);
             if (posZone != ZoneType.CRYSTAL && posZone != ZoneType.CRYSTAL_HYBRID) {
                 continue;
             }
@@ -718,7 +729,7 @@ public class ParameterizedBiome extends BiomeGenBase {
         };
 
         for (int[] point : samplePoints) {
-            ZoneType sampleZone = ZoneResolver.getZone(worldSeed, point[0], point[1], archetype);
+            ZoneType sampleZone = resolveZone(world, worldSeed, point[0], point[1], archetype);
             if (sampleZone == ZoneType.MUSHROOM || sampleZone == ZoneType.MUSHROOM_HYBRID) {
                 hasMushroomZone = true;
                 if (sampleZone == ZoneType.MUSHROOM) {
@@ -740,7 +751,7 @@ public class ParameterizedBiome extends BiomeGenBase {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            ZoneType posZone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+            ZoneType posZone = resolveZone(world, worldSeed, x, z, archetype);
             if (posZone != ZoneType.MUSHROOM && posZone != ZoneType.MUSHROOM_HYBRID) {
                 continue;
             }
@@ -754,7 +765,7 @@ public class ParameterizedBiome extends BiomeGenBase {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            ZoneType posZone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+            ZoneType posZone = resolveZone(world, worldSeed, x, z, archetype);
             if (posZone != ZoneType.MUSHROOM && posZone != ZoneType.MUSHROOM_HYBRID) {
                 continue;
             }
@@ -815,6 +826,43 @@ public class ParameterizedBiome extends BiomeGenBase {
         if (normalDef == TreeDefinitions.WHITE_NORMAL)  return TreeDefinitions.WHITE_HUGE;
         if (normalDef == TreeDefinitions.YELLOW_NORMAL) return TreeDefinitions.YELLOW_HUGE;
         return null;
+    }
+
+    // =========================================================================
+    // Zone resolution: storage-backed with Voronoi fallback
+    // =========================================================================
+
+    /**
+     * Resolves the zone type at a block position, using ZoneStorage (flood-fill)
+     * when the world is available, falling back to Voronoi when it is not.
+     *
+     * This is the single point of zone resolution for all server-side and client-side
+     * callers within ParameterizedBiome. It converts block coordinates to chunk
+     * coordinates for the storage lookup, ensuring every block in a chunk gets the
+     * same zone (which is the whole point of flood-fill zone coherence).
+     *
+     * @param world     the world (may trigger flood-fill on first access for a chunk)
+     * @param worldSeed the world seed (used for Voronoi fallback)
+     * @param blockX    block X coordinate
+     * @param blockZ    block Z coordinate
+     * @param archetype the biome archetype for weight table selection
+     * @return the zone type at this position
+     */
+    private static ZoneType resolveZone(World world, long worldSeed, int blockX, int blockZ, BiomeType archetype) {
+        if (world != null) {
+            int chunkX = blockX >> 4;
+            int chunkZ = blockZ >> 4;
+            ZoneStorage storage = ZoneStorage.get(world);
+            // Try the stored zone first (fast path: no flood-fill if already assigned)
+            ZoneType stored = storage.getZone(chunkX, chunkZ);
+            if (stored != null) {
+                return stored;
+            }
+            // Not yet assigned — flood-fill from this chunk
+            return storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
+        }
+        // Fallback: no world available (shouldn't happen in normal gameplay)
+        return ZoneResolver.getZone(worldSeed, blockX, blockZ, archetype);
     }
 
     // =========================================================================

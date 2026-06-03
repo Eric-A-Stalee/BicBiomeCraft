@@ -48,7 +48,19 @@ public class SubBiomeSpawnHandler {
             return;
         }
 
-        ZoneType zone = ZoneResolver.getZone(world.getSeed(), x, z);
+        // Use ZoneStorage for zone resolution (flood-fill coherent).
+        // Falls back to Voronoi if storage is not yet populated for this chunk.
+        int chunkX = x >> 4;
+        int chunkZ = z >> 4;
+        ZoneStorage storage = ZoneStorage.get(world);
+        ZoneType storedZone = storage.getZone(chunkX, chunkZ);
+        ZoneType zone;
+        if (storedZone != null) {
+            zone = storedZone;
+        } else {
+            // Fallback: chunk not yet generated, use Voronoi
+            zone = ZoneResolver.getZone(world.getSeed(), x, z);
+        }
 
         // Pure CRYSTAL and MUSHROOM zones: deny ALL hostile mob spawns (peaceful)
         if (zone.suppressesHostileMobs() && isHostileMob(event.entity)) {
