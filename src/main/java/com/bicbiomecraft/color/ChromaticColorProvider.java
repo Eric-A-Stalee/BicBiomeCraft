@@ -103,6 +103,11 @@ public class ChromaticColorProvider implements IColorProvider {
      * Simple deterministic noise based on world seed and position.
      * Uses a hash-based approach rather than Perlin for simplicity and speed.
      * Returns value in [-1, 1].
+     *
+     * Note: the original code used (hash >> 16) which compressed the output range
+     * to approximately [-0.00002, +0.00002] instead of [-1, 1]. After normalization
+     * this mapped nearly every position to palette index 4-5, collapsing color variety.
+     * Fixed to use the full hash value for proper [-1, 1] distribution.
      */
     private static double sampleNoise(long seed, double x, double z) {
         long ix = Double.doubleToLongBits(x);
@@ -111,6 +116,6 @@ public class ChromaticColorProvider implements IColorProvider {
         hash = hash * 6364136223846793005L + 1442695040888963407L;
         hash = hash * 6364136223846793005L + 1442695040888963407L;
         // Convert to [-1, 1]
-        return (double) (hash >> 16) / (double) Long.MAX_VALUE;
+        return (double) hash / (double) Long.MAX_VALUE;
     }
 }

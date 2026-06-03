@@ -8,6 +8,7 @@ import net.minecraft.entity.monster.EntityBlaze;
 import net.minecraft.entity.monster.EntityGhast;
 import net.minecraft.entity.monster.EntityMagmaCube;
 import net.minecraft.entity.monster.EntityPigZombie;
+import net.minecraft.entity.passive.EntityMooshroom;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
@@ -70,6 +71,16 @@ public class SubBiomeSpawnHandler {
         // NETHER_HYBRID allows both populations
         if (zone == ZoneType.NETHER && isHostileMob(event.entity) && !isBicBiomeMob(event.entity)) {
             event.setResult(Event.Result.DENY);
+            return;
+        }
+
+        // Mooshrooms: only allowed in MUSHROOM and MUSHROOM_HYBRID zones
+        // (they are added to the creature spawn list for all zone-variation biomes,
+        // but must be filtered here so they don't appear in non-mushroom zones)
+        if (event.entity instanceof EntityMooshroom) {
+            if (!zone.spawnsMooshrooms()) {
+                event.setResult(Event.Result.DENY);
+            }
             return;
         }
 
