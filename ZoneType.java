@@ -226,6 +226,57 @@ public enum ZoneType {
     }
 
     /**
+     * Determines whether this zone type is compatible with another for blend transitions.
+     *
+     * Zones are grouped into thematic families. Only zones in the same family (or TUNG,
+     * which is the universal neutral base) may blend at boundaries. This prevents
+     * incompatible aesthetics from bleeding into each other — e.g., netherrack + fire
+     * appearing inside a Glass zone.
+     *
+     * Families:
+     * - Cold/Crystal: GLASS, GLASS_HYBRID, CRYSTAL, CRYSTAL_HYBRID, WHITE
+     * - Warm/Fire:    NETHER, NETHER_HYBRID, YELLOW
+     * - Neutral/Natural: TUNG, PURPLE, MUSHROOM, MUSHROOM_HYBRID
+     *
+     * TUNG is the universal base and can blend with anything.
+     */
+    public boolean isBlendCompatibleWith(ZoneType other) {
+        if (this == other) return true;
+        // TUNG is the universal neutral — blends with everything
+        if (this == TUNG || other == TUNG) return true;
+        // Same family can blend
+        return blendFamily() == other.blendFamily();
+    }
+
+    /**
+     * Returns the blend family identifier for this zone type.
+     * Zones with the same family value can blend at boundaries.
+     *
+     * 0 = Neutral/Natural (TUNG, PURPLE, MUSHROOM, MUSHROOM_HYBRID)
+     * 1 = Cold/Crystal (GLASS, GLASS_HYBRID, CRYSTAL, CRYSTAL_HYBRID, WHITE)
+     * 2 = Warm/Fire (NETHER, NETHER_HYBRID, YELLOW)
+     */
+    private int blendFamily() {
+        switch (this) {
+            // Cold/Crystal family
+            case GLASS:
+            case GLASS_HYBRID:
+            case CRYSTAL:
+            case CRYSTAL_HYBRID:
+            case WHITE:
+                return 1;
+            // Warm/Fire family
+            case NETHER:
+            case NETHER_HYBRID:
+            case YELLOW:
+                return 2;
+            // Neutral/Natural family (TUNG, PURPLE, MUSHROOM, MUSHROOM_HYBRID)
+            default:
+                return 0;
+        }
+    }
+
+    /**
      * Returns a display-friendly name for this zone type.
      */
     public String displayName() {
