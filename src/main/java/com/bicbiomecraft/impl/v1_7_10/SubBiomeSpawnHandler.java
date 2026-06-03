@@ -1,6 +1,5 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
-import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -49,18 +48,12 @@ public class SubBiomeSpawnHandler {
         }
 
         // Use ZoneStorage for zone resolution (flood-fill coherent).
-        // Falls back to Voronoi if storage is not yet populated for this chunk.
+        // getOrAssignZone will flood-fill if not yet stored, guaranteeing coherence.
+        ParameterizedBiome pb = (ParameterizedBiome) biome;
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
         ZoneStorage storage = ZoneStorage.get(world);
-        ZoneType storedZone = storage.getZone(chunkX, chunkZ);
-        ZoneType zone;
-        if (storedZone != null) {
-            zone = storedZone;
-        } else {
-            // Fallback: chunk not yet generated, use Voronoi
-            zone = ZoneResolver.getZone(world.getSeed(), x, z);
-        }
+        ZoneType zone = storage.getOrAssignZone(world, chunkX, chunkZ, pb.getDefinition().type());
 
         // Pure CRYSTAL and MUSHROOM zones: deny ALL hostile mob spawns (peaceful)
         if (zone.suppressesHostileMobs() && isHostileMob(event.entity)) {

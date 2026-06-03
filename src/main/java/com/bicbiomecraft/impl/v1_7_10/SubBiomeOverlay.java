@@ -65,19 +65,13 @@ public class SubBiomeOverlay {
                 long worldSeed = world.getSeed();
                 BiomeType archetype = paramBiome.getDefinition().type();
 
-                // Use ZoneStorage for the primary zone (flood-fill coherent),
-                // with Voronoi fallback if storage is not yet populated.
+                // Use ZoneStorage for the primary zone (flood-fill coherent).
+                // getOrAssignZone ensures the zone is assigned if the chunk hasn't
+                // been stored yet (shouldn't happen client-side since the player is here).
                 int chunkX = x >> 4;
                 int chunkZ = z >> 4;
                 ZoneStorage storage = ZoneStorage.get(world);
-                ZoneType storedZone = storage.getZone(chunkX, chunkZ);
-                ZoneType zone;
-                if (storedZone != null) {
-                    zone = storedZone;
-                } else {
-                    // Fallback to Voronoi — storage will be populated when the chunk generates
-                    zone = ZoneResolver.getZone(worldSeed, x, z, archetype);
-                }
+                ZoneType zone = storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
 
                 // Blend info is still computed via Voronoi for per-block transition display
                 ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, x, z,
@@ -88,8 +82,11 @@ public class SubBiomeOverlay {
                 // the per-position blend roll decides whether primary or secondary
                 // zone's surface was used. We replicate that same roll here so the
                 // overlay matches the visual terrain exactly.
+                // Only apply blend if the secondary zone exists in a neighboring chunk's
+                // ZoneStorage (same validation as genTerrainBlocks).
                 ZoneType effectiveZone = zone;
-                if (blend.isBlending() && blend.secondary() != null) {
+                if (blend.isBlending() && blend.secondary() != null && blend.secondary() != zone
+                        && neighborHasZone(storage, chunkX, chunkZ, blend.secondary())) {
                     double roll = ZoneResolver.sampleBlendNoise(worldSeed, x, z);
                     if (roll < blend.blendRatio()) {
                         effectiveZone = blend.secondary();
@@ -149,6 +146,21 @@ public class SubBiomeOverlay {
                 event.left.add(String.format("Terrain: h=%.2f v=%.2f", terrainHeight, terrainVariation));
             }
         }
+    }
+
+    /**
+     * Checks whether any of the 4 cardinal neighbor chunks in ZoneStorage has the
+     * given zone type. Validates Voronoi blend secondaries against stored zones.
+     */
+    private static boolean neighborHasZone(ZoneStorage storage, int chunkX, int chunkZ, ZoneType zone) {
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] dir : dirs) {
+            ZoneType nz = storage.getZone(chunkX + dir[0], chunkZ + dir[1]);
+            if (nz == zone) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

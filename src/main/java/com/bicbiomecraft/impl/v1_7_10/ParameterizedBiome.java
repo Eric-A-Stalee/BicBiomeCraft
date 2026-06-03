@@ -200,8 +200,9 @@ public class ParameterizedBiome extends BiomeGenBase {
         ZoneStorage storage = ZoneStorage.get(world);
         ZoneType chunkZone = storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
 
-        // Use the stored chunk zone as the primary, but still compute blend info
-        // for transition strips at Voronoi cell edges within the same biome region.
+        // Blend: use Voronoi to detect transition strips, but validate the
+        // secondary zone against ZoneStorage so we never bleed in a zone that
+        // flood-fill says doesn't exist nearby.
         ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(seed, x, z, archetype);
 
         // Save original surface blocks
@@ -209,12 +210,14 @@ public class ParameterizedBiome extends BiomeGenBase {
         Block originalFiller = this.fillerBlock;
 
         // Determine surface blocks using the flood-fill stored zone as primary.
-        // The blend info is still used for per-block transition at Voronoi edges,
-        // but the primary zone comes from storage (guaranteeing zone coherence).
+        // Only apply blend if the Voronoi-detected secondary zone actually exists
+        // in a neighboring chunk's ZoneStorage (otherwise flood-fill unified the
+        // region and the Voronoi boundary is a phantom).
         Block[] zoneBlocks;
-        if (blend.isBlending() && blend.secondary() != null && blend.secondary() != chunkZone) {
-            // In transition strip near a Voronoi edge: per-position roll decides
-            // primary (stored zone) vs secondary (Voronoi neighbor)
+        if (blend.isBlending() && blend.secondary() != null && blend.secondary() != chunkZone
+                && neighborHasZone(storage, chunkX, chunkZ, blend.secondary())) {
+            // In transition strip near a real zone boundary: per-position roll decides
+            // primary (stored zone) vs secondary (validated neighbor zone)
             double roll = ZoneResolver.sampleBlendNoise(seed, x, z);
             if (roll < blend.blendRatio()) {
                 // Use the neighboring zone's surface
@@ -224,7 +227,7 @@ public class ParameterizedBiome extends BiomeGenBase {
                 zoneBlocks = getBlocksForPosition(chunkZone, seed, x, z);
             }
         } else {
-            // Deep inside region — use the flood-fill stored zone
+            // Deep inside region or phantom Voronoi boundary — use the stored zone
             zoneBlocks = getBlocksForPosition(chunkZone, seed, x, z);
         }
         this.topBlock = zoneBlocks[0];
@@ -568,7 +571,10 @@ public class ParameterizedBiome extends BiomeGenBase {
      */
     private void generateZoneFire(World world, Random random, int chunkX, int chunkZ,
                                    long worldSeed, BiomeType archetype) {
-        // Check if any part of this chunk could be a fire zone (including blend zones)
+        // Check if any part of this chunk is a fire zone via ZoneStorage.
+        // Also check if a neighboring chunk has a fire zone (for blend-edge fire).
+        ZoneStorage storage = ZoneStorage.get(world);
+
         boolean hasFireZone = false;
         boolean hasBlendFire = false;
         int fireAttempts = 0;
@@ -590,11 +596,22 @@ public class ParameterizedBiome extends BiomeGenBase {
                     fireAttempts = attempts;
                 }
             }
-            // Check if any sample point is blending with a fire-generating zone
-            if (!sampleZone.generatesFire()) {
-                ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, point[0], point[1], archetype);
-                if (blend.isBlending() && blend.secondary() != null && blend.secondary().generatesFire()) {
-                    hasBlendFire = true;
+        }
+
+        // If this chunk is not a fire zone, check if a neighboring stored chunk
+        // has a fire zone (for blend-edge fire on netherrack that bled in).
+        if (!hasFireZone) {
+            ZoneType thisZone = resolveZone(world, worldSeed, chunkX + 8, chunkZ + 8, archetype);
+            if (!thisZone.generatesFire()) {
+                // Check cardinal neighbor chunks in ZoneStorage for fire zones
+                int cX = (chunkX + 8) >> 4;
+                int cZ = (chunkZ + 8) >> 4;
+                for (int[] dir : new int[][]{{1,0},{-1,0},{0,1},{0,-1}}) {
+                    ZoneType neighborZone = storage.getZone(cX + dir[0], cZ + dir[1]);
+                    if (neighborZone != null && neighborZone.generatesFire()) {
+                        hasBlendFire = true;
+                        break;
+                    }
                 }
             }
         }
@@ -616,14 +633,28 @@ public class ParameterizedBiome extends BiomeGenBase {
             ZoneType posZone = resolveZone(world, worldSeed, x, z, archetype);
 
             if (!posZone.generatesFire()) {
-                // Not a fire zone — check if blend puts netherrack here
+                // Not a fire zone — check if a neighboring chunk in ZoneStorage has
+                // a fire zone and Voronoi blend puts netherrack here
+                int pChunkX = x >> 4;
+                int pChunkZ = z >> 4;
+                boolean neighborHasFire = false;
+                for (int[] dir : new int[][]{{1,0},{-1,0},{0,1},{0,-1}}) {
+                    ZoneType nz = storage.getZone(pChunkX + dir[0], pChunkZ + dir[1]);
+                    if (nz != null && nz.generatesFire()) {
+                        neighborHasFire = true;
+                        break;
+                    }
+                }
+                if (!neighborHasFire) {
+                    continue;
+                }
+                // Neighbor has fire zone — only place fire if Voronoi blend actually
+                // put netherrack at this position (transition strip)
                 ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, x, z, archetype);
                 if (!blend.isBlending() || blend.secondary() == null
                         || !blend.secondary().generatesFire()) {
                     continue;
                 }
-                // In a blend zone with NETHER neighbor — only place fire if the blend
-                // roll actually put netherrack at this position
                 double roll = ZoneResolver.sampleBlendNoise(worldSeed, x, z);
                 if (roll >= blend.blendRatio()) {
                     continue; // This column kept primary surface, no netherrack
@@ -863,6 +894,23 @@ public class ParameterizedBiome extends BiomeGenBase {
         }
         // Fallback: no world available (shouldn't happen in normal gameplay)
         return ZoneResolver.getZone(worldSeed, blockX, blockZ, archetype);
+    }
+
+    /**
+     * Checks whether any of the 4 cardinal neighbor chunks in ZoneStorage has the
+     * given zone type. Used to validate Voronoi blend secondaries: a blend is only
+     * applied if the secondary zone actually exists in a stored neighbor, preventing
+     * phantom boundaries where flood-fill unified the region.
+     */
+    private static boolean neighborHasZone(ZoneStorage storage, int chunkX, int chunkZ, ZoneType zone) {
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] dir : dirs) {
+            ZoneType nz = storage.getZone(chunkX + dir[0], chunkZ + dir[1]);
+            if (nz == zone) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // =========================================================================
