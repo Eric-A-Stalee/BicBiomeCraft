@@ -54,6 +54,27 @@ public class ChromaticColorProvider implements IColorProvider {
         return true;
     }
 
+    /**
+     * Returns the dominant palette index (0-9) for a given world position.
+     * This uses the same noise function as getGrassColor, so the palette index
+     * corresponds to the color zone visible in the grass at that location.
+     *
+     * Used by tree variant selection to match tree colors to the local grass color zone.
+     */
+    public int getPaletteIndex(long worldSeed, int x, int z) {
+        double noise = sampleNoise(worldSeed, x * scale, z * scale);
+        double normalized = (noise + 1.0) * 0.5;
+        normalized = Math.max(0.0, Math.min(0.9999, normalized));
+        return (int) (normalized * PALETTE.length);
+    }
+
+    /**
+     * Returns the palette length (number of color zones).
+     */
+    public static int getPaletteSize() {
+        return PALETTE.length;
+    }
+
     private int blendFromPalette(double noise) {
         // Normalize noise to [0, 1)
         double normalized = (noise + 1.0) * 0.5;

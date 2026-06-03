@@ -4,6 +4,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.model.ModelZombie;
 import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.common.MinecraftForge;
 
 /**
  * Client-side registration for entity renderers and keybindings.
@@ -49,5 +50,8 @@ public class ClientProxy {
         // ---- Projectiles ----
         RenderingRegistry.registerEntityRenderingHandler(ParameterizedProjectile.class,
             new RenderProjectile());
+
+        // ---- F3 Debug Overlay ----
+        MinecraftForge.EVENT_BUS.register(new SubBiomeOverlay());
     }
 }

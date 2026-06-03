@@ -8,6 +8,7 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.relauncher.Side;
+import net.minecraftforge.common.MinecraftForge;
 
 /**
  * Main mod entry point for BicBiomeCraft on Forge 1.7.10.
@@ -32,6 +33,9 @@ public class BicBiomeCraft {
 
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        // WorldType must be registered early — before any world creation/loading
+        BicWorldType.register();
+
         ModBlocks.registerAll();
         ModItems.registerAll();
     }
@@ -41,10 +45,17 @@ public class BicBiomeCraft {
         ModBiomes.registerAll();
         ModEntities.registerAll();
         ModRecipes.registerAll();
+        ModDictionaries.registerOreDictionary();
 
-        // Register entity renderers on the client side only.
+        // Register the sub-biome spawn handler on the Forge event bus.
+        // This filters nether mob spawns to only occur in NETHER zone positions
+        // within our biomes, enabling position-dependent mob variation.
+        MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
+
+        // Register entity renderers and debug overlay on the client side only.
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
             ClientProxy.registerRenderers();
+            // The SubBiomeOverlay is registered in ClientProxy along with renderers
         }
     }
 

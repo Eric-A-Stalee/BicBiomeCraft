@@ -1,0 +1,68 @@
+package com.bicbiomecraft.impl.v1_7_10;
+
+import com.bicbiomecraft.data.ZoneResolver;
+import com.bicbiomecraft.data.ZoneType;
+import cpw.mods.fml.common.eventhandler.Event;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import net.minecraft.entity.monster.EntityBlaze;
+import net.minecraft.entity.monster.EntityGhast;
+import net.minecraft.entity.monster.EntityMagmaCube;
+import net.minecraft.entity.monster.EntityPigZombie;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.util.MathHelper;
+import net.minecraft.world.World;
+import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraftforge.event.entity.living.LivingSpawnEvent;
+
+/**
+ * Position-dependent mob spawn filtering based on sub-biome zones.
+ *
+ * When mobs attempt to spawn within a ParameterizedBiome, this handler checks
+ * the ZoneType at the spawn position and filters accordingly:
+ *
+ * - Nether mobs (Ghast, Blaze, ZombiePigman, MagmaCube) are only allowed in NETHER zones
+ * - Normal overworld mobs spawn freely in all zones (including NETHER zones for variety)
+ * - BicBiomeCraft's own mobs (TungMonster, TungSoulEater) always spawn in any zone
+ *
+ * For this to work, the biome's spawnableMonsterList includes BOTH normal AND nether mobs.
+ * The vanilla spawner considers them all as candidates, and this handler filters by position.
+ */
+public class SubBiomeSpawnHandler {
+
+    @SubscribeEvent
+    public void onCheckSpawn(LivingSpawnEvent.CheckSpawn event) {
+        if (event.entity == null || event.world == null) {
+            return;
+        }
+
+        World world = event.world;
+        int x = MathHelper.floor_double(event.x);
+        int z = MathHelper.floor_double(event.z);
+
+        // Only apply zone filtering within our biomes
+        BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
+        if (!(biome instanceof ParameterizedBiome)) {
+            return;
+        }
+
+        // Check if this is a nether mob
+        if (isNetherMob(event.entity)) {
+            ZoneType zone = ZoneResolver.getZone(world.getSeed(), x, z);
+            if (!zone.spawnsNetherMobs()) {
+                // Deny nether mob spawn outside NETHER zones
+                event.setResult(Event.Result.DENY);
+            }
+        }
+        // Normal mobs and BicBiomeCraft mobs: allow everywhere (default behavior)
+    }
+
+    /**
+     * Returns true if the entity is a nether-type mob that should only spawn in NETHER zones.
+     */
+    private static boolean isNetherMob(net.minecraft.entity.Entity entity) {
+        return entity instanceof EntityGhast
+            || entity instanceof EntityBlaze
+            || entity instanceof EntityPigZombie
+            || entity instanceof EntityMagmaCube;
+    }
+}
