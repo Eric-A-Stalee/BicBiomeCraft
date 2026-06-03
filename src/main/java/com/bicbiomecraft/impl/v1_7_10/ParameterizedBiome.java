@@ -472,10 +472,11 @@ public class ParameterizedBiome extends BiomeGenBase {
      * Zone type controls tree COLOR (nether, glass, purple, etc.).
      * Archetype controls tree SHAPE (swamp=short+vines, mountain=stunted, jungle=tall+vines).
      *
-     * - Pure exotic zones (NETHER, GLASS, etc.): 100% exotic tree family
-     * - Hybrid zones: 70% archetype-appropriate trees, 30% exotic tree family
-     * - Pure cosmetic zones (TUNG, PURPLE, WHITE, YELLOW): archetype-appropriate shape
-     *   with zone's color family
+     * - Pure exotic zones with own surface (NETHER, GLASS): 100% exotic tree family
+     * - Hybrid zones: 70% archetype-shaped trees, 30% exotic tree family
+     * - Pure cosmetic zones (PURPLE, WHITE, YELLOW): archetype-appropriate SHAPE
+     *   combined with zone's color (log/leaf blocks)
+     * - Pure tung zones: archetype-appropriate shape with tung blocks
      */
     private TreeDefinition getTreeDefinitionForPosition(World world, long worldSeed, int x, int z, Random random) {
         BiomeType archetype = definition.type();
@@ -490,14 +491,57 @@ public class ParameterizedBiome extends BiomeGenBase {
             return getArchetypeBaseTree();
         }
 
-        // Pure exotic zones: use the zone's tree family (color-specific trees)
         String family = zone.treeFamily();
-        if (!"tung".equals(family)) {
+
+        // Pure exotic zones with own surface (NETHER, GLASS, CRYSTAL, MUSHROOM):
+        // use the zone's tree family directly — these zones have fundamentally different
+        // surface blocks and aesthetics, so the zone's tree shape is appropriate.
+        if (zone == ZoneType.NETHER || zone == ZoneType.GLASS
+                || zone == ZoneType.CRYSTAL || zone == ZoneType.MUSHROOM) {
             return getTreeDefForFamily(family);
         }
 
-        // Pure tung/cosmetic zones: use archetype-appropriate shape
+        // Pure cosmetic zones (PURPLE, WHITE, YELLOW): use the archetype's SHAPE
+        // (jungle=tall+vines, swamp=short+vines, alpine=stunted, etc.) but with
+        // the zone's colored log/leaf blocks. This preserves the biome's characteristic
+        // tree silhouette while changing the color to match the zone.
+        if (!"tung".equals(family)) {
+            TreeDefinition baseShape = getArchetypeBaseTree();
+            TreeDefinition colorSource = getTreeDefForFamily(family);
+            return combineShapeAndColor(baseShape, colorSource);
+        }
+
+        // Pure tung zone: archetype-appropriate shape with tung blocks
         return getArchetypeBaseTree();
+    }
+
+    /**
+     * Creates a tree definition that combines one definition's shape parameters
+     * (height, vines, branches, leaf radius) with another's color (log/leaf blocks).
+     *
+     * If the shape and color sources use the same blocks, returns the shape source as-is.
+     */
+    private static TreeDefinition combineShapeAndColor(TreeDefinition shape, TreeDefinition color) {
+        // If they already use the same blocks, no need to combine
+        if (shape.logBlockId().equals(color.logBlockId())
+                && shape.leafBlockId().equals(color.leafBlockId())) {
+            return shape;
+        }
+        return new TreeDefinition(
+            color.id(),                // id from color (for display/debug)
+            color.displayName(),       // display name from color
+            color.consolidatedFrom(),  // provenance from color
+            color.logBlockId(),        // log block from COLOR source
+            color.leafBlockId(),       // leaf block from COLOR source
+            color.saplingId(),         // sapling from color
+            color.hugeSaplingId(),     // huge sapling from color
+            shape.minHeight(),         // height from SHAPE source
+            shape.maxHeight(),         // height from SHAPE source
+            shape.leafRadius(),        // leaf radius from SHAPE source
+            shape.shape(),             // tree shape from SHAPE source
+            shape.hasVines(),          // vines from SHAPE source
+            shape.branchChance()       // branch chance from SHAPE source
+        );
     }
 
     /**
@@ -842,20 +886,36 @@ public class ParameterizedBiome extends BiomeGenBase {
 
     /**
      * Given a NORMAL-shape tree definition, returns the HUGE variant of the same color.
-     * Returns null if no huge variant exists.
+     * Returns null if no huge variant exists or if the tree shape should not be scaled up
+     * (swamp, alpine, sparse trees stay small regardless of archetype).
+     *
+     * Uses the log block ID to determine color, so this works correctly for both
+     * direct tree definitions AND combined shape+color definitions created by
+     * combineShapeAndColor().
      */
     private static TreeDefinition getHugeVariant(TreeDefinition normalDef) {
-        // Archetype-specific trees map to tung huge
-        if (normalDef == TreeDefinitions.TUNG_NORMAL)   return TreeDefinitions.TUNG_HUGE;
-        if (normalDef == TreeDefinitions.TUNG_JUNGLE)   return TreeDefinitions.TUNG_HUGE;
-        if (normalDef == TreeDefinitions.TUNG_SWAMP)    return null;   // swamp trees should not be huge
-        if (normalDef == TreeDefinitions.TUNG_ALPINE)   return null;   // mountain trees should not be huge
-        if (normalDef == TreeDefinitions.TUNG_SPARSE)   return null;   // sparse trees should not be huge
-        if (normalDef == TreeDefinitions.NETHER_NORMAL) return TreeDefinitions.NETHER_HUGE;
-        if (normalDef == TreeDefinitions.GLASS_NORMAL)  return TreeDefinitions.GLASS_HUGE;
-        if (normalDef == TreeDefinitions.PURPLE_NORMAL) return TreeDefinitions.PURPLE_HUGE;
-        if (normalDef == TreeDefinitions.WHITE_NORMAL)  return TreeDefinitions.WHITE_HUGE;
-        if (normalDef == TreeDefinitions.YELLOW_NORMAL) return TreeDefinitions.YELLOW_HUGE;
+        // Archetype-specific shapes that should never be huge (regardless of color)
+        if (normalDef == TreeDefinitions.TUNG_SWAMP)    return null;
+        if (normalDef == TreeDefinitions.TUNG_ALPINE)   return null;
+        if (normalDef == TreeDefinitions.TUNG_SPARSE)   return null;
+
+        // Look up the huge variant by log block ID (determines the color family).
+        // This handles both direct constants (YELLOW_NORMAL) and combined definitions
+        // (combineShapeAndColor(TUNG_JUNGLE, YELLOW_NORMAL)) which share the same logBlockId.
+        String logId = normalDef.logBlockId();
+        return getHugeVariantByLogId(logId);
+    }
+
+    /**
+     * Returns the HUGE tree variant for a given log block ID, or null if none exists.
+     */
+    private static TreeDefinition getHugeVariantByLogId(String logBlockId) {
+        if ("bicbiome:tung_log".equals(logBlockId))   return TreeDefinitions.TUNG_HUGE;
+        if ("bicbiome:nether_log".equals(logBlockId)) return TreeDefinitions.NETHER_HUGE;
+        if ("bicbiome:glass_log".equals(logBlockId))  return TreeDefinitions.GLASS_HUGE;
+        if ("bicbiome:purple_log".equals(logBlockId)) return TreeDefinitions.PURPLE_HUGE;
+        if ("bicbiome:white_log".equals(logBlockId))  return TreeDefinitions.WHITE_HUGE;
+        if ("bicbiome:yellow_log".equals(logBlockId)) return TreeDefinitions.YELLOW_HUGE;
         return null;
     }
 

@@ -12,6 +12,7 @@ import net.minecraft.entity.EntityLiving;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingSpawnEvent;
 
 /**
@@ -123,5 +124,51 @@ public class SubBiomeSpawnHandler {
     private static boolean isBicBiomeMob(net.minecraft.entity.Entity entity) {
         return entity instanceof EntityTungMonster
             || entity instanceof EntityTungSoulEater;
+    }
+
+    /**
+     * Catches mooshroom spawns that bypass LivingSpawnEvent.CheckSpawn.
+     *
+     * In Forge 1.7.10, SpawnerAnimals.performWorldGenSpawning() (which handles
+     * initial creature population during chunk generation) does NOT fire
+     * LivingSpawnEvent.CheckSpawn. This means mooshrooms added to
+     * spawnableCreatureList would spawn in ALL zone-variation biomes during world
+     * gen, not just MUSHROOM/MUSHROOM_HYBRID zones.
+     *
+     * EntityJoinWorldEvent fires for ALL entities being added to the world,
+     * including those from performWorldGenSpawning. By cancelling this event
+     * for mooshrooms outside mushroom zones, we enforce the zone restriction
+     * even for world-gen creature spawns.
+     */
+    @SubscribeEvent
+    public void onEntityJoinWorld(EntityJoinWorldEvent event) {
+        if (!(event.entity instanceof EntityMooshroom)) {
+            return;
+        }
+        if (event.world == null || event.world.isRemote) {
+            return;
+        }
+
+        int x = MathHelper.floor_double(event.entity.posX);
+        int z = MathHelper.floor_double(event.entity.posZ);
+
+        BiomeGenBase biome = event.world.getBiomeGenForCoords(x, z);
+        if (!(biome instanceof ParameterizedBiome)) {
+            return;
+        }
+
+        ParameterizedBiome pb = (ParameterizedBiome) biome;
+        if (!pb.isZoneVariationEnabled()) {
+            return;
+        }
+
+        int chunkX = x >> 4;
+        int chunkZ = z >> 4;
+        ZoneStorage storage = ZoneStorage.get(event.world);
+        ZoneType zone = storage.getOrAssignZone(event.world, chunkX, chunkZ, pb.getDefinition().type());
+
+        if (!zone.spawnsMooshrooms()) {
+            event.setCanceled(true);
+        }
     }
 }

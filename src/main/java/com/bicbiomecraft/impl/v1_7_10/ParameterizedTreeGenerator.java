@@ -383,10 +383,32 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
             }
         }
 
-        // func_150534_b places a circular leaf layer; func_150535_a and func_150543_c
-        // are inherited from WorldGenHugeTrees but use woodMetadata / leafMetadata
-        // fields instead of our local log/leaf variables — override func_150535_a
-        // so the right leaf block is used.
+        // func_150534_b and func_150535_a place circular leaf layers.
+        // The vanilla WorldGenHugeTrees implementations use Blocks.leaves with
+        // leafMetadata — we override BOTH to use our mod's custom leaf block.
+        // Previously only func_150535_a was overridden, causing branch canopies
+        // (placed by func_150534_b) to use vanilla oak leaves instead of the
+        // colored mod leaves (yellow, purple, white, etc.).
+        @Override
+        protected void func_150534_b(World world, int x, int y, int z, int radius, Random rand) {
+            int r = radius * radius;
+            for (int lx = x - radius; lx <= x + radius + 1; lx++) {
+                for (int lz = z - radius; lz <= z + radius + 1; lz++) {
+                    int dx = lx - x;
+                    int dz = lz - z;
+                    int d1 = dx - 1;
+                    int d2 = dz - 1;
+                    if (dx * dx + dz * dz <= r || d1 * d1 + d2 * d2 <= r
+                            || dx * dx + d2 * d2 <= r || d1 * d1 + dz * dz <= r) {
+                        Block existing = world.getBlock(lx, y, lz);
+                        if (existing.isAir(world, lx, y, lz) || existing.isLeaves(world, lx, y, lz)) {
+                            this.setBlockAndNotifyAdequately(world, lx, y, lz, leaf, 0);
+                        }
+                    }
+                }
+            }
+        }
+
         @Override
         protected void func_150535_a(World world, int x, int y, int z, int radius, Random rand) {
             for (int lx = x - radius; lx <= x + radius; lx++) {
