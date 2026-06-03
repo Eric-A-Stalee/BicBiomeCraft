@@ -191,8 +191,42 @@ public final class TreeDefinitions {
         8, 16, 2, TreeShape.TRIANGLE, false, 0.0f
     );
 
+    // === Archetype-specific shape variants ===
+    // Swamp trees: short, with vines (mimics vanilla swamp tree feel)
+    public static final TreeDefinition TUNG_SWAMP = new TreeDefinition(
+        "bicbiome:tung_swamp_tree", "Tung Swamp Tree",
+        new String[]{"Swamp-adapted short tung tree"},
+        "bicbiome:tung_log", "bicbiome:tung_leaf", "bicbiome:tung_sapling", null,
+        3, 5, 2, TreeShape.NORMAL, true, 0.1f
+    );
+
+    // Mountain/alpine trees: stunted, no vines, sparse branching
+    public static final TreeDefinition TUNG_ALPINE = new TreeDefinition(
+        "bicbiome:tung_alpine_tree", "Tung Alpine Tree",
+        new String[]{"Mountain-adapted stunted tung tree"},
+        "bicbiome:tung_log", "bicbiome:tung_leaf", "bicbiome:tung_sapling", null,
+        3, 5, 1, TreeShape.NORMAL, false, 0.05f
+    );
+
+    // Jungle trees: tall with vines and branches (standard jungle feel)
+    public static final TreeDefinition TUNG_JUNGLE = new TreeDefinition(
+        "bicbiome:tung_jungle_tree", "Tung Jungle Tree",
+        new String[]{"Jungle-adapted tall tung tree with vines"},
+        "bicbiome:tung_log", "bicbiome:tung_leaf", "bicbiome:tung_sapling", "bicbiome:huge_tung_sapling",
+        7, 12, 2, TreeShape.NORMAL, true, 0.35f
+    );
+
+    // Savanna/wasteland trees: medium, no vines, moderate
+    public static final TreeDefinition TUNG_SPARSE = new TreeDefinition(
+        "bicbiome:tung_sparse_tree", "Tung Sparse Tree",
+        new String[]{"Sparse/savanna-adapted tung tree"},
+        "bicbiome:tung_log", "bicbiome:tung_leaf", "bicbiome:tung_sapling", null,
+        4, 6, 1, TreeShape.NORMAL, false, 0.1f
+    );
+
     public static final TreeDefinition[] ALL = {
         TUNG_NORMAL, TUNG_HUGE, TUNG_PILLAR, TUNG_TRIANGLE,
+        TUNG_SWAMP, TUNG_ALPINE, TUNG_JUNGLE, TUNG_SPARSE,
         NETHER_NORMAL, NETHER_HUGE, NETHER_PILLAR, NETHER_TRIANGLE,
         GLASS_NORMAL, GLASS_HUGE, GLASS_PILLAR, GLASS_TRIANGLE,
         PURPLE_NORMAL, PURPLE_HUGE, PURPLE_PILLAR, PURPLE_TRIANGLE,
