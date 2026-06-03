@@ -1,0 +1,43 @@
+package com.bicbiomecraft.impl.v1_7_10;
+
+import com.bicbiomecraft.data.MaterialDefinition;
+import net.minecraft.entity.Entity;
+import net.minecraft.item.ItemArmor;
+import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.util.EnumHelper;
+
+/**
+ * One armor class for all materials and slots.
+ * Consolidated from: ItemHarmuraHelmet, ItemHarmuraChest, ItemHarmuraLegs, ItemHarmuraBoots,
+ *   ItemSkinkiumHelmet, ... (8 materials x 4 slots = 32 original classes)
+ */
+public class ParameterizedArmor extends ItemArmor {
+
+    private final MaterialDefinition material;
+    private static final String[] SLOT_NAMES = {"helmet", "chestplate", "leggings", "boots"};
+
+    public ParameterizedArmor(MaterialDefinition material, int armorSlot) {
+        super(createArmorMaterial(material), 0, armorSlot);
+        this.material = material;
+        this.setUnlocalizedName(material.id().replace("bicbiome:", "") + "_" + SLOT_NAMES[armorSlot]);
+    }
+
+    private static ArmorMaterial createArmorMaterial(MaterialDefinition mat) {
+        MaterialDefinition.ArmorStats stats = mat.armorStats();
+        return EnumHelper.addArmorMaterial(
+            mat.id() + "_armor",
+            stats.durability(),
+            new int[]{stats.helmet(), stats.chestplate(), stats.leggings(), stats.boots()},
+            stats.enchantability()
+        );
+    }
+
+    @Override
+    public String getArmorTexture(ItemStack stack, Entity entity, int slot, String type) {
+        String baseName = material.id().replace("bicbiome:", "");
+        if (this.armorType == 2) {
+            return "bicbiome:textures/armor/" + baseName + "_2.png";
+        }
+        return "bicbiome:textures/armor/" + baseName + "_1.png";
+    }
+}

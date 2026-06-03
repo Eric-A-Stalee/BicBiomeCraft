@@ -1,0 +1,141 @@
+package com.bicbiomecraft.impl.v1_7_10;
+
+import com.bicbiomecraft.data.MaterialDefinition;
+import com.bicbiomecraft.data.MaterialDefinitions;
+import com.bicbiomecraft.data.TreeDefinition;
+import com.bicbiomecraft.data.TreeDefinitions;
+import com.bicbiomecraft.data.TreeShape;
+import cpw.mods.fml.common.registry.GameRegistry;
+import net.minecraft.block.Block;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Registers all mod blocks driven by data definitions.
+ *
+ * Consolidated from: 56 individual Block* classes spread across the original
+ * PoisenFox-1.7.10 source (BlockSkinkium, Yellowlog, YellowLeaf, etc.).
+ *
+ * Block name convention mirrors the original mod so that existing world saves
+ * continue to resolve block IDs correctly:
+ *   ore     → <materialId>_ore       (e.g. "skinkium_ore")
+ *   log     → <colorId>_log          (e.g. "yellow_log")
+ *   leaf    → <colorId>_leaf         (e.g. "yellow_leaf")
+ *
+ * Tree shape variants (HUGE, PILLAR, TRIANGLE) share the same block instances
+ * as NORMAL — only the world-generator behaviour differs.
+ *
+ * Parameterized block classes (ParameterizedOreBlock, ParameterizedLogBlock,
+ * ParameterizedLeafBlock) are stubs that will be fleshed out as full Block
+ * subclasses in subsequent commits.
+ */
+public class ModBlocks {
+
+    // Flat registry: string key → Block instance
+    private static final Map<String, Block> REGISTRY = new HashMap<String, Block>();
+
+    // -------------------------------------------------------------------------
+    // Public collections (indexed in definition order, for convenience)
+    // -------------------------------------------------------------------------
+
+    /** One ore block per MaterialDefinition entry. */
+    public static Block[] oreBlocks;
+
+    /** One log block per unique tree colour (NORMAL shape only). */
+    public static Block[] logBlocks;
+
+    /** One leaf block per unique tree colour (NORMAL shape only). */
+    public static Block[] leafBlocks;
+
+    // -------------------------------------------------------------------------
+
+    public static void registerAll() {
+        registerOreBlocks();
+        registerTreeBlocks();
+    }
+
+    // -------------------------------------------------------------------------
+    // Ore blocks
+    // -------------------------------------------------------------------------
+
+    private static void registerOreBlocks() {
+        MaterialDefinition[] mats = MaterialDefinitions.ALL;
+        oreBlocks = new Block[mats.length];
+
+        for (int i = 0; i < mats.length; i++) {
+            MaterialDefinition mat = mats[i];
+            Block ore = new ParameterizedOreBlock(mat);
+
+            // Strip namespace prefix to produce a plain registry name,
+            // matching the substring(5) pattern used in Bicbiome.java.
+            String name = stripNamespace(mat.id()) + "_ore";
+
+            GameRegistry.registerBlock(ore, name);
+            REGISTRY.put(mat.id() + "_ore", ore);
+            oreBlocks[i] = ore;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Tree blocks — log and leaf per colour variant
+    // -------------------------------------------------------------------------
+
+    private static void registerTreeBlocks() {
+        // Count NORMAL-shape entries first so we can size the arrays.
+        int normalCount = 0;
+        for (TreeDefinition tree : TreeDefinitions.ALL) {
+            if (tree.shape() == TreeShape.NORMAL) normalCount++;
+        }
+
+        logBlocks  = new Block[normalCount];
+        leafBlocks = new Block[normalCount];
+
+        int idx = 0;
+        for (TreeDefinition tree : TreeDefinitions.ALL) {
+            // Only one physical block set per colour; HUGE/PILLAR/TRIANGLE
+            // variants reuse the same blocks and differ only in world-gen logic.
+            if (tree.shape() != TreeShape.NORMAL) continue;
+
+            Block log  = new ParameterizedLogBlock(tree);
+            Block leaf = new ParameterizedLeafBlock(tree);
+
+            String baseName = stripNamespace(tree.id()).replace("_tree", "");
+            String logName  = baseName + "_log";
+            String leafName = baseName + "_leaf";
+
+            GameRegistry.registerBlock(log,  logName);
+            GameRegistry.registerBlock(leaf, leafName);
+
+            REGISTRY.put(tree.logBlockId(),  log);
+            REGISTRY.put(tree.leafBlockId(), leaf);
+
+            logBlocks[idx]  = log;
+            leafBlocks[idx] = leaf;
+            idx++;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    /**
+     * Returns the part of a namespaced id after the colon, or the full string
+     * if no colon is present.  Equivalent to the original {@code .substring(5)}
+     * trick used against {@code getUnlocalizedName()} which always starts with
+     * "tile.".
+     */
+    private static String stripNamespace(String id) {
+        int colon = id.indexOf(':');
+        return colon >= 0 ? id.substring(colon + 1) : id;
+    }
+
+    /**
+     * Look up a registered block by its fully-qualified definition id
+     * (e.g. {@code "bicbiome:skinkium_ore"}).
+     */
+    public static Block get(String id) {
+        return REGISTRY.get(id);
+    }
+}
