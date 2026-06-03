@@ -16,10 +16,15 @@ public class ParameterizedArmor extends ItemArmor {
     private final MaterialDefinition material;
     private static final String[] SLOT_NAMES = {"helmet", "chestplate", "leggings", "boots"};
 
+    private static final String[] TEXTURE_NAMES = {"helmet", "chest", "legs", "boots"};
+
     public ParameterizedArmor(MaterialDefinition material, int armorSlot) {
         super(createArmorMaterial(material), 0, armorSlot);
         this.material = material;
-        this.setUnlocalizedName(material.id().replace("bicbiome:", "") + "_" + SLOT_NAMES[armorSlot]);
+        String baseName = material.id().replace("bicbiome:", "");
+        this.setUnlocalizedName(baseName + "_" + SLOT_NAMES[armorSlot]);
+        // Texture: e.g. "bicbiomecraft:harmurahelmet" -> assets/bicbiomecraft/textures/items/harmurahelmet.png
+        this.setTextureName("bicbiomecraft:" + baseName + TEXTURE_NAMES[armorSlot]);
     }
 
     private static ArmorMaterial createArmorMaterial(MaterialDefinition mat) {

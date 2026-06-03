@@ -2,9 +2,9 @@ package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.BiomeDefinition;
 import com.bicbiomecraft.data.BiomeDefinitions;
+import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.TerrainProfile;
 import net.minecraft.world.biome.BiomeGenBase;
-import net.minecraftforge.common.BiomeDictionary;
 import net.minecraftforge.common.BiomeManager;
 
 import java.util.ArrayList;
@@ -13,23 +13,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Registers all mod biomes by expanding BiomeDefinitions × TerrainProfiles.
+ * Registers one biome per BiomeType archetype using the SURFACE terrain profile.
  *
- * Consolidated from: 54 BiomeGen* classes (BiomeGenTYellowJungle,
- * BiomeGenTYellowHills, etc.) registered at 165 discrete biome IDs in V7.0.
+ * This gives ~17 biome IDs total (one per behavioral archetype), starting at ID 40.
+ * Color variation is handled at render time via ChromaticColorProvider in
+ * ParameterizedBiome.getBiomeGrassColor() / getBiomeFoliageColor(), NOT via
+ * separate biome registrations per color.
  *
- * The original mod used a naming prefix scheme to encode terrain height:
- *   (no prefix) = surface   M = hills    MS = shallow   D = elevated
- *   MD = deep    MSD = rolling   (others) = gentle
- * That scheme is replaced here by explicit TerrainProfile instances so the
- * logic lives in data rather than class names.
+ * Terrain variation within each biome is achieved via noise-based height
+ * modification in the world generator, not via separate height-tier registrations.
  *
- * Biome IDs start at {@link #FIRST_BIOME_ID} (40) to avoid colliding with
- * vanilla (0-38) and a small safety margin.  Production use should load the
- * start ID from the mod config instead of hard-coding it.
- *
- * ParameterizedBiome is a stub BiomeGenBase subclass that will be filled out
- * in a subsequent commit.
+ * Replaces the previous system that registered 54 definitions x multiple terrain
+ * profiles = 200+ biome IDs.
  */
 public class ModBiomes {
 
@@ -42,54 +37,87 @@ public class ModBiomes {
     private static int nextId = FIRST_BIOME_ID;
 
     // -------------------------------------------------------------------------
+    // Representative definitions — one per BiomeType archetype
+    // -------------------------------------------------------------------------
+
+    /**
+     * For each BiomeType, we select a single representative BiomeDefinition that
+     * best captures the archetype's gameplay behavior. Color variants are handled
+     * by the chromatic color system at render time.
+     */
+    private static final BiomeDefinition[] ARCHETYPE_DEFINITIONS = {
+        BiomeDefinitions.TUNG_BASE,          // GRASSLAND
+        BiomeDefinitions.TUNG_JUNGLE,        // JUNGLE
+        BiomeDefinitions.TUNG_MEGA_JUNGLE,   // MEGA_JUNGLE
+        BiomeDefinitions.TUNG_SFOREST,       // FOREST
+        BiomeDefinitions.TUNG_GSWAMP,        // SWAMP
+        BiomeDefinitions.TUNG_GHILLS,        // HILLS
+        BiomeDefinitions.TUNG_TMOUNTAIN,     // MOUNTAIN
+        BiomeDefinitions.TUNG_PILLAR,        // GEOMETRIC_PILLAR
+        BiomeDefinitions.TUNG_TRIANGLE,      // GEOMETRIC_TRIANGLE
+        BiomeDefinitions.TUNG_DEATH,         // DEATH
+        BiomeDefinitions.TUNG_FISLAND,       // ISLAND
+        BiomeDefinitions.TUNG_MEADOW,        // MEADOW
+        BiomeDefinitions.TUNG_SAVANNA,       // SAVANNA
+        BiomeDefinitions.TUNG_WLAND,         // WASTELAND
+        BiomeDefinitions.TUNG_GLACIER,       // GLACIER
+        BiomeDefinitions.TUNG_RAINFOREST,    // RAINFOREST
+        BiomeDefinitions.SALL_TREES,         // ALL_TREES
+        BiomeDefinitions.SWINTER,            // WINTER
+    };
+
+    // -------------------------------------------------------------------------
 
     public static void registerAll() {
-        // Build a lookup table for the static TerrainProfile instances so we
-        // can resolve profile IDs stored in BiomeDefinition at runtime.
-        Map<String, TerrainProfile> profileById = buildProfileMap();
-
-        for (BiomeDefinition def : BiomeDefinitions.ALL) {
-            for (String profileId : def.terrainProfileIds()) {
-                TerrainProfile profile = profileById.get(profileId);
-                if (profile == null) {
-                    // Unknown profile id — skip rather than crash so that a
-                    // partially-populated definitions file still loads.
-                    continue;
-                }
-
-                if (nextId >= 256) {
-                    System.err.println("[BicBiomeCraft] Biome ID limit reached (256). Skipping: "
-                        + def.id() + " " + profileId);
-                    continue;
-                }
-
-                ParameterizedBiome biome = new ParameterizedBiome(nextId++, def, profile);
-                ALL_BIOMES.add(biome);
-
-                // Register with BiomeManager so the biome appears in world gen.
-                // Weight 10 is a neutral default; per-biome weights can be
-                // driven from BiomeDefinition once that field is added.
-                BiomeManager.addBiome(
-                        BiomeManager.BiomeType.COOL,
-                        new BiomeManager.BiomeEntry(biome, 10));
-
-                // Key by "defId|profileId" for unambiguous lookup.
-                REGISTRY.put(def.id() + "|" + profileId, biome);
+        for (BiomeDefinition def : ARCHETYPE_DEFINITIONS) {
+            if (nextId >= 256) {
+                System.err.println("[BicBiomeCraft] Biome ID limit reached (256). Skipping: "
+                    + def.id());
+                continue;
             }
+
+            // All archetypes use the SURFACE terrain profile only.
+            // Terrain variation within the biome is handled by noise in world gen.
+            ParameterizedBiome biome = new ParameterizedBiome(nextId++, def, TerrainProfile.SURFACE);
+            ALL_BIOMES.add(biome);
+
+            // Register with BiomeManager for world generation.
+            // Map BiomeType to an appropriate BiomeManager.BiomeType category.
+            BiomeManager.BiomeType managerType = mapToManagerType(def.type());
+            BiomeManager.addBiome(managerType, new BiomeManager.BiomeEntry(biome, 10));
+
+            // Key by definition id for lookup.
+            REGISTRY.put(def.id(), biome);
         }
+
+        System.out.println("[BicBiomeCraft] Registered " + ALL_BIOMES.size()
+            + " biomes (IDs " + FIRST_BIOME_ID + "-" + (nextId - 1) + ")");
     }
 
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
-    /** Build an id → TerrainProfile map from the static ALL array. */
-    private static Map<String, TerrainProfile> buildProfileMap() {
-        Map<String, TerrainProfile> map = new HashMap<String, TerrainProfile>();
-        for (TerrainProfile p : TerrainProfile.ALL) {
-            map.put(p.id(), p);
+    /**
+     * Map our BiomeType archetypes to Forge's BiomeManager.BiomeType categories
+     * for world generation placement.
+     */
+    private static BiomeManager.BiomeType mapToManagerType(BiomeType type) {
+        switch (type) {
+            case JUNGLE:
+            case MEGA_JUNGLE:
+            case RAINFOREST:
+                return BiomeManager.BiomeType.WARM;
+            case GLACIER:
+            case WINTER:
+                return BiomeManager.BiomeType.ICY;
+            case SAVANNA:
+            case WASTELAND:
+            case DEATH:
+                return BiomeManager.BiomeType.DESERT;
+            default:
+                return BiomeManager.BiomeType.COOL;
         }
-        return map;
     }
 
     // -------------------------------------------------------------------------
@@ -102,11 +130,18 @@ public class ModBiomes {
     }
 
     /**
-     * Look up a specific registered biome by definition id and profile id.
-     * Returns {@code null} if the combination was never registered.
+     * Look up a specific registered biome by definition id.
+     * Returns {@code null} if the definition was not registered.
+     */
+    public static BiomeGenBase get(String defId) {
+        return REGISTRY.get(defId);
+    }
+
+    /**
+     * Legacy lookup — ignores profileId since we only use SURFACE now.
      */
     public static BiomeGenBase get(String defId, String profileId) {
-        return REGISTRY.get(defId + "|" + profileId);
+        return REGISTRY.get(defId);
     }
 
     /** The biome ID that will be assigned to the next registered biome. */

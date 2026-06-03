@@ -25,9 +25,13 @@ public class ParameterizedOreBlock extends Block {
         this.setHardness(3.0F);
         this.setResistance(5.0F);
         this.setStepSound(soundTypeStone);
-        this.setBlockName(material.id().replace("bicbiome:", "") + "_ore");
+        String baseName = material.id().replace("bicbiome:", "");
+        this.setBlockName(baseName + "_ore");
         this.setCreativeTab(CreativeTabs.tabBlock);
         this.setHarvestLevel("pickaxe", material.harvestLevel());
+        // Register texture: maps to assets/bicbiomecraft/textures/blocks/block<name>.png
+        // e.g. "harmura" -> "bicbiomecraft:blockharmura"
+        this.setBlockTextureName("bicbiomecraft:block" + baseName);
     }
 
     /**

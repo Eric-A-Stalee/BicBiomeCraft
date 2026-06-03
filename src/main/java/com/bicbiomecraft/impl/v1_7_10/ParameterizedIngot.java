@@ -13,8 +13,14 @@ public class ParameterizedIngot extends Item {
 
     public ParameterizedIngot(MaterialDefinition material) {
         this.material = material;
-        this.setUnlocalizedName(material.id().replace("bicbiome:", "") + "_ingot");
+        String baseName = material.id().replace("bicbiome:", "");
+        this.setUnlocalizedName(baseName + "_ingot");
         this.setMaxStackSize(64);
+        // Texture mapping: most materials use "<name>ingot" but skinkium and crevbura
+        // use "<name>crystal" (matching the original mod's SkinkiumCrystal/CrevburaCrystal items)
+        String textureSuffix = (baseName.equals("skinkium") || baseName.equals("crevbura"))
+            ? "crystal" : "ingot";
+        this.setTextureName("bicbiomecraft:" + baseName + textureSuffix);
     }
 
     public MaterialDefinition getMaterial() {

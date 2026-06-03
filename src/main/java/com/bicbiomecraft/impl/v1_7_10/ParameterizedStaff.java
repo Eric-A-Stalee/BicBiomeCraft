@@ -31,7 +31,12 @@ public class ParameterizedStaff extends Item {
         if (definition.maxDurability() > 0) {
             this.setMaxDamage(definition.maxDurability());
         }
-        this.setUnlocalizedName(definition.id().replace("bicbiome:", ""));
+        String name = definition.id().replace("bicbiome:", "");
+        this.setUnlocalizedName(name);
+        // Texture: strip underscores to match file naming convention
+        // e.g. "bongika_staff" -> "bicbiomecraft:bongikastaff"
+        // e.g. "firerar_staff" -> "bicbiomecraft:firerarstaff"
+        this.setTextureName("bicbiomecraft:" + name.replace("_", ""));
     }
 
     // -------------------------------------------------------------------------

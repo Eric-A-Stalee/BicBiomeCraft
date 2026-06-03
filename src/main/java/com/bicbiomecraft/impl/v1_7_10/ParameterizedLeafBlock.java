@@ -34,6 +34,15 @@ public class ParameterizedLeafBlock extends Block {
         String baseName = tree.id().replace("bicbiome:", "").replace("_tree", "");
         this.setBlockName(baseName + "_leaf");
         this.setStepSound(soundTypeGrass);
+        // Register texture: maps to assets/bicbiomecraft/textures/blocks/<name>leaf.png
+        // e.g. "tung" -> "bicbiomecraft:tungleaf", "white" -> "bicbiomecraft:leafwhite"
+        // The reference uses inconsistent naming: tungleaf, netherleaf, glassleaf, purpleleaf,
+        // yellowleaf, BUT "leafwhite" for white. Handle that special case.
+        if (baseName.equals("white")) {
+            this.setBlockTextureName("bicbiomecraft:leafwhite");
+        } else {
+            this.setBlockTextureName("bicbiomecraft:" + baseName + "leaf");
+        }
     }
 
     // -------------------------------------------------------------------------

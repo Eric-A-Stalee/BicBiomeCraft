@@ -22,6 +22,9 @@ public class ParameterizedHoe extends ItemHoe {
             material.enchantability()
         ));
         this.material = material;
-        this.setUnlocalizedName(material.id().replace("bicbiome:", "") + "_hoe");
+        String baseName = material.id().replace("bicbiome:", "");
+        this.setUnlocalizedName(baseName + "_hoe");
+        // Texture: e.g. "bicbiomecraft:harmurahoe" -> assets/bicbiomecraft/textures/items/harmurahoe.png
+        this.setTextureName("bicbiomecraft:" + baseName + "hoe");
     }
 }
