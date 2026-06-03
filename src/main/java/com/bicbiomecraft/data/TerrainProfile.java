@@ -30,5 +30,12 @@ public final class TerrainProfile {
     public static final TerrainProfile ROLLING = new TerrainProfile("rolling", 0.1f, 1.7f, "Rolling");
     public static final TerrainProfile GENTLE = new TerrainProfile("gentle", 0.1f, 0.5f, "Gentle");
 
-    public static final TerrainProfile[] ALL = {SURFACE, HILLS, SHALLOW, ELEVATED, DEEP, ROLLING, GENTLE};
+    // Archetype-specific hills profiles — prevents cliffs in flat biomes like swamps
+    public static final TerrainProfile HILLS_GENTLE = new TerrainProfile("hills_gentle", -0.1f, 0.3f, "Hills");
+    public static final TerrainProfile HILLS_MODERATE = new TerrainProfile("hills_moderate", 0.3f, 0.8f, "Hills");
+    public static final TerrainProfile HILLS_DRAMATIC = new TerrainProfile("hills_dramatic", 0.8f, 1.5f, "Hills");
+    public static final TerrainProfile HILLS_JUNGLE = new TerrainProfile("hills_jungle", 0.3f, 0.6f, "Hills");
+
+    public static final TerrainProfile[] ALL = {SURFACE, HILLS, SHALLOW, ELEVATED, DEEP, ROLLING, GENTLE,
+        HILLS_GENTLE, HILLS_MODERATE, HILLS_DRAMATIC, HILLS_JUNGLE};
 }

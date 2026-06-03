@@ -374,28 +374,73 @@ public class ParameterizedBiome extends BiomeGenBase {
     }
 
     /**
+     * Returns the base tree definition appropriate for this biome's archetype.
+     * This controls tree SHAPE and SIZE independent of color — swamps get short
+     * vine-draped trees, mountains get stunted alpine trees, jungles get tall trees, etc.
+     */
+    private TreeDefinition getArchetypeBaseTree() {
+        BiomeType archetype = definition.type();
+        switch (archetype) {
+            case SWAMP:
+                return TreeDefinitions.TUNG_SWAMP;
+            case MOUNTAIN:
+            case HILLS:
+                return TreeDefinitions.TUNG_ALPINE;
+            case JUNGLE:
+            case MEGA_JUNGLE:
+            case ALL_TREES:
+                return TreeDefinitions.TUNG_JUNGLE;
+            case SAVANNA:
+            case WASTELAND:
+            case DEATH:
+                return TreeDefinitions.TUNG_SPARSE;
+            case MEADOW:
+                // Meadow has treesPerChunk=-1, but if called, use sparse
+                return TreeDefinitions.TUNG_SPARSE;
+            case GRASSLAND:
+            case FOREST:
+            case RAINFOREST:
+            case ISLAND:
+            case GLACIER:
+            case WINTER:
+            default:
+                return TreeDefinitions.TUNG_NORMAL;
+        }
+    }
+
+    /**
      * Returns the tree definition appropriate for a given world position,
-     * based on the zone type at that position.
+     * based on the zone type at that position AND the biome's archetype.
+     *
+     * Zone type controls tree COLOR (nether, glass, purple, etc.).
+     * Archetype controls tree SHAPE (swamp=short+vines, mountain=stunted, jungle=tall+vines).
      *
      * - Pure exotic zones (NETHER, GLASS, etc.): 100% exotic tree family
-     * - Hybrid zones: 70% normal (TUNG) trees, 30% exotic tree family
-     * - Pure cosmetic zones (TUNG, PURPLE, WHITE, YELLOW): match zone's tree family
+     * - Hybrid zones: 70% archetype-appropriate trees, 30% exotic tree family
+     * - Pure cosmetic zones (TUNG, PURPLE, WHITE, YELLOW): archetype-appropriate shape
+     *   with zone's color family
      */
     private TreeDefinition getTreeDefinitionForPosition(long worldSeed, int x, int z, Random random) {
         BiomeType archetype = definition.type();
         ZoneType zone = ZoneResolver.getZone(worldSeed, x, z, archetype);
 
         if (zone.isHybrid()) {
-            // Hybrid zones: 70% TUNG trees, 30% exotic trees
+            // Hybrid zones: 70% archetype-shaped trees, 30% exotic trees
             String exoticFamily = zone.exoticTreeFamily();
             if (exoticFamily != null && random.nextInt(10) < 3) {
                 return getTreeDefForFamily(exoticFamily);
             }
-            return TreeDefinitions.TUNG_NORMAL;
+            return getArchetypeBaseTree();
         }
 
-        // Pure zones: use the zone's tree family
-        return getTreeDefForFamily(zone.treeFamily());
+        // Pure exotic zones: use the zone's tree family (color-specific trees)
+        String family = zone.treeFamily();
+        if (!"tung".equals(family)) {
+            return getTreeDefForFamily(family);
+        }
+
+        // Pure tung/cosmetic zones: use archetype-appropriate shape
+        return getArchetypeBaseTree();
     }
 
     /**
@@ -428,11 +473,15 @@ public class ParameterizedBiome extends BiomeGenBase {
                     int z = chunkZ + random.nextInt(16) + 8;
                     int y = world.getHeightValue(x, z);
 
-                    // Select tree based on the zone at this position
+                    // Select tree based on the zone at this position + archetype shape
                     TreeDefinition treeDef = getTreeDefinitionForPosition(worldSeed, x, z, random);
 
-                    // Small chance of a big tree variant
-                    if (random.nextInt(10) == 0) {
+                    // Archetype-based huge tree chance:
+                    // Jungle/mega_jungle: 1 in 5 trees is huge
+                    // Forest/rainforest: 1 in 15 trees is huge
+                    // Other archetypes: no huge trees
+                    int hugeChance = getHugeTreeChance(archetype);
+                    if (hugeChance > 0 && random.nextInt(hugeChance) == 0) {
                         TreeDefinition hugeDef = getHugeVariant(treeDef);
                         if (hugeDef != null) {
                             treeDef = hugeDef;
@@ -675,11 +724,45 @@ public class ParameterizedBiome extends BiomeGenBase {
     }
 
     /**
+     * Returns the 1-in-N chance for a huge tree variant based on archetype.
+     * Returns 0 to disable huge trees entirely for that archetype.
+     */
+    private static int getHugeTreeChance(BiomeType archetype) {
+        switch (archetype) {
+            case JUNGLE:
+            case MEGA_JUNGLE:
+            case ALL_TREES:
+                return 5;   // 1 in 5 trees is huge
+            case FOREST:
+            case RAINFOREST:
+                return 15;  // 1 in 15 trees is huge
+            case SWAMP:
+            case MOUNTAIN:
+            case HILLS:
+            case GRASSLAND:
+            case MEADOW:
+            case SAVANNA:
+            case WASTELAND:
+            case DEATH:
+            case ISLAND:
+            case GLACIER:
+            case WINTER:
+            default:
+                return 0;   // no huge trees
+        }
+    }
+
+    /**
      * Given a NORMAL-shape tree definition, returns the HUGE variant of the same color.
      * Returns null if no huge variant exists.
      */
     private static TreeDefinition getHugeVariant(TreeDefinition normalDef) {
+        // Archetype-specific trees map to tung huge
         if (normalDef == TreeDefinitions.TUNG_NORMAL)   return TreeDefinitions.TUNG_HUGE;
+        if (normalDef == TreeDefinitions.TUNG_JUNGLE)   return TreeDefinitions.TUNG_HUGE;
+        if (normalDef == TreeDefinitions.TUNG_SWAMP)    return null;   // swamp trees should not be huge
+        if (normalDef == TreeDefinitions.TUNG_ALPINE)   return null;   // mountain trees should not be huge
+        if (normalDef == TreeDefinitions.TUNG_SPARSE)   return null;   // sparse trees should not be huge
         if (normalDef == TreeDefinitions.NETHER_NORMAL) return TreeDefinitions.NETHER_HUGE;
         if (normalDef == TreeDefinitions.GLASS_NORMAL)  return TreeDefinitions.GLASS_HUGE;
         if (normalDef == TreeDefinitions.PURPLE_NORMAL) return TreeDefinitions.PURPLE_HUGE;

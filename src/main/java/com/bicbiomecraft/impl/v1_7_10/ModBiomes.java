@@ -48,11 +48,11 @@ public class ModBiomes {
 
     private static int nextId = FIRST_BIOME_ID;
 
-    /** Base biome generation weight in BiomeManager. */
-    private static final int BASE_WEIGHT = 10;
+    /** Base biome generation weight in BiomeManager — higher than vanilla (10) for larger regions. */
+    private static final int BASE_WEIGHT = 25;
 
     /** Hills variant generation weight — lower so hills are less common than flat terrain. */
-    private static final int HILLS_WEIGHT = 5;
+    private static final int HILLS_WEIGHT = 12;
 
     // -------------------------------------------------------------------------
     // Representative definitions — one per BiomeType archetype
@@ -116,7 +116,8 @@ public class ModBiomes {
                     continue;
                 }
 
-                ParameterizedBiome hillsBiome = new ParameterizedBiome(nextId++, def, TerrainProfile.HILLS);
+                TerrainProfile hillsProfile = getHillsProfileForArchetype(def.type());
+                ParameterizedBiome hillsBiome = new ParameterizedBiome(nextId++, def, hillsProfile);
                 ALL_BIOMES.add(hillsBiome);
 
                 // Register hills variant at lower weight for less frequent occurrence
@@ -212,6 +213,42 @@ public class ModBiomes {
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * Returns the appropriate hills terrain profile for a given biome archetype.
+     * Prevents terrain mismatches like swamps with massive cliffs.
+     */
+    private static TerrainProfile getHillsProfileForArchetype(BiomeType type) {
+        switch (type) {
+            case SWAMP:
+            case ISLAND:
+                // Swamps and islands need gentle rolling — no cliffs
+                return TerrainProfile.HILLS_GENTLE;
+            case MOUNTAIN:
+            case DEATH:
+                // Mountains and death biomes get dramatic terrain
+                return TerrainProfile.HILLS_DRAMATIC;
+            case JUNGLE:
+            case MEGA_JUNGLE:
+            case RAINFOREST:
+            case ALL_TREES:
+                // Jungle-family gets moderate hills
+                return TerrainProfile.HILLS_JUNGLE;
+            case GRASSLAND:
+            case FOREST:
+            case MEADOW:
+            case SAVANNA:
+            case HILLS:
+            case WASTELAND:
+            case GLACIER:
+            case WINTER:
+                // Standard biomes get moderate hills
+                return TerrainProfile.HILLS_MODERATE;
+            default:
+                // Fallback — original hills profile
+                return TerrainProfile.HILLS;
+        }
+    }
 
     /**
      * Determines whether a definition should get a hills variant registered.
