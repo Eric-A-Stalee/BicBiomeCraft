@@ -2,6 +2,7 @@ package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.color.ChromaticColorProvider;
 import com.bicbiomecraft.data.BiomeDefinition;
+import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.ColorScheme;
 import com.bicbiomecraft.data.TerrainProfile;
 import com.bicbiomecraft.data.TreeDefinition;
@@ -33,19 +34,16 @@ import static net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.Ev
  *
  * SUB-BIOME ZONE SYSTEM (core innovation):
  * Within a single registered biome ID, everything varies by position — surface blocks,
- * mob spawns, fire generation, trees, and colors — all driven by the same noise function
- * for coherence. The noise maps positions to a palette index (0-9), and that index
- * determines the "zone type" (Tung, Nether, Glass, Purple, White, Yellow, Crystal, Mushroom).
+ * mob spawns, fire generation, trees, and colors — all driven by large-scale zone noise
+ * for coherent ~500-block regions. Each region is uniformly one zone type.
+ *
+ * Pure zones (NETHER, GLASS, CRYSTAL, MUSHROOM) have uniform exotic surfaces.
+ * Hybrid zones (NETHER_HYBRID, GLASS_HYBRID, etc.) use fine per-position noise to
+ * mix tung grass with the exotic surface at a 30-40% rate.
  *
  * Color variation is handled at RENDER TIME:
- * - Biomes with ColorScheme.CHROMATIC use ChromaticColorProvider for position-based
- *   noise-driven color that varies smoothly across the landscape.
- * - All other biomes also use ChromaticColorProvider, fulfilling the design goal
- *   of having color variation come from the render system rather than from
- *   separate biome registrations per color.
- *
- * This replaces the old system of registering 54+ separate BiomeGen classes
- * (BiomeGenBlueGrass, BiomeGenYellowJungle, etc.) just for color differences.
+ * - ChromaticColorProvider provides position-based noise-driven color that varies
+ *   smoothly across the landscape, independent of zone boundaries.
  */
 public class ParameterizedBiome extends BiomeGenBase {
 
@@ -134,7 +132,8 @@ public class ParameterizedBiome extends BiomeGenBase {
         }
 
         // If zone variation is enabled and the definition doesn't already include nether mobs,
-        // add them so they can spawn in NETHER zones (filtered by SubBiomeSpawnHandler)
+        // add them so they can spawn in NETHER and NETHER_HYBRID zones
+        // (filtered by SubBiomeSpawnHandler)
         if (zoneVariationEnabled && !hasNetherMobsInDefinition(definition)) {
             this.spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(
                 EntityPigZombie.class, 5, 4, 4));
@@ -154,8 +153,8 @@ public class ParameterizedBiome extends BiomeGenBase {
             }
         }
 
-        // Add mooshrooms for MUSHROOM zones (filtered by SubBiomeSpawnHandler at spawn time).
-        // High weight ensures they dominate creature spawns in mushroom zones.
+        // Add mooshrooms for MUSHROOM and MUSHROOM_HYBRID zones
+        // (filtered by SubBiomeSpawnHandler at spawn time).
         if (zoneVariationEnabled) {
             this.spawnableCreatureList.add(new BiomeGenBase.SpawnListEntry(
                 EntityMooshroom.class, 8, 4, 8));
@@ -178,18 +177,9 @@ public class ParameterizedBiome extends BiomeGenBase {
     /**
      * Override genTerrainBlocks to provide per-position surface blocks based on zone type.
      *
-     * In 1.7.10, genTerrainBlocks() is the overridable entry point called during chunk
-     * generation for each column. It normally delegates to the final genBiomeTerrain().
-     * We temporarily swap topBlock and fillerBlock to the zone-appropriate blocks before
-     * calling the parent implementation.
-     *
-     * @param world  the world (provides seed)
-     * @param random random for noise variation in terrain depth
-     * @param blocks the block array being populated
-     * @param meta   the metadata array being populated
-     * @param x      absolute world X coordinate for this column
-     * @param z      absolute world Z coordinate for this column
-     * @param noise  the stone noise value for this column
+     * For pure zones: uniform surface — netherrack, glass, quartz, mycelium, or tung grass.
+     * For hybrid zones: fine per-position noise mixes tung grass with the exotic surface
+     * at the zone's secondaryMixRate() (~30-40%).
      */
     @Override
     public void genTerrainBlocks(World world, Random random, Block[] blocks, byte[] meta,
@@ -203,14 +193,15 @@ public class ParameterizedBiome extends BiomeGenBase {
         ensureZoneBlocksCached();
 
         // Determine which zone this column falls in
-        ZoneType zone = ZoneResolver.getZone(world.getSeed(), x, z);
+        BiomeType archetype = definition.type();
+        ZoneType zone = ZoneResolver.getZone(world.getSeed(), x, z, archetype);
 
         // Save original surface blocks
         Block originalTop = this.topBlock;
         Block originalFiller = this.fillerBlock;
 
-        // Swap to zone-specific surface blocks
-        Block[] zoneBlocks = getBlocksForZone(zone);
+        // Determine surface blocks — hybrid zones use per-position mix noise
+        Block[] zoneBlocks = getBlocksForPosition(zone, world.getSeed(), x, z);
         this.topBlock = zoneBlocks[0];
         this.fillerBlock = zoneBlocks[1];
 
@@ -223,7 +214,27 @@ public class ParameterizedBiome extends BiomeGenBase {
     }
 
     /**
-     * Returns [topBlock, fillerBlock] for the given zone type.
+     * Returns [topBlock, fillerBlock] for the given zone type at a specific position.
+     * For pure zones, returns uniform surface.
+     * For hybrid zones, uses fine-scale mix noise to choose primary or secondary surface.
+     */
+    private static Block[] getBlocksForPosition(ZoneType zone, long worldSeed, int x, int z) {
+        if (zone.isHybrid()) {
+            double mixValue = ZoneResolver.sampleMixNoise(worldSeed, x, z);
+            double mixRate = zone.secondaryMixRate();
+            if (mixValue < mixRate) {
+                // Secondary (exotic) surface — 30-40% of blocks
+                return getBlocksForZone(zone.pureVariant());
+            } else {
+                // Primary (tung) surface — 60-70% of blocks
+                return new Block[]{ cachedTungGrass, cachedTungDirt };
+            }
+        }
+        return getBlocksForZone(zone);
+    }
+
+    /**
+     * Returns [topBlock, fillerBlock] for the given pure zone type.
      */
     private static Block[] getBlocksForZone(ZoneType zone) {
         switch (zone) {
@@ -273,7 +284,7 @@ public class ParameterizedBiome extends BiomeGenBase {
     }
 
     // =========================================================================
-    // Zone-driven decoration (fire generation)
+    // Zone-driven decoration (fire, crystal, mushroom)
     // =========================================================================
 
     /**
@@ -287,12 +298,8 @@ public class ParameterizedBiome extends BiomeGenBase {
 
     /**
      * Returns grass color based on world position using the chromatic color provider.
-     * This replaces the need for separate biome registrations per color variant
-     * (BlueGrass, GreenGrass, YellowGrass, etc.).
-     *
-     * For biomes with a fixed ColorScheme (non-CHROMATIC), we blend between
-     * the scheme's base color and the chromatic noise for subtle variation.
-     * For CHROMATIC biomes, full rainbow noise variation is used.
+     * This replaces the need for separate biome registrations per color variant.
+     * ChromaticColorProvider is NOT touched — grass color stays per-position fine noise.
      */
     @Override
     @SideOnly(Side.CLIENT)
@@ -337,49 +344,52 @@ public class ParameterizedBiome extends BiomeGenBase {
     }
 
     // =========================================================================
-    // Tree variant selection based on position noise
+    // Tree variant selection based on zone type
     // =========================================================================
 
-    /**
-     * Normal-shape tree definitions indexed by color family.
-     * The mapping from palette index to tree color creates visual coherence:
-     * areas with blue-ish grass get White/Glass trees, warm zones get Nether trees, etc.
-     */
-    private static final TreeDefinition[] TREE_COLOR_VARIANTS = {
-        TreeDefinitions.GLASS_NORMAL,    // 0: Blue (0x0000FF)     -> Glass tree (cold/icy feel)
-        TreeDefinitions.TUNG_NORMAL,     // 1: Green (0x00FF00)    -> Tung tree (natural green)
-        TreeDefinitions.NETHER_NORMAL,   // 2: Red (0xFF0000)      -> Nether tree (hot/hellish)
-        TreeDefinitions.YELLOW_NORMAL,   // 3: Yellow (0xFFFF00)   -> Yellow tree
-        TreeDefinitions.NETHER_NORMAL,   // 4: Orange (0xFF8800)   -> Nether tree (warm)
-        TreeDefinitions.PURPLE_NORMAL,   // 5: Purple (0xAA00FF)   -> Purple tree
-        TreeDefinitions.TUNG_NORMAL,     // 6: Lime (0x66CC00)     -> Tung tree (green family)
-        TreeDefinitions.NETHER_NORMAL,   // 7: DeepOrange (0xFF6600) -> Nether tree
-        TreeDefinitions.PURPLE_NORMAL,   // 8: Violet (0xCC33FF)   -> Purple tree
-        TreeDefinitions.NETHER_NORMAL    // 9: BrownRed (0x993300) -> Nether tree
-    };
-
-    /**
-     * Returns the tree definition appropriate for a given world position,
-     * based on the same chromatic noise function used for grass color.
-     * This ensures trees visually match their surrounding grass color zone.
-     */
-    private static TreeDefinition getTreeDefinitionForPosition(long worldSeed, int x, int z) {
-        int paletteIndex = CHROMATIC_COLORS.getPaletteIndex(worldSeed, x, z);
-        return TREE_COLOR_VARIANTS[paletteIndex % TREE_COLOR_VARIANTS.length];
+    /** Tree definitions indexed by tree family name. */
+    private static TreeDefinition getTreeDefForFamily(String family) {
+        if ("nether".equals(family)) return TreeDefinitions.NETHER_NORMAL;
+        if ("glass".equals(family))  return TreeDefinitions.GLASS_NORMAL;
+        if ("purple".equals(family)) return TreeDefinitions.PURPLE_NORMAL;
+        if ("white".equals(family))  return TreeDefinitions.WHITE_NORMAL;
+        if ("yellow".equals(family)) return TreeDefinitions.YELLOW_NORMAL;
+        return TreeDefinitions.TUNG_NORMAL; // "tung" or default
     }
 
     /**
-     * Override decorate to handle tree placement with position-aware color selection,
-     * plus zone-specific fire generation.
+     * Returns the tree definition appropriate for a given world position,
+     * based on the zone type at that position.
      *
-     * In vanilla 1.7.10, BiomeDecorator handles tree placement by calling
-     * func_150567_a(Random) which only receives a Random — no position context.
-     * We bypass that by handling tree generation directly in decorate(), where
-     * we have access to chunk coordinates and can sample noise at each tree's
-     * actual XZ position to select the matching color variant.
+     * - Pure exotic zones (NETHER, GLASS, etc.): 100% exotic tree family
+     * - Hybrid zones: 70% normal (TUNG) trees, 30% exotic tree family
+     * - Pure cosmetic zones (TUNG, PURPLE, WHITE, YELLOW): match zone's tree family
+     */
+    private TreeDefinition getTreeDefinitionForPosition(long worldSeed, int x, int z, Random random) {
+        BiomeType archetype = definition.type();
+        ZoneType zone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+
+        if (zone.isHybrid()) {
+            // Hybrid zones: 70% TUNG trees, 30% exotic trees
+            String exoticFamily = zone.exoticTreeFamily();
+            if (exoticFamily != null && random.nextInt(10) < 3) {
+                return getTreeDefForFamily(exoticFamily);
+            }
+            return TreeDefinitions.TUNG_NORMAL;
+        }
+
+        // Pure zones: use the zone's tree family
+        return getTreeDefForFamily(zone.treeFamily());
+    }
+
+    /**
+     * Override decorate to handle tree placement with zone-aware selection,
+     * plus zone-specific fire, crystal, and mushroom decoration.
      *
-     * After tree placement, NETHER zone positions within the chunk get fire scattered
-     * on their netherrack surface (matching the original BiomeGenTungDeath behavior).
+     * After tree placement, zones get their special decoration:
+     * - NETHER: 64 fire attempts, NETHER_HYBRID: 16 fire attempts
+     * - CRYSTAL: 48 crystal scatter attempts, CRYSTAL_HYBRID: 12 attempts
+     * - MUSHROOM: 3 giant mushrooms + 32 scatter, MUSHROOM_HYBRID: 1 giant + 10 scatter
      */
     @Override
     public void decorate(World world, Random random, int chunkX, int chunkZ) {
@@ -391,8 +401,9 @@ public class ParameterizedBiome extends BiomeGenBase {
         this.theBiomeDecorator.treesPerChunk = savedTreesPerChunk;
 
         long worldSeed = world.getSeed();
+        BiomeType archetype = definition.type();
 
-        // --- Tree generation with position-aware color variant selection ---
+        // --- Tree generation with zone-aware variant selection ---
         if (savedTreesPerChunk > 0) {
             boolean doGen = TerrainGen.decorate(world, random, chunkX, chunkZ, TREE);
             if (doGen) {
@@ -401,10 +412,10 @@ public class ParameterizedBiome extends BiomeGenBase {
                     int z = chunkZ + random.nextInt(16) + 8;
                     int y = world.getHeightValue(x, z);
 
-                    // Sample the chromatic noise at this tree's position to determine color
-                    TreeDefinition treeDef = getTreeDefinitionForPosition(worldSeed, x, z);
+                    // Select tree based on the zone at this position
+                    TreeDefinition treeDef = getTreeDefinitionForPosition(worldSeed, x, z, random);
 
-                    // Small chance of a big tree variant (matching vanilla's worldGeneratorBigTree logic)
+                    // Small chance of a big tree variant
                     if (random.nextInt(10) == 0) {
                         TreeDefinition hugeDef = getHugeVariant(treeDef);
                         if (hugeDef != null) {
@@ -418,34 +429,23 @@ public class ParameterizedBiome extends BiomeGenBase {
             }
         }
 
-        // --- Fire generation in NETHER zones ---
+        // --- Zone-specific decoration ---
         if (zoneVariationEnabled) {
-            generateZoneFire(world, random, chunkX, chunkZ, worldSeed);
-        }
-
-        // --- Crystal zone decoration: scatter ice, packed ice, and glowstone ---
-        if (zoneVariationEnabled) {
-            generateCrystalDecoration(world, random, chunkX, chunkZ, worldSeed);
-        }
-
-        // --- Mushroom zone decoration: giant mushrooms and scattered mushroom blocks ---
-        if (zoneVariationEnabled) {
-            generateMushroomDecoration(world, random, chunkX, chunkZ, worldSeed);
+            generateZoneFire(world, random, chunkX, chunkZ, worldSeed, archetype);
+            generateCrystalDecoration(world, random, chunkX, chunkZ, worldSeed, archetype);
+            generateMushroomDecoration(world, random, chunkX, chunkZ, worldSeed, archetype);
         }
     }
 
     /**
-     * Generates fire blocks in NETHER zone areas within this chunk.
-     * Mirrors the original BiomeGenTungDeath fire generation:
-     * 64 attempts to place fire on netherrack surfaces.
-     *
-     * Only places fire where the surface block IS netherrack (placed by genTerrainBlocks),
-     * ensuring fire only appears in visual NETHER zones.
+     * Generates fire blocks in NETHER and NETHER_HYBRID zone areas within this chunk.
+     * Pure NETHER: 64 fire attempts. NETHER_HYBRID: 16 fire attempts (reduced).
      */
-    private void generateZoneFire(World world, Random random, int chunkX, int chunkZ, long worldSeed) {
-        // Check if any part of this chunk could be a NETHER zone
-        // Quick check: sample the center and corners
-        boolean hasNetherZone = false;
+    private void generateZoneFire(World world, Random random, int chunkX, int chunkZ,
+                                   long worldSeed, BiomeType archetype) {
+        // Check if any part of this chunk could be a fire zone
+        boolean hasFireZone = false;
+        int fireAttempts = 0;
         int[][] samplePoints = {
             {chunkX + 8, chunkZ + 8},
             {chunkX, chunkZ},
@@ -455,32 +455,44 @@ public class ParameterizedBiome extends BiomeGenBase {
         };
 
         for (int[] point : samplePoints) {
-            if (ZoneResolver.getZone(worldSeed, point[0], point[1]) == ZoneType.NETHER) {
-                hasNetherZone = true;
-                break;
+            ZoneType sampleZone = ZoneResolver.getZone(worldSeed, point[0], point[1], archetype);
+            if (sampleZone.generatesFire()) {
+                hasFireZone = true;
+                // Use the highest fire attempt count found
+                int attempts = sampleZone.fireAttempts();
+                if (attempts > fireAttempts) {
+                    fireAttempts = attempts;
+                }
             }
         }
 
-        if (!hasNetherZone) {
+        if (!hasFireZone) {
             return;
         }
 
-        // 64 attempts to place fire, matching BiomeGenTungDeath behavior
-        for (int attempt = 0; attempt < 64; attempt++) {
+        for (int attempt = 0; attempt < fireAttempts; attempt++) {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            // Only place fire in actual NETHER zone positions
-            if (ZoneResolver.getZone(worldSeed, x, z) != ZoneType.NETHER) {
+            // Only place fire in fire-generating zone positions
+            ZoneType posZone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+            if (!posZone.generatesFire()) {
                 continue;
             }
 
             int y = world.getHeightValue(x, z);
 
-            // Verify the block below is netherrack (our genTerrainBlocks placed it)
+            // For hybrid zones, only place fire on netherrack patches (secondary surface)
+            if (posZone.isHybrid()) {
+                double mixValue = ZoneResolver.sampleMixNoise(worldSeed, x, z);
+                if (mixValue >= posZone.secondaryMixRate()) {
+                    continue; // This position has tung grass, not netherrack
+                }
+            }
+
+            // Verify the block below is netherrack
             Block blockBelow = world.getBlock(x, y - 1, z);
             if (blockBelow == Blocks.netherrack) {
-                // Place fire on top of netherrack if the spot is air
                 Block blockAt = world.getBlock(x, y, z);
                 if (blockAt == Blocks.air) {
                     world.setBlock(x, y, z, Blocks.fire, 0, 2);
@@ -490,13 +502,13 @@ public class ParameterizedBiome extends BiomeGenBase {
     }
 
     /**
-     * Generates crystalline decoration in CRYSTAL zone areas within this chunk.
-     * Scatters ice, packed_ice, and glowstone on the surface for a sparkling crystalline feel.
-     * 48 attempts to place decorative blocks.
+     * Generates crystalline decoration in CRYSTAL and CRYSTAL_HYBRID zone areas.
+     * Pure CRYSTAL: 48 scatter attempts. CRYSTAL_HYBRID: 12 attempts (25% rate).
      */
-    private void generateCrystalDecoration(World world, Random random, int chunkX, int chunkZ, long worldSeed) {
-        // Quick check: sample center and corners for CRYSTAL zone presence
+    private void generateCrystalDecoration(World world, Random random, int chunkX, int chunkZ,
+                                            long worldSeed, BiomeType archetype) {
         boolean hasCrystalZone = false;
+        boolean isPure = false;
         int[][] samplePoints = {
             {chunkX + 8, chunkZ + 8},
             {chunkX, chunkZ},
@@ -506,9 +518,12 @@ public class ParameterizedBiome extends BiomeGenBase {
         };
 
         for (int[] point : samplePoints) {
-            if (ZoneResolver.getZone(worldSeed, point[0], point[1]) == ZoneType.CRYSTAL) {
+            ZoneType sampleZone = ZoneResolver.getZone(worldSeed, point[0], point[1], archetype);
+            if (sampleZone == ZoneType.CRYSTAL || sampleZone == ZoneType.CRYSTAL_HYBRID) {
                 hasCrystalZone = true;
-                break;
+                if (sampleZone == ZoneType.CRYSTAL) {
+                    isPure = true;
+                }
             }
         }
 
@@ -518,19 +533,19 @@ public class ParameterizedBiome extends BiomeGenBase {
 
         ensureZoneBlocksCached();
 
-        // 48 attempts to scatter crystal decoration
-        for (int attempt = 0; attempt < 48; attempt++) {
+        int attempts = isPure ? 48 : 12;
+
+        for (int attempt = 0; attempt < attempts; attempt++) {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            // Only place in actual CRYSTAL zone positions
-            if (ZoneResolver.getZone(worldSeed, x, z) != ZoneType.CRYSTAL) {
+            ZoneType posZone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+            if (posZone != ZoneType.CRYSTAL && posZone != ZoneType.CRYSTAL_HYBRID) {
                 continue;
             }
 
             int y = world.getHeightValue(x, z);
 
-            // Place on top of the surface if the spot is air
             Block blockAt = world.getBlock(x, y, z);
             if (blockAt == Blocks.air) {
                 // Weighted random: 40% ice, 35% packed_ice, 25% glowstone
@@ -549,12 +564,14 @@ public class ParameterizedBiome extends BiomeGenBase {
     }
 
     /**
-     * Generates mushroom decoration in MUSHROOM zone areas within this chunk.
-     * Places giant mushrooms (WorldGenBigMushroom) and scatters red/brown mushroom blocks.
+     * Generates mushroom decoration in MUSHROOM and MUSHROOM_HYBRID zone areas.
+     * Pure MUSHROOM: 3 giant mushroom attempts + 32 scatter.
+     * MUSHROOM_HYBRID: 1 giant mushroom attempt + 10 scatter.
      */
-    private void generateMushroomDecoration(World world, Random random, int chunkX, int chunkZ, long worldSeed) {
-        // Quick check: sample center and corners for MUSHROOM zone presence
+    private void generateMushroomDecoration(World world, Random random, int chunkX, int chunkZ,
+                                             long worldSeed, BiomeType archetype) {
         boolean hasMushroomZone = false;
+        boolean isPure = false;
         int[][] samplePoints = {
             {chunkX + 8, chunkZ + 8},
             {chunkX, chunkZ},
@@ -564,9 +581,12 @@ public class ParameterizedBiome extends BiomeGenBase {
         };
 
         for (int[] point : samplePoints) {
-            if (ZoneResolver.getZone(worldSeed, point[0], point[1]) == ZoneType.MUSHROOM) {
+            ZoneType sampleZone = ZoneResolver.getZone(worldSeed, point[0], point[1], archetype);
+            if (sampleZone == ZoneType.MUSHROOM || sampleZone == ZoneType.MUSHROOM_HYBRID) {
                 hasMushroomZone = true;
-                break;
+                if (sampleZone == ZoneType.MUSHROOM) {
+                    isPure = true;
+                }
             }
         }
 
@@ -574,13 +594,17 @@ public class ParameterizedBiome extends BiomeGenBase {
             return;
         }
 
-        // Giant mushroom generation: 3 attempts per chunk (like vanilla mushroom island)
+        int giantAttempts = isPure ? 3 : 1;
+        int scatterAttempts = isPure ? 32 : 10;
+
+        // Giant mushroom generation
         WorldGenBigMushroom bigMushroomGen = new WorldGenBigMushroom();
-        for (int attempt = 0; attempt < 3; attempt++) {
+        for (int attempt = 0; attempt < giantAttempts; attempt++) {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            if (ZoneResolver.getZone(worldSeed, x, z) != ZoneType.MUSHROOM) {
+            ZoneType posZone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+            if (posZone != ZoneType.MUSHROOM && posZone != ZoneType.MUSHROOM_HYBRID) {
                 continue;
             }
 
@@ -588,12 +612,13 @@ public class ParameterizedBiome extends BiomeGenBase {
             bigMushroomGen.generate(world, random, x, y, z);
         }
 
-        // Scatter small mushroom blocks on the surface: 32 attempts
-        for (int attempt = 0; attempt < 32; attempt++) {
+        // Scatter small mushroom blocks on the surface
+        for (int attempt = 0; attempt < scatterAttempts; attempt++) {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            if (ZoneResolver.getZone(worldSeed, x, z) != ZoneType.MUSHROOM) {
+            ZoneType posZone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+            if (posZone != ZoneType.MUSHROOM && posZone != ZoneType.MUSHROOM_HYBRID) {
                 continue;
             }
 
@@ -647,8 +672,8 @@ public class ParameterizedBiome extends BiomeGenBase {
         }
 
         // Geometric biomes have fixed aesthetics
-        if (def.type() == com.bicbiomecraft.data.BiomeType.GEOMETRIC_PILLAR
-            || def.type() == com.bicbiomecraft.data.BiomeType.GEOMETRIC_TRIANGLE) {
+        if (def.type() == BiomeType.GEOMETRIC_PILLAR
+            || def.type() == BiomeType.GEOMETRIC_TRIANGLE) {
             return false;
         }
 

@@ -20,15 +20,14 @@ import net.minecraftforge.event.entity.living.LivingSpawnEvent;
  * When mobs attempt to spawn within a ParameterizedBiome, this handler checks
  * the ZoneType at the spawn position and filters accordingly:
  *
- * - Nether mobs (Ghast, Blaze, ZombiePigman, MagmaCube) are only allowed in NETHER zones
- * - CRYSTAL zones: all hostile mob spawns denied (peaceful crystalline zone)
- * - MUSHROOM zones: all hostile mob spawns denied (like vanilla mushroom island)
- * - Normal overworld mobs spawn freely in all other zones (including NETHER zones for variety)
- * - BicBiomeCraft's own mobs (TungMonster, TungSoulEater) always spawn in any zone
- *   (except CRYSTAL and MUSHROOM which suppress ALL hostiles)
+ * - Pure NETHER: deny overworld hostile mobs, allow nether mobs
+ * - NETHER_HYBRID: allow BOTH overworld and nether mobs (mixed population)
+ * - Pure CRYSTAL/MUSHROOM: all hostile mob spawns denied (peaceful zones)
+ * - CRYSTAL_HYBRID/MUSHROOM_HYBRID: allow hostile mobs at normal rate (not peaceful)
+ * - All other zones: normal overworld spawns, no nether mobs
  *
- * For this to work, the biome's spawnableMonsterList includes BOTH normal AND nether mobs.
- * The vanilla spawner considers them all as candidates, and this handler filters by position.
+ * BicBiomeCraft's own mobs (TungMonster, TungSoulEater) always spawn in any zone
+ * (except pure CRYSTAL and MUSHROOM which suppress ALL hostiles).
  */
 public class SubBiomeSpawnHandler {
 
@@ -50,23 +49,38 @@ public class SubBiomeSpawnHandler {
 
         ZoneType zone = ZoneResolver.getZone(world.getSeed(), x, z);
 
-        // CRYSTAL and MUSHROOM zones: deny ALL hostile mob spawns
+        // Pure CRYSTAL and MUSHROOM zones: deny ALL hostile mob spawns (peaceful)
         if (zone.suppressesHostileMobs() && isHostileMob(event.entity)) {
             event.setResult(Event.Result.DENY);
             return;
         }
 
-        // Nether mobs: only allowed in NETHER zones
+        // Nether mobs: only allowed in zones that spawn nether mobs
+        // (pure NETHER and NETHER_HYBRID)
         if (isNetherMob(event.entity)) {
             if (!zone.spawnsNetherMobs()) {
                 event.setResult(Event.Result.DENY);
             }
+            // In NETHER_HYBRID, nether mobs are allowed alongside overworld mobs
+            return;
         }
-        // Normal mobs and BicBiomeCraft mobs: allow everywhere (default behavior)
+
+        // Normal overworld hostile mobs in pure NETHER zones: deny
+        // (pure NETHER should feel like the nether — no overworld hostiles)
+        // NETHER_HYBRID allows both populations
+        if (zone == ZoneType.NETHER && isHostileMob(event.entity) && !isBicBiomeMob(event.entity)) {
+            event.setResult(Event.Result.DENY);
+            return;
+        }
+
+        // All other cases: allow (default behavior)
+        // - NETHER_HYBRID: both overworld and nether mobs
+        // - CRYSTAL_HYBRID/MUSHROOM_HYBRID: normal hostile spawns (not peaceful)
+        // - TUNG/PURPLE/WHITE/YELLOW/GLASS: normal overworld spawns
     }
 
     /**
-     * Returns true if the entity is a nether-type mob that should only spawn in NETHER zones.
+     * Returns true if the entity is a nether-type mob that should only spawn in nether zones.
      */
     private static boolean isNetherMob(net.minecraft.entity.Entity entity) {
         return entity instanceof EntityGhast
@@ -77,12 +91,21 @@ public class SubBiomeSpawnHandler {
 
     /**
      * Returns true if the entity is any hostile mob (monsters).
-     * Used to suppress all hostile spawns in peaceful zones (CRYSTAL, MUSHROOM).
+     * Used to suppress all hostile spawns in peaceful zones (pure CRYSTAL, MUSHROOM).
      */
     private static boolean isHostileMob(net.minecraft.entity.Entity entity) {
         return entity instanceof net.minecraft.entity.monster.EntityMob
             || entity instanceof EntityGhast
             || entity instanceof EntityMagmaCube
             || entity instanceof net.minecraft.entity.monster.EntitySlime;
+    }
+
+    /**
+     * Returns true if the entity is a BicBiomeCraft mod mob.
+     * These always spawn regardless of zone (except in pure peaceful zones).
+     */
+    private static boolean isBicBiomeMob(net.minecraft.entity.Entity entity) {
+        return entity instanceof EntityTungMonster
+            || entity instanceof EntityTungSoulEater;
     }
 }

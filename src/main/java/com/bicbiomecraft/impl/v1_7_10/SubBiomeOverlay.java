@@ -24,9 +24,9 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
  * ensuring the overlay is consistent with surface blocks, trees, spawns, and colors.
  *
  * Examples:
- *   Standing in NETHER zone within "Tung Jungle" shows "Sub-biome: Nether Jungle"
- *   Standing in GLASS zone within "Tung Hills" shows "Sub-biome: Glass Hills"
- *   Standing in TUNG zone within "Tung Jungle" shows "Sub-biome: Tung Jungle"
+ *   Pure zone:   "Sub-biome: Nether Jungle [FIRE]"
+ *   Hybrid zone: "Sub-biome: Hybrid Nether Jungle [FIRE] [MIXED]"
+ *   Peaceful:    "Sub-biome: Crystal Hills [PEACEFUL]"
  */
 @SideOnly(Side.CLIENT)
 public class SubBiomeOverlay {
@@ -55,18 +55,18 @@ public class SubBiomeOverlay {
                 // Build sub-biome name: replace "Tung" prefix with zone type name
                 String subBiomeName = buildSubBiomeName(displayName, zoneName);
 
-                // Also show zone-specific info
+                // Build overlay with zone-specific tags
                 StringBuilder overlay = new StringBuilder();
                 overlay.append("Sub-biome: ").append(subBiomeName);
 
                 if (zone.generatesFire()) {
                     overlay.append(" [FIRE]");
                 }
-                if (zone.spawnsNetherMobs()) {
-                    overlay.append(" [NETHER MOBS]");
-                }
                 if (zone.suppressesHostileMobs()) {
                     overlay.append(" [PEACEFUL]");
+                }
+                if (zone.isHybrid()) {
+                    overlay.append(" [MIXED]");
                 }
                 if (zone.spawnsMooshrooms()) {
                     overlay.append(" [MOOSHROOMS]");
@@ -90,10 +90,11 @@ public class SubBiomeOverlay {
      * If it doesn't start with "Tung ", just prepend the zone name.
      *
      * Examples:
-     *   ("Tung Jungle", "Nether")  -> "Nether Jungle"
-     *   ("Tung Pillar", "Glass")   -> "Glass Pillar"
-     *   ("Tung Jungle", "Tung")    -> "Tung Jungle" (no change when zone = archetype prefix)
-     *   ("Yellow Forest", "Nether") -> "Nether Yellow Forest"
+     *   ("Tung Jungle", "Nether")         -> "Nether Jungle"
+     *   ("Tung Jungle", "Hybrid Nether")  -> "Hybrid Nether Jungle"
+     *   ("Tung Pillar", "Glass")          -> "Glass Pillar"
+     *   ("Tung Jungle", "Tung")           -> "Tung Jungle" (no change)
+     *   ("Yellow Forest", "Nether")       -> "Nether Yellow Forest"
      */
     private static String buildSubBiomeName(String archetypeName, String zoneName) {
         if (archetypeName.startsWith("Tung ")) {
