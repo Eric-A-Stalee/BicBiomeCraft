@@ -129,7 +129,15 @@ public class ZoneStorage extends WorldSavedData {
         int blockZ = chunkZ * 16 + 8;
         ZoneType zone = ZoneResolver.getZone(world.getSeed(), blockX, blockZ, archetype);
 
-        // Flood-fill: assign this zone to all connected chunks of the same biome
+        // CRITICAL: Store this chunk's zone IMMEDIATELY, before flood-fill.
+        // This prevents a race where re-entrant terrain generation for this same
+        // chunk (or a neighbor's flood-fill) could overwrite with a different zone.
+        // The zone used for block placement MUST be the zone that gets stored.
+        setZone(chunkX, chunkZ, zone);
+
+        // Flood-fill: assign this zone to connected neighbor chunks of the same biome.
+        // floodFillZone will skip any chunk that already has a stored zone (including
+        // this seed chunk, which we just stored above).
         floodFillZone(world, chunkX, chunkZ, zone, archetype);
 
         return zone;
@@ -161,6 +169,16 @@ public class ZoneStorage extends WorldSavedData {
                 continue;
             }
 
+            // CRITICAL: Never overwrite an already-stored zone. Another chunk's
+            // generation (or a re-entrant call) may have already assigned a zone
+            // to this chunk. That zone was used for block placement, so overwriting
+            // it would cause a zone/terrain mismatch (e.g., F3 says "White" but
+            // terrain is glass blocks). Skip and do NOT propagate through — this
+            // chunk belongs to a different flood-fill region.
+            if (chunkZones.containsKey(current)) {
+                continue;
+            }
+
             // Check if this chunk has the same biome type
             // getBiomeGenForCoords reads from the biome map without generating terrain
             BiomeGenBase biome = world.getBiomeGenForCoords(cx * 16 + 8, cz * 16 + 8);
@@ -172,7 +190,7 @@ public class ZoneStorage extends WorldSavedData {
                 continue;
             }
 
-            // Assign zone to this chunk
+            // Assign zone to this chunk (safe — we checked containsKey above)
             chunkZones.put(current, zone);
 
             // Queue 4 cardinal neighbors

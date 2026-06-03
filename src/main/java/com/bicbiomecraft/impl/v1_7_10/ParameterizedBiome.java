@@ -198,7 +198,10 @@ public class ParameterizedBiome extends BiomeGenBase {
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
         ZoneStorage storage = ZoneStorage.get(world);
+        boolean wasStored = storage.getZone(chunkX, chunkZ) != null;
         ZoneType chunkZone = storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
+        System.out.println("[BicBiomeCraft DEBUG] Chunk " + chunkX + "," + chunkZ
+                + " zone=" + chunkZone + " (stored=" + wasStored + ")");
 
         // Blend: use Voronoi to detect transition strips, but validate the
         // secondary zone against ZoneStorage so we never bleed in a zone that
