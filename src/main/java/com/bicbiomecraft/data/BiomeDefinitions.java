@@ -81,17 +81,17 @@ public final class BiomeDefinitions {
                       "BiomeGenTungHot", "BiomeGenTungCold", "BiomeGenTungDaFuck"},
         BiomeType.GRASSLAND,
         0x99FFFF,           // skyColor
-        1.0f,               // temperature (base variant; Desert=2.0, Hot=2.0, Cold=0.0, DaFuck=0.4, Forest=0.7)
-        0.5f,               // rainfall (base variant; Desert=0.0, Hot=0.0, Cold=0.5, DaFuck=0.6, Forest=0.8)
+        0.0f,               // temperature (base variant from xz.java; Desert=2.0, Hot=2.0, Cold=0.1, DaFuck=2.0, Forest=0.7)
+        0.5f,               // rainfall (base variant from xz.java; Desert=0.0, Hot=0.0, Cold=0.5, DaFuck=1.0, Forest=0.8)
         false,              // enableSnow
         false,              // disableRain
         0,                  // treesPerChunk (default)
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",  // surfaceBlockA
@@ -123,7 +123,7 @@ public final class BiomeDefinitions {
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -155,7 +155,7 @@ public final class BiomeDefinitions {
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -187,7 +187,7 @@ public final class BiomeDefinitions {
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -214,12 +214,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         0,                  // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -256,7 +256,7 @@ public final class BiomeDefinitions {
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -283,12 +283,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         7,                  // treesPerChunk
-        0,                  // flowersPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
         1,                  // grassPerChunk
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -315,12 +315,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         9,                  // treesPerChunk
-        0,                  // flowersPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
         6,                  // grassPerChunk
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -352,7 +352,7 @@ public final class BiomeDefinitions {
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -379,12 +379,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         20,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "minecraft:glass",      // surfaceBlockA
@@ -411,12 +411,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         10,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        4,                  // flowersPerChunk (original BiomeGenSYellowForest)
+        4,                  // grassPerChunk (original BiomeGenSYellowForest)
         0,                  // deadBushPerChunk
-        0,                  // mushroomsPerChunk
-        0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        3,                  // mushroomsPerChunk (original BiomeGenSYellowForest)
+        3,                  // reedsPerChunk (original BiomeGenSYellowForest)
+        4,                  // clayPerChunk (original BiomeGenSYellowForest)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -443,12 +443,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         7,                  // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        1,                  // flowersPerChunk (original BiomeGenSWinter)
+        2,                  // grassPerChunk (original BiomeGenSWinter)
         0,                  // deadBushPerChunk
-        0,                  // mushroomsPerChunk
-        0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // mushroomsPerChunk (original BiomeGenSWinter)
+        1,                  // reedsPerChunk (original BiomeGenSWinter)
+        2,                  // clayPerChunk (original BiomeGenSWinter)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -468,7 +468,7 @@ public final class BiomeDefinitions {
 
     // --- TUNG_TMOUNTAIN ---
     // Consolidated from: BiomeGenTungTMountain (IDs 42 × 7 tiers)
-    // Tung mountain with magenta sky, sparse trees appropriate for alpine terrain.
+    // Tung mountain with magenta sky — original had 10 trees/chunk with vanilla oak/birch generators.
     public static final BiomeDefinition TUNG_TMOUNTAIN = new BiomeDefinition(
         "bicbiome:tung_tmountain",
         "Tung Mountain",
@@ -479,13 +479,13 @@ public final class BiomeDefinitions {
         3.0f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
-        3,                  // treesPerChunk (reduced from 10 — mountains should be sparse)
-        0,                  // flowersPerChunk
+        10,                 // treesPerChunk (original BiomeGenTungTMountain — NOT reduced)
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
         1,                  // grassPerChunk
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -512,12 +512,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         true,               // disableRain
         20,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         2,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         50,                 // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         10,                 // cactiPerChunk
         "bicbiome:desert_block",    // surfaceBlockA
@@ -550,7 +550,7 @@ public final class BiomeDefinitions {
         false,              // disableRain
         2,                  // treesPerChunk
         -999,               // flowersPerChunk (none)
-        0,                  // grassPerChunk
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
         1,                  // deadBushPerChunk
         8,                  // mushroomsPerChunk
         10,                 // reedsPerChunk
@@ -580,7 +580,7 @@ public final class BiomeDefinitions {
         "Tung Jungle",
         new String[]{"BiomeGenTungJungle"},
         BiomeType.JUNGLE,
-        0x24BADC,           // skyColor
+        0x24B01C,           // skyColor (original: decimal 2404380)
         1.6f,               // temperature
         3.0f,               // rainfall
         false,              // enableSnow
@@ -618,13 +618,13 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        6,                  // flowersPerChunk (original BiomeGenTTungJungle)
+        20,                 // grassPerChunk (original BiomeGenTTungJungle)
         0,                  // deadBushPerChunk
-        0,                  // mushroomsPerChunk
-        0,                  // reedsPerChunk
-        0,                  // clayPerChunk
-        0,                  // waterLilyPerChunk
+        4,                  // mushroomsPerChunk (original BiomeGenTTungJungle)
+        70,                 // reedsPerChunk (original BiomeGenTTungJungle)
+        4,                  // clayPerChunk (original BiomeGenTTungJungle)
+        15,                 // waterLilyPerChunk (original BiomeGenTTungJungle)
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
@@ -650,12 +650,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "minecraft:netherrack",     // surfaceBlockA
@@ -682,12 +682,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "minecraft:glass",          // surfaceBlockA
@@ -708,18 +708,18 @@ public final class BiomeDefinitions {
         "Purple Mega Jungle",
         new String[]{"BiomeGenTPurpleJungle"},
         BiomeType.MEGA_JUNGLE,
-        0x24BADC,           // skyColor
+        0x24B01C,           // skyColor (original: decimal 2404380)
         1.6f,               // temperature
         3.0f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        10,                 // flowersPerChunk (original BiomeGenTPurpleJungle)
+        10,                 // grassPerChunk (original BiomeGenTPurpleJungle)
         0,                  // deadBushPerChunk
-        0,                  // mushroomsPerChunk
-        0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        10,                 // mushroomsPerChunk (original BiomeGenTPurpleJungle)
+        10,                 // reedsPerChunk (original BiomeGenTPurpleJungle)
+        10,                 // clayPerChunk (original BiomeGenTPurpleJungle)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -746,12 +746,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        10,                 // flowersPerChunk (original BiomeGenTWhiteJungle)
+        10,                 // grassPerChunk (original BiomeGenTWhiteJungle)
         0,                  // deadBushPerChunk
-        0,                  // mushroomsPerChunk
-        0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        10,                 // mushroomsPerChunk (original BiomeGenTWhiteJungle)
+        10,                 // reedsPerChunk (original BiomeGenTWhiteJungle)
+        10,                 // clayPerChunk (original BiomeGenTWhiteJungle)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -772,18 +772,18 @@ public final class BiomeDefinitions {
         "Yellow Mega Jungle",
         new String[]{"BiomeGenTYellowJungle"},
         BiomeType.MEGA_JUNGLE,
-        0x24BADC,           // skyColor
+        0x24B01C,           // skyColor (original: decimal 2404380)
         1.6f,               // temperature
         3.0f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        10,                 // flowersPerChunk (original BiomeGenTYellowJungle)
+        10,                 // grassPerChunk (original BiomeGenTYellowJungle)
         0,                  // deadBushPerChunk
-        0,                  // mushroomsPerChunk
-        0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        10,                 // mushroomsPerChunk (original BiomeGenTYellowJungle)
+        10,                 // reedsPerChunk (original BiomeGenTYellowJungle)
+        10,                 // clayPerChunk (original BiomeGenTYellowJungle)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -804,18 +804,18 @@ public final class BiomeDefinitions {
         "Big Jungle",
         new String[]{"BiomeGenSBigJungle"},
         BiomeType.MEGA_JUNGLE,
-        0x24BADC,           // skyColor
+        0x24B01C,           // skyColor (original: decimal 2404380)
         1.6f,               // temperature
         3.0f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        10,                 // flowersPerChunk (original BiomeGenSBigJungle)
+        10,                 // grassPerChunk (original BiomeGenSBigJungle)
         0,                  // deadBushPerChunk
-        0,                  // mushroomsPerChunk
-        0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        10,                 // mushroomsPerChunk (original BiomeGenSBigJungle)
+        10,                 // reedsPerChunk (original BiomeGenSBigJungle)
+        10,                 // clayPerChunk (original BiomeGenSBigJungle)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -837,17 +837,17 @@ public final class BiomeDefinitions {
         new String[]{"BiomeGenSSnowBigJungle"},
         BiomeType.MEGA_JUNGLE,
         0x0033FF,           // skyColor
-        1.6f,               // temperature
-        3.0f,               // rainfall
-        true,               // enableSnow
-        false,              // disableRain
+        0.1f,               // temperature (original from xz.java registration)
+        0.1f,               // rainfall (original from xz.java registration)
+        true,               // enableSnow (temp < 0.15)
+        true,               // disableRain (original .m() call in xz.java)
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        10,                 // flowersPerChunk (original BiomeGenSSnowBigJungle)
+        10,                 // grassPerChunk (original BiomeGenSSnowBigJungle)
         0,                  // deadBushPerChunk
-        0,                  // mushroomsPerChunk
-        0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        10,                 // mushroomsPerChunk (original BiomeGenSSnowBigJungle)
+        10,                 // reedsPerChunk (original BiomeGenSSnowBigJungle)
+        10,                 // clayPerChunk (original BiomeGenSSnowBigJungle)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -868,19 +868,19 @@ public final class BiomeDefinitions {
         "Tung Wilds",
         new String[]{"BiomeGenSAllTrees"},
         BiomeType.ALL_TREES,
-        0x24BADC,           // skyColor
+        0x24B01C,           // skyColor (original: decimal 2404380)
         1.6f,               // temperature
         3.0f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
         100,                // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        10,                 // flowersPerChunk (original BiomeGenSAllTrees)
+        24,                 // grassPerChunk (original BiomeGenSAllTrees)
         0,                  // deadBushPerChunk
-        0,                  // mushroomsPerChunk
-        0,                  // reedsPerChunk
-        0,                  // clayPerChunk
-        0,                  // waterLilyPerChunk
+        10,                 // mushroomsPerChunk (original BiomeGenSAllTrees)
+        70,                 // reedsPerChunk (original BiomeGenSAllTrees)
+        10,                 // clayPerChunk (original BiomeGenSAllTrees)
+        20,                 // waterLilyPerChunk (original BiomeGenSAllTrees)
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
@@ -916,7 +916,7 @@ public final class BiomeDefinitions {
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -945,12 +945,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         10,                 // treesPerChunk
-        0,                  // flowersPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
         3,                  // grassPerChunk
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",
@@ -982,12 +982,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         true,               // disableRain
         20,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         3,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         -999,               // reedsPerChunk (none)
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:wland_block",     // surfaceBlockA
@@ -1024,12 +1024,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         true,               // disableRain
         5,                  // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "minecraft:netherrack",     // surfaceBlockA
@@ -1445,12 +1445,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         14,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:blue_grass",      // surfaceBlockA
@@ -1475,12 +1475,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         14,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:green_grass",     // surfaceBlockA
@@ -1505,12 +1505,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         14,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:orange_grass",    // surfaceBlockA
@@ -1535,12 +1535,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         14,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:purple_grass",    // surfaceBlockA
@@ -1565,12 +1565,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         14,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:red_grass",       // surfaceBlockA
@@ -1595,12 +1595,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         14,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        0,                  // clayPerChunk
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:yellow_grass",    // surfaceBlockA
@@ -1625,12 +1625,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
-        50,                 // reedsPerChunk (vines)
-        0,                  // clayPerChunk
+        0,                  // reedsPerChunk (BiomeDecoratorBicBiome default — NOT 50)
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:blue_grass",          // surfaceBlockA
@@ -1655,12 +1655,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
-        50,                 // reedsPerChunk (vines)
-        0,                  // clayPerChunk
+        0,                  // reedsPerChunk (BiomeDecoratorBicBiome default — NOT 50)
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:green_grass",         // surfaceBlockA
@@ -1685,12 +1685,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
-        50,                 // reedsPerChunk (vines)
-        0,                  // clayPerChunk
+        0,                  // reedsPerChunk (BiomeDecoratorBicBiome default — NOT 50)
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:orange_grass",        // surfaceBlockA
@@ -1715,12 +1715,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
-        50,                 // reedsPerChunk (vines)
-        0,                  // clayPerChunk
+        0,                  // reedsPerChunk (BiomeDecoratorBicBiome default — NOT 50)
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:purple_grass",        // surfaceBlockA
@@ -1745,12 +1745,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
-        50,                 // reedsPerChunk (vines)
-        0,                  // clayPerChunk
+        0,                  // reedsPerChunk (BiomeDecoratorBicBiome default — NOT 50)
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:red_grass",           // surfaceBlockA
@@ -1775,12 +1775,12 @@ public final class BiomeDefinitions {
         false,              // enableSnow
         false,              // disableRain
         80,                 // treesPerChunk
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
-        50,                 // reedsPerChunk (vines)
-        0,                  // clayPerChunk
+        0,                  // reedsPerChunk (BiomeDecoratorBicBiome default — NOT 50)
+        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "bicbiome:yellow_grass",        // surfaceBlockA
@@ -1805,14 +1805,14 @@ public final class BiomeDefinitions {
         0.5f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
-        0,                  // treesPerChunk (vanilla swamp tree logic)
-        0,                  // flowersPerChunk
-        0,                  // grassPerChunk
-        0,                  // deadBushPerChunk
-        0,                  // mushroomsPerChunk
-        0,                  // reedsPerChunk
-        0,                  // clayPerChunk
-        0,                  // waterLilyPerChunk
+        2,                  // treesPerChunk (original BiomeGenSwamp)
+        -999,               // flowersPerChunk (original BiomeGenSwamp — none)
+        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
+        1,                  // deadBushPerChunk (original BiomeGenSwamp)
+        8,                  // mushroomsPerChunk (original BiomeGenSwamp)
+        10,                 // reedsPerChunk (original BiomeGenSwamp)
+        1,                  // clayPerChunk (original BiomeGenSwamp)
+        4,                  // waterLilyPerChunk (original BiomeGenSwamp)
         0,                  // cactiPerChunk
         "bicbiome:tung_grass",      // surfaceBlockA
         "bicbiome:tung_dirt",       // surfaceBlockB
