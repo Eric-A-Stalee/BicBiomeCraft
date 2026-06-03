@@ -26,11 +26,15 @@ import java.util.Map;
  * lower frequency (50% of base weight) so the landscape is mostly rolling with
  * occasional dramatic hill regions — mimicking vanilla MC's "Plains" + "Plains Hills" pattern.
  *
- * Generation weights are per-archetype to prevent over-representation:
- * - Common (grassland, forest, hills, etc.): weight 25
- * - Jungle/Mega Jungle: weight 8 (uncommon — high tree density makes them visually dominant)
- * - Rainforest/All Trees: weight 5 (rare — extreme density)
- * - Death/Wasteland/Savanna/Geometric: weight 5 (rare exotic)
+ * Generation weights are tuned per-archetype relative to the vanilla biome pool.
+ * Since our biomes are ADDED to the vanilla BiomeManager pool (not replacing it),
+ * weights are set so our total represents ~30-40% of each climate category:
+ * - COOL archetypes (grassland, forest, hills, etc.): weight 2-3 (vanilla COOL pool=40)
+ * - WARM archetypes (jungle, mega jungle, rainforest): weight 3-6 (vanilla WARM pool=60)
+ * - ICY archetypes (glacier, winter): weight 6 (vanilla ICY pool=40)
+ * - DESERT archetypes (savanna, wasteland, death): weight 4-8 (vanilla DESERT pool=60)
+ * - Geometric: weight 1 (very rare exotic)
+ * Archetypes that overlap vanilla biome types are penalized relative to unique ones.
  *
  * Archetypes whose definition only lists "surface" in terrainProfileIds (Geometric Pillar,
  * Geometric Triangle) are intentionally kept flat — no hills variant is registered for them.
@@ -55,26 +59,38 @@ public class ModBiomes {
     private static int nextId = FIRST_BIOME_ID;
 
     // -------------------------------------------------------------------------
-    // Per-archetype generation weights
+    // Per-archetype generation weights — balanced against vanilla 1.7.10
     // -------------------------------------------------------------------------
-    // Common archetypes (grassland, forest, hills) get high weight.
-    // Jungle-family archetypes get reduced weight to prevent over-representation:
-    //   4 jungle-ish archetypes at weight 25 = 22% jungle, which is excessive.
-    // Rare/exotic archetypes (death, geometric) also get lower weight.
-    // Hills variants are always lower than their base to keep terrain mostly rolling.
+    //
+    // PROBLEM: Our biomes are ADDED to the vanilla BiomeManager pool, not replacing it.
+    // The total pool = vanilla biomes + our biomes. If we use high weights, our biomes
+    // will overwhelm vanilla and players will rarely see original Minecraft terrain.
+    //
+    // VANILLA POOL SIZES (from BiomeManager.setupBiomes + GenLayerBiome constructor):
+    //   WARM:   Forest(10) + RoofedForest(10) + ExtremeHills(10) + Plains(10)
+    //           + BirchForest(10) + Swampland(10) = 60
+    //           (Note: vanilla Jungle is hardcoded as a rare variant in GenLayerBiome,
+    //            NOT part of the WARM weighted pool)
+    //   COOL:   Forest(10) + ExtremeHills(10) + Taiga(10) + Plains(10) = 40
+    //           (MegaTaiga is hardcoded as a rare variant, not in pool)
+    //   ICY:    IcePlains(30) + ColdTaiga(10) = 40
+    //   DESERT: Desert(30) + Savanna(20) + Plains(10) = 60
+    //           (added in GenLayerBiome constructor, not BiomeManager.setupBiomes)
+    //
+    // TARGET: Our biomes = ~30-40% of each category's total weight.
+    //
+    // OVERLAP PENALTY: Archetypes that overlap vanilla biome types get lower weight
+    // since the vanilla version already provides that gameplay. Unique archetypes
+    // (death, geometric, meadow, wasteland) get slightly higher weight since they
+    // add genuinely new content.
+    //
+    // RESULTING DISTRIBUTION (base + hills):
+    //   WARM:   Our=29, Vanilla=60, Total=89,  Our%=32.6%
+    //   COOL:   Our=24, Vanilla=40, Total=64,  Our%=37.5%
+    //   ICY:    Our=18, Vanilla=40, Total=58,  Our%=31.0%
+    //   DESERT: Our=27, Vanilla=60, Total=87,  Our%=31.0%
+    //   GRAND:  Our=98, Vanilla=200, Total=298, Our%=32.9%
     // -------------------------------------------------------------------------
-
-    /** Default base weight for common archetypes (grassland, forest, hills, etc.). */
-    private static final int WEIGHT_COMMON = 25;
-
-    /** Weight for jungle and mega-jungle archetypes — uncommon. */
-    private static final int WEIGHT_JUNGLE = 8;
-
-    /** Weight for rainforest and all-trees archetypes — rare dense vegetation. */
-    private static final int WEIGHT_DENSE_RARE = 5;
-
-    /** Weight for death/wasteland/geometric archetypes — rare exotic. */
-    private static final int WEIGHT_EXOTIC = 5;
 
     /** Hills variant weight multiplier — hills are less common than flat terrain. */
     private static final float HILLS_WEIGHT_RATIO = 0.5f;
@@ -298,6 +314,18 @@ public class ModBiomes {
     /**
      * Map our BiomeType archetypes to Forge's BiomeManager.BiomeType categories
      * for world generation placement.
+     *
+     * Climate zone assignments:
+     *   WARM:   Jungle, MegaJungle, Rainforest, AllTrees (tropical dense vegetation)
+     *   COOL:   Grassland, Forest, Swamp, Hills, Mountain, Island, Meadow,
+     *           GeometricPillar, GeometricTriangle (temperate — matches vanilla's
+     *           ExtremeHills, Forest, Plains, Taiga placement in COOL)
+     *   ICY:    Glacier, Winter (cold/snowy)
+     *   DESERT: Savanna, Wasteland, Death (hot/dry/barren)
+     *
+     * Mountain stays in COOL because vanilla ExtremeHills is in both WARM and COOL.
+     * Island stays in COOL as a temperate island archetype.
+     * Geometric biomes are placed in COOL as neutral/magical terrain.
      */
     private static BiomeManager.BiomeType mapToManagerType(BiomeType type) {
         switch (type) {
@@ -314,49 +342,60 @@ public class ModBiomes {
             case DEATH:
                 return BiomeManager.BiomeType.DESERT;
             default:
+                // COOL: grassland, forest, swamp, hills, mountain, island,
+                //       meadow, geometric_pillar, geometric_triangle
                 return BiomeManager.BiomeType.COOL;
         }
     }
 
     /**
      * Returns the base generation weight for a given biome archetype.
-     * Common biomes (grassland, forest, hills) are weighted heavily.
-     * Jungle-family biomes are uncommon. Exotic biomes (death, geometric) are rare.
+     *
+     * Weights are tuned so our biomes represent ~30-40% of each BiomeManager
+     * category's total weight pool (vanilla + ours). Archetypes that overlap
+     * vanilla biome types are penalized; unique archetypes are given slightly
+     * more room.
+     *
+     * See the weight distribution table in the constants section above for
+     * the full breakdown per category.
      */
     private static int getBaseWeight(BiomeType type) {
         switch (type) {
-            // Common terrain — the bread and butter of the landscape
-            case GRASSLAND:
-            case FOREST:
-            case HILLS:
-            case MOUNTAIN:
-            case SWAMP:
-            case MEADOW:
-            case ISLAND:
-            case GLACIER:
-            case WINTER:
-                return WEIGHT_COMMON;
+            // --- WARM pool (vanilla=60) ---
+            // Jungle/MegaJungle: overlap with vanilla's hardcoded Jungle variant
+            case JUNGLE:        return 6;
+            case MEGA_JUNGLE:   return 6;
+            // Rainforest: unique dense tropical, keep moderate
+            case RAINFOREST:    return 5;
+            // All Trees: extremely dense, very rare
+            case ALL_TREES:     return 3;
 
-            // Jungle-family — uncommon, visually dominant due to high tree density
-            case JUNGLE:
-            case MEGA_JUNGLE:
-                return WEIGHT_JUNGLE;
+            // --- COOL pool (vanilla=40) ---
+            // Overlapping archetypes: vanilla already has Forest, Plains, ExtremeHills,
+            // Taiga, Swampland (in WARM), so we keep these low
+            case GRASSLAND:     return 2;  // overlaps Plains
+            case FOREST:        return 2;  // overlaps Forest/BirchForest/RoofedForest
+            case SWAMP:         return 2;  // overlaps Swampland (in WARM pool)
+            case HILLS:         return 2;  // overlaps ExtremeHills
+            case MOUNTAIN:      return 2;  // overlaps ExtremeHills
+            case ISLAND:        return 2;  // no direct vanilla equivalent
+            // Unique archetypes — slightly higher to reward exploration
+            case MEADOW:        return 3;  // no vanilla equivalent, lush variety
+            // Geometric: very rare exotic, no hills
+            case GEOMETRIC_PILLAR:   return 1;
+            case GEOMETRIC_TRIANGLE: return 1;
 
-            // Dense vegetation biomes — rare, even more dominant than jungle
-            case RAINFOREST:
-            case ALL_TREES:
-                return WEIGHT_DENSE_RARE;
+            // --- ICY pool (vanilla=40) ---
+            // Both overlap vanilla ice biomes but add unique Tung flavor
+            case GLACIER:       return 6;  // overlaps IcePlains
+            case WINTER:        return 6;  // overlaps ColdTaiga
 
-            // Exotic/barren biomes — rare, dramatic contrast to green terrain
-            case DEATH:
-            case WASTELAND:
-            case SAVANNA:
-            case GEOMETRIC_PILLAR:
-            case GEOMETRIC_TRIANGLE:
-                return WEIGHT_EXOTIC;
+            // --- DESERT pool (vanilla=60) ---
+            case SAVANNA:       return 6;  // overlaps vanilla Savanna(20)
+            case WASTELAND:     return 8;  // unique signature content, slightly common
+            case DEATH:         return 4;  // unique nether-surface, rare but findable
 
-            default:
-                return WEIGHT_COMMON;
+            default:            return 2;
         }
     }
 
