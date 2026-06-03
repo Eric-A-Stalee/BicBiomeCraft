@@ -36,6 +36,12 @@ public final class ZoneResolver {
     /** Fine noise scale for hybrid surface mixing (~20 block patches). */
     public static final double MIX_NOISE_SCALE = 0.05;
 
+    /** Seed offset for blend fine noise (per-position roll for transition strip). */
+    private static final long BLEND_FINE_SEED_OFFSET = 11111L;
+
+    /** Probe distance in blocks for detecting nearby zone boundaries. */
+    private static final int BLEND_PROBE_DISTANCE = 32;
+
     // =========================================================================
     // Zone weight definitions — easy to tune
     // =========================================================================
@@ -145,6 +151,72 @@ public final class ZoneResolver {
     }
 
     /**
+     * Returns the zone type with boundary blend information at the given position.
+     *
+     * Probes 4 cardinal neighbors at {@link #BLEND_PROBE_DISTANCE} block offsets.
+     * If all neighbors match the center zone, returns a pure (non-blending) result.
+     * Otherwise, identifies the dominant differing neighbor and estimates a blend
+     * ratio based on how close this position is to the actual boundary.
+     *
+     * The blend ratio can be used to probabilistically swap surface blocks to the
+     * neighboring zone, creating a gradual transition strip ~30-50 blocks wide.
+     *
+     * @param worldSeed the world seed for deterministic noise
+     * @param x         block x coordinate
+     * @param z         block z coordinate
+     * @param archetype the biome archetype (may be null for default weights)
+     * @return a {@link ZoneBlendResult} with primary zone, optional secondary, and ratio
+     */
+    public static ZoneBlendResult getZoneWithBlend(long worldSeed, int x, int z, BiomeType archetype) {
+        ZoneType center = getZone(worldSeed, x, z, archetype);
+
+        // Sample neighbors at cardinal offsets to detect boundaries
+        int d = BLEND_PROBE_DISTANCE;
+        ZoneType north = getZone(worldSeed, x, z - d, archetype);
+        ZoneType south = getZone(worldSeed, x, z + d, archetype);
+        ZoneType east  = getZone(worldSeed, x + d, z, archetype);
+        ZoneType west  = getZone(worldSeed, x - d, z, archetype);
+
+        // Deep inside a region — no blending needed
+        if (north == center && south == center && east == center && west == center) {
+            return new ZoneBlendResult(center, null, 0.0);
+        }
+
+        // Find the most common neighbor that differs from center
+        ZoneType neighbor = findDominantNeighbor(center, north, south, east, west);
+        if (neighbor == null) {
+            return new ZoneBlendResult(center, null, 0.0);
+        }
+
+        // Estimate blend ratio: binary search inward from probe distance to find
+        // how close the boundary is, then convert distance to a 0..0.5 ratio
+        double blendRatio = estimateBlendRatio(worldSeed, x, z, archetype, center);
+
+        return new ZoneBlendResult(center, neighbor, blendRatio);
+    }
+
+    /**
+     * Samples per-position fine noise for the blend transition strip.
+     * Returns a value in [0, 1) that can be compared against the blend ratio
+     * to decide whether this specific column uses the neighboring zone's surface.
+     *
+     * @param worldSeed the world seed
+     * @param x         block x coordinate
+     * @param z         block z coordinate
+     * @return deterministic per-position value in [0, 1)
+     */
+    public static double sampleBlendNoise(long worldSeed, int x, int z) {
+        // Use a simple hash — we want per-column randomness, not smooth patches
+        long hash = (worldSeed + BLEND_FINE_SEED_OFFSET)
+                ^ ((long) x * 6364136223846793005L)
+                ^ ((long) z * 1442695040888963407L);
+        hash = hash * 6364136223846793005L + 1442695040888963407L;
+        hash = hash * 6364136223846793005L + 1442695040888963407L;
+        double v = (double) (hash >>> 1) / (double) Long.MAX_VALUE;
+        return Math.max(0.0, Math.min(0.9999, v));
+    }
+
+    /**
      * Samples the fine-scale mix noise used by hybrid zones to determine whether
      * a specific position gets the primary (tung) or secondary (exotic) surface.
      *
@@ -214,6 +286,79 @@ public final class ZoneResolver {
         double top = v00 + (v10 - v00) * sx;
         double bottom = v01 + (v11 - v01) * sx;
         return top + (bottom - top) * sz;
+    }
+
+    /**
+     * Finds the most common neighbor zone that differs from the center zone.
+     * Returns null if no neighbor differs.
+     */
+    private static ZoneType findDominantNeighbor(ZoneType center,
+            ZoneType north, ZoneType south, ZoneType east, ZoneType west) {
+        // Count occurrences of each differing neighbor
+        ZoneType[] neighbors = { north, south, east, west };
+        ZoneType best = null;
+        int bestCount = 0;
+
+        for (int i = 0; i < neighbors.length; i++) {
+            if (neighbors[i] == center) continue;
+            int count = 0;
+            for (int j = 0; j < neighbors.length; j++) {
+                if (neighbors[j] == neighbors[i]) {
+                    count++;
+                }
+            }
+            if (count > bestCount) {
+                bestCount = count;
+                best = neighbors[i];
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Estimates how close a position is to its zone boundary by probing inward
+     * at decreasing distances. Returns a blend ratio in [0, ~0.5]:
+     * - Near the boundary edge (close to probeDistance): low ratio (~0.05-0.15)
+     * - Right at the boundary: high ratio (~0.4-0.5)
+     *
+     * Uses 3 binary-search-style probes at 1/4, 1/2, and 3/4 of probe distance
+     * in each cardinal direction. The ratio is based on how many of the closer
+     * probes still show a different zone.
+     */
+    private static double estimateBlendRatio(long worldSeed, int x, int z,
+            BiomeType archetype, ZoneType center) {
+        int d = BLEND_PROBE_DISTANCE;
+
+        // Check at half-distance in all 4 directions
+        int halfD = d / 2;
+        int diffCountHalf = 0;
+        if (getZone(worldSeed, x, z - halfD, archetype) != center) diffCountHalf++;
+        if (getZone(worldSeed, x, z + halfD, archetype) != center) diffCountHalf++;
+        if (getZone(worldSeed, x + halfD, z, archetype) != center) diffCountHalf++;
+        if (getZone(worldSeed, x - halfD, z, archetype) != center) diffCountHalf++;
+
+        // Check at quarter-distance
+        int quartD = d / 4;
+        int diffCountQuart = 0;
+        if (getZone(worldSeed, x, z - quartD, archetype) != center) diffCountQuart++;
+        if (getZone(worldSeed, x, z + quartD, archetype) != center) diffCountQuart++;
+        if (getZone(worldSeed, x + quartD, z, archetype) != center) diffCountQuart++;
+        if (getZone(worldSeed, x - quartD, z, archetype) != center) diffCountQuart++;
+
+        // Boundary is very close: quarter-distance probes hit different zone
+        if (diffCountQuart > 0) {
+            // 0.30 - 0.50 range: right at or past the boundary
+            return 0.30 + 0.05 * diffCountQuart;
+        }
+
+        // Boundary is at mid range: half-distance probes hit different zone
+        if (diffCountHalf > 0) {
+            // 0.10 - 0.25 range: in the transition strip
+            return 0.05 + 0.05 * diffCountHalf;
+        }
+
+        // Boundary is far (only the full-distance probes hit it): thin outer fringe
+        return 0.04;
     }
 
     /**

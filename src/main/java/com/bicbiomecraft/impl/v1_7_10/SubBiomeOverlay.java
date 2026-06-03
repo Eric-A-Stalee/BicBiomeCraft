@@ -1,5 +1,7 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
+import com.bicbiomecraft.data.BiomeType;
+import com.bicbiomecraft.data.ZoneBlendResult;
 import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -47,9 +49,11 @@ public class SubBiomeOverlay {
                 ParameterizedBiome paramBiome = (ParameterizedBiome) biome;
                 String displayName = paramBiome.getDefinition().displayName();
 
-                // Resolve the zone type at the player's current position
+                // Resolve the zone type with blend info at the player's current position
                 long worldSeed = world.getSeed();
-                ZoneType zone = ZoneResolver.getZone(worldSeed, x, z);
+                ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, x, z,
+                        paramBiome.getDefinition().type());
+                ZoneType zone = blend.primary();
                 String zoneName = zone.displayName();
 
                 // Build sub-biome name: replace "Tung" prefix with zone type name
@@ -58,6 +62,15 @@ public class SubBiomeOverlay {
                 // Build overlay with zone-specific tags
                 StringBuilder overlay = new StringBuilder();
                 overlay.append("Sub-biome: ").append(subBiomeName);
+
+                // Show blend transition info
+                if (blend.isBlending()) {
+                    String secondaryName = blend.secondary().displayName();
+                    String secondarySubName = buildSubBiomeName(displayName, secondaryName);
+                    int pct = (int) (blend.blendRatio() * 100);
+                    overlay.append(" -> ").append(secondarySubName);
+                    overlay.append(" [BLEND ").append(pct).append("%]");
+                }
 
                 if (zone.generatesFire()) {
                     overlay.append(" [FIRE]");

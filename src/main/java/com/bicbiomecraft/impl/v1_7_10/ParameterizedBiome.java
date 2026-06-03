@@ -7,6 +7,7 @@ import com.bicbiomecraft.data.ColorScheme;
 import com.bicbiomecraft.data.TerrainProfile;
 import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
+import com.bicbiomecraft.data.ZoneBlendResult;
 import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
 import cpw.mods.fml.relauncher.Side;
@@ -192,16 +193,31 @@ public class ParameterizedBiome extends BiomeGenBase {
 
         ensureZoneBlocksCached();
 
-        // Determine which zone this column falls in
+        // Determine which zone this column falls in, with boundary blend info
         BiomeType archetype = definition.type();
-        ZoneType zone = ZoneResolver.getZone(world.getSeed(), x, z, archetype);
+        long seed = world.getSeed();
+        ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(seed, x, z, archetype);
 
         // Save original surface blocks
         Block originalTop = this.topBlock;
         Block originalFiller = this.fillerBlock;
 
-        // Determine surface blocks — hybrid zones use per-position mix noise
-        Block[] zoneBlocks = getBlocksForPosition(zone, world.getSeed(), x, z);
+        // Determine surface blocks — check blend first, then hybrid mix
+        Block[] zoneBlocks;
+        if (blend.isBlending()) {
+            // In transition strip: per-position roll decides primary vs secondary zone
+            double roll = ZoneResolver.sampleBlendNoise(seed, x, z);
+            if (roll < blend.blendRatio()) {
+                // Use the neighboring zone's surface
+                zoneBlocks = getBlocksForPosition(blend.secondary(), seed, x, z);
+            } else {
+                // Use the primary zone's surface
+                zoneBlocks = getBlocksForPosition(blend.primary(), seed, x, z);
+            }
+        } else {
+            // Deep inside region — pure zone logic (existing behavior)
+            zoneBlocks = getBlocksForPosition(blend.primary(), seed, x, z);
+        }
         this.topBlock = zoneBlocks[0];
         this.fillerBlock = zoneBlocks[1];
 
@@ -440,11 +456,16 @@ public class ParameterizedBiome extends BiomeGenBase {
     /**
      * Generates fire blocks in NETHER and NETHER_HYBRID zone areas within this chunk.
      * Pure NETHER: 64 fire attempts. NETHER_HYBRID: 16 fire attempts (reduced).
+     *
+     * Also handles blend zones: if the primary zone is non-NETHER but the blend shows
+     * NETHER nearby, scattered fire is placed on netherrack blocks that appeared from
+     * the zone boundary bleed. This creates a natural fire scatter at zone transitions.
      */
     private void generateZoneFire(World world, Random random, int chunkX, int chunkZ,
                                    long worldSeed, BiomeType archetype) {
-        // Check if any part of this chunk could be a fire zone
+        // Check if any part of this chunk could be a fire zone (including blend zones)
         boolean hasFireZone = false;
+        boolean hasBlendFire = false;
         int fireAttempts = 0;
         int[][] samplePoints = {
             {chunkX + 8, chunkZ + 8},
@@ -464,31 +485,52 @@ public class ParameterizedBiome extends BiomeGenBase {
                     fireAttempts = attempts;
                 }
             }
+            // Check if any sample point is blending with a fire-generating zone
+            if (!sampleZone.generatesFire()) {
+                ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, point[0], point[1], archetype);
+                if (blend.isBlending() && blend.secondary() != null && blend.secondary().generatesFire()) {
+                    hasBlendFire = true;
+                }
+            }
         }
 
-        if (!hasFireZone) {
+        if (!hasFireZone && !hasBlendFire) {
             return;
+        }
+
+        // Determine fire attempts: use zone-based count, or reduced count for blend-only
+        if (!hasFireZone && hasBlendFire) {
+            fireAttempts = 8; // light scatter for blend zones
         }
 
         for (int attempt = 0; attempt < fireAttempts; attempt++) {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            // Only place fire in fire-generating zone positions
             ZoneType posZone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+
             if (!posZone.generatesFire()) {
-                continue;
-            }
-
-            int y = world.getHeightValue(x, z);
-
-            // For hybrid zones, only place fire on netherrack patches (secondary surface)
-            if (posZone.isHybrid()) {
+                // Not a fire zone — check if blend puts netherrack here
+                ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, x, z, archetype);
+                if (!blend.isBlending() || blend.secondary() == null
+                        || !blend.secondary().generatesFire()) {
+                    continue;
+                }
+                // In a blend zone with NETHER neighbor — only place fire if the blend
+                // roll actually put netherrack at this position
+                double roll = ZoneResolver.sampleBlendNoise(worldSeed, x, z);
+                if (roll >= blend.blendRatio()) {
+                    continue; // This column kept primary surface, no netherrack
+                }
+            } else if (posZone.isHybrid()) {
+                // Hybrid zone: only place fire on netherrack patches (secondary surface)
                 double mixValue = ZoneResolver.sampleMixNoise(worldSeed, x, z);
                 if (mixValue >= posZone.secondaryMixRate()) {
                     continue; // This position has tung grass, not netherrack
                 }
             }
+
+            int y = world.getHeightValue(x, z);
 
             // Verify the block below is netherrack
             Block blockBelow = world.getBlock(x, y - 1, z);
