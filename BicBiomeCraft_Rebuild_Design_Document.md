@@ -957,6 +957,56 @@ bicbiomecraft/
 
 ---
 
+## Part 11: Coremod Integration Philosophy
+
+### The Problem with Additive Biome Registration
+
+The current approach uses `BiomeManager.addBiome()` to ADD our biomes alongside vanilla biomes. This creates weight management complexity:
+- Our biomes compete with vanilla biomes for placement
+- Adding jungle-type biomes effectively doubles jungle frequency unless weights are carefully tuned
+- Weight ratios must be recalculated any time vanilla or other mods change their biome pools
+- In a modpack with multiple biome mods, the weight math becomes untenable
+
+### The Better Approach: Biome Interception via Coremod
+
+Instead of adding biomes to the pool, intercept vanilla biome placement and selectively REPLACE vanilla biomes with BicBiomeCraft variants:
+
+- Vanilla controls ALL frequency/distribution — we don't add weight, we intercept
+- When vanilla places a Jungle, we sometimes swap it for Tung Jungle (with full zone variation)
+- When vanilla places a Forest, we sometimes swap it for Tung Forest
+- The biome pool stays the same size — no doubling, no weight math
+- A config controls the replacement probability (e.g., 30% of vanilla jungles become Tung Jungles)
+
+This approach also enables:
+- **Terrain height injection** — patch ChunkProviderGenerate to read our noise for ParameterizedBiome columns
+- **Cross-mod compatibility** — works alongside BoP, Highlands, or any other biome mod's world type
+- **Modpack-friendly** — one config value controls how much of the world is BicBiomeCraft vs vanilla
+
+### Implementation Target
+
+The coremod would patch two points:
+1. **GenLayerBiome** — intercept biome ID selection and sometimes replace vanilla IDs with our IDs
+2. **ChunkProviderGenerate.func_147423_a** — read terrain height from BicTerrainNoise for ParameterizedBiome columns
+
+Both patches would be in a single coremod class, minimizing attack surface.
+
+### Version Compatibility Note
+
+Coremod/ASM approaches change significantly across MC versions:
+- 1.7.10: Forge coremods via IFMLLoadingPlugin + ASM transformers
+- 1.12.2: Similar but with different obfuscation mappings
+- 1.13+: Mixins largely replace raw ASM (via MixinBootstrap or SpongeMixin)
+- 1.16+: Mixins are standard; raw ASM is discouraged
+- 1.18+: World gen is completely rewritten; biome placement uses a different system entirely
+
+The coremod approach is most valuable for 1.7.10-1.12.2. For 1.18+, the data-pack driven world gen system may provide cleaner hooks without needing bytecode modification.
+
+### Current Status
+
+The current implementation uses weight-based additive registration (balanced at ~33% ours / 67% vanilla). This works for development and testing. The coremod interception approach is planned for a future iteration, potentially bundled with the terrain height injection.
+
+---
+
 ## Appendix A: Commands for Claude Code
 
 When working with Claude Code on this project, here are useful task framings:
