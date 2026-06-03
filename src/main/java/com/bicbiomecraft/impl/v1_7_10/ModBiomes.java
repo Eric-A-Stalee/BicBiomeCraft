@@ -23,8 +23,14 @@ import java.util.Map;
  *
  * This gives natural terrain variation (hills, valleys, dramatic elevation) within a single
  * archetype without consuming extra conceptual biome types. The hills variant appears at
- * lower frequency (weight 5 vs 10 for base) so the landscape is mostly rolling with
+ * lower frequency (50% of base weight) so the landscape is mostly rolling with
  * occasional dramatic hill regions — mimicking vanilla MC's "Plains" + "Plains Hills" pattern.
+ *
+ * Generation weights are per-archetype to prevent over-representation:
+ * - Common (grassland, forest, hills, etc.): weight 25
+ * - Jungle/Mega Jungle: weight 8 (uncommon — high tree density makes them visually dominant)
+ * - Rainforest/All Trees: weight 5 (rare — extreme density)
+ * - Death/Wasteland/Savanna/Geometric: weight 5 (rare exotic)
  *
  * Archetypes whose definition only lists "surface" in terrainProfileIds (Geometric Pillar,
  * Geometric Triangle) are intentionally kept flat — no hills variant is registered for them.
@@ -48,11 +54,30 @@ public class ModBiomes {
 
     private static int nextId = FIRST_BIOME_ID;
 
-    /** Base biome generation weight in BiomeManager — higher than vanilla (10) for larger regions. */
-    private static final int BASE_WEIGHT = 25;
+    // -------------------------------------------------------------------------
+    // Per-archetype generation weights
+    // -------------------------------------------------------------------------
+    // Common archetypes (grassland, forest, hills) get high weight.
+    // Jungle-family archetypes get reduced weight to prevent over-representation:
+    //   4 jungle-ish archetypes at weight 25 = 22% jungle, which is excessive.
+    // Rare/exotic archetypes (death, geometric) also get lower weight.
+    // Hills variants are always lower than their base to keep terrain mostly rolling.
+    // -------------------------------------------------------------------------
 
-    /** Hills variant generation weight — lower so hills are less common than flat terrain. */
-    private static final int HILLS_WEIGHT = 12;
+    /** Default base weight for common archetypes (grassland, forest, hills, etc.). */
+    private static final int WEIGHT_COMMON = 25;
+
+    /** Weight for jungle and mega-jungle archetypes — uncommon. */
+    private static final int WEIGHT_JUNGLE = 8;
+
+    /** Weight for rainforest and all-trees archetypes — rare dense vegetation. */
+    private static final int WEIGHT_DENSE_RARE = 5;
+
+    /** Weight for death/wasteland/geometric archetypes — rare exotic. */
+    private static final int WEIGHT_EXOTIC = 5;
+
+    /** Hills variant weight multiplier — hills are less common than flat terrain. */
+    private static final float HILLS_WEIGHT_RATIO = 0.5f;
 
     // -------------------------------------------------------------------------
     // Representative definitions — one per BiomeType archetype
@@ -102,7 +127,8 @@ public class ModBiomes {
             ALL_BIOMES.add(baseBiome);
 
             BiomeManager.BiomeType managerType = mapToManagerType(def.type());
-            BiomeManager.addBiome(managerType, new BiomeManager.BiomeEntry(baseBiome, BASE_WEIGHT));
+            int baseWeight = getBaseWeight(def.type());
+            BiomeManager.addBiome(managerType, new BiomeManager.BiomeEntry(baseBiome, baseWeight));
 
             REGISTRY.put(def.id(), baseBiome);
             PROFILE_REGISTRY.put(def.id() + ":surface", baseBiome);
@@ -120,8 +146,9 @@ public class ModBiomes {
                 ParameterizedBiome hillsBiome = new ParameterizedBiome(nextId++, def, hillsProfile);
                 ALL_BIOMES.add(hillsBiome);
 
-                // Register hills variant at lower weight for less frequent occurrence
-                BiomeManager.addBiome(managerType, new BiomeManager.BiomeEntry(hillsBiome, HILLS_WEIGHT));
+                // Hills variant weight is proportional to its base, keeping the ratio consistent
+                int hillsWeight = Math.max(1, (int) (baseWeight * HILLS_WEIGHT_RATIO));
+                BiomeManager.addBiome(managerType, new BiomeManager.BiomeEntry(hillsBiome, hillsWeight));
 
                 PROFILE_REGISTRY.put(def.id() + ":hills", hillsBiome);
                 hillsCount++;
@@ -277,6 +304,7 @@ public class ModBiomes {
             case JUNGLE:
             case MEGA_JUNGLE:
             case RAINFOREST:
+            case ALL_TREES:
                 return BiomeManager.BiomeType.WARM;
             case GLACIER:
             case WINTER:
@@ -287,6 +315,48 @@ public class ModBiomes {
                 return BiomeManager.BiomeType.DESERT;
             default:
                 return BiomeManager.BiomeType.COOL;
+        }
+    }
+
+    /**
+     * Returns the base generation weight for a given biome archetype.
+     * Common biomes (grassland, forest, hills) are weighted heavily.
+     * Jungle-family biomes are uncommon. Exotic biomes (death, geometric) are rare.
+     */
+    private static int getBaseWeight(BiomeType type) {
+        switch (type) {
+            // Common terrain — the bread and butter of the landscape
+            case GRASSLAND:
+            case FOREST:
+            case HILLS:
+            case MOUNTAIN:
+            case SWAMP:
+            case MEADOW:
+            case ISLAND:
+            case GLACIER:
+            case WINTER:
+                return WEIGHT_COMMON;
+
+            // Jungle-family — uncommon, visually dominant due to high tree density
+            case JUNGLE:
+            case MEGA_JUNGLE:
+                return WEIGHT_JUNGLE;
+
+            // Dense vegetation biomes — rare, even more dominant than jungle
+            case RAINFOREST:
+            case ALL_TREES:
+                return WEIGHT_DENSE_RARE;
+
+            // Exotic/barren biomes — rare, dramatic contrast to green terrain
+            case DEATH:
+            case WASTELAND:
+            case SAVANNA:
+            case GEOMETRIC_PILLAR:
+            case GEOMETRIC_TRIANGLE:
+                return WEIGHT_EXOTIC;
+
+            default:
+                return WEIGHT_COMMON;
         }
     }
 

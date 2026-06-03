@@ -82,20 +82,29 @@ public class ModBlocks {
     // -------------------------------------------------------------------------
 
     private static void registerTreeBlocks() {
-        // Count NORMAL-shape entries first so we can size the arrays.
-        int normalCount = 0;
+        // Count unique log/leaf block IDs among NORMAL-shape entries.
+        // Archetype shape variants (TUNG_SWAMP, TUNG_ALPINE, etc.) share the same
+        // logBlockId/leafBlockId as their base color (e.g. "bicbiome:tung_log") and
+        // must NOT register duplicate blocks — they only differ in world-gen shape.
+        java.util.Set<String> uniqueLogIds = new java.util.LinkedHashSet<String>();
         for (TreeDefinition tree : TreeDefinitions.ALL) {
-            if (tree.shape() == TreeShape.NORMAL) normalCount++;
+            if (tree.shape() != TreeShape.NORMAL) continue;
+            uniqueLogIds.add(tree.logBlockId());
         }
 
-        logBlocks  = new Block[normalCount];
-        leafBlocks = new Block[normalCount];
+        logBlocks  = new Block[uniqueLogIds.size()];
+        leafBlocks = new Block[uniqueLogIds.size()];
 
         int idx = 0;
         for (TreeDefinition tree : TreeDefinitions.ALL) {
             // Only one physical block set per colour; HUGE/PILLAR/TRIANGLE
             // variants reuse the same blocks and differ only in world-gen logic.
             if (tree.shape() != TreeShape.NORMAL) continue;
+
+            // Skip if this log/leaf block pair is already registered.
+            // Archetype shape variants (swamp, alpine, jungle, sparse) share the same
+            // block IDs as TUNG_NORMAL — they are different SHAPES, not different blocks.
+            if (REGISTRY.containsKey(tree.logBlockId())) continue;
 
             Block log  = new ParameterizedLogBlock(tree);
             Block leaf = new ParameterizedLeafBlock(tree);
