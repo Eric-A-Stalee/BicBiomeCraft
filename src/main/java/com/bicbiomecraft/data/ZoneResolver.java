@@ -1,16 +1,16 @@
 package com.bicbiomecraft.data;
 
 /**
- * Resolves the sub-biome zone type at any world position using large-scale smooth noise.
+ * Resolves the sub-biome zone type at any world position using Voronoi cell assignment.
  *
- * Instead of mapping per-position fine-grained palette indices to zones (which created
- * chaotic patchwork), this uses a dedicated noise function at scale 0.0003 — producing
- * coherent organic blob regions roughly 3000-5000 blocks across. Each region is uniformly
- * one zone type, ensuring an entire MC biome region falls within a single zone.
+ * Deterministic seed points are scattered on a ~2000-block grid with jitter, and each
+ * seed point is assigned a zone type via weighted hash roll. For any world position,
+ * the zone is determined by finding the nearest seed point — guaranteeing that every
+ * position within a Voronoi cell gets the SAME zone type with zero gradient ambiguity.
  *
- * The noise seed is offset from {@link com.bicbiomecraft.color.ChromaticColorProvider}
- * so zone boundaries do NOT correlate with grass color boundaries. Grass color remains
- * a smooth cosmetic gradient independent of zone regions.
+ * Because Voronoi cells are ~2000 blocks across and biome regions are 200-500 blocks,
+ * an entire biome region will almost always fall within a single zone cell, eliminating
+ * the zone-splitting artifacts that occurred with smooth noise boundaries.
  *
  * Zone weights are tunable constants at the top of this class. Different BiomeType
  * archetypes can override the default weights (e.g., DEATH biomes are always NETHER,
@@ -21,14 +21,14 @@ public final class ZoneResolver {
     private ZoneResolver() {}
 
     // =========================================================================
-    // Noise parameters
+    // Voronoi cell parameters
     // =========================================================================
 
-    /** Noise scale — 0.0003 gives ~3000-5000 block organic blob regions.
-     *  This ensures an entire MC biome region (200-400 blocks) falls within a single zone. */
-    private static final double ZONE_NOISE_SCALE = 0.0003;
+    /** Grid spacing in blocks between Voronoi seed points.
+     *  ~2000 blocks gives cells large enough to contain entire biome regions. */
+    private static final int CELL_SIZE = 2000;
 
-    /** Seed offset — ensures zone noise is uncorrelated with ChromaticColorProvider. */
+    /** Seed offset — ensures zone cell hashes are uncorrelated with ChromaticColorProvider. */
     private static final long SEED_OFFSET = 98765L;
 
     /** Seed offset for hybrid surface mix noise (fine scale per-position). */
@@ -121,34 +121,51 @@ public final class ZoneResolver {
     }
 
     /**
-     * Returns the zone type at the given world position, with archetype-aware weighting.
+     * Returns the zone type at the given world position using Voronoi cell assignment.
      *
-     * @param worldSeed the world seed for deterministic noise
+     * Finds the nearest seed point in a ~2000-block grid (with jitter), then uses
+     * that seed point's hash to do a weighted roll for zone type. Every position
+     * within the same Voronoi cell returns the same zone — no gradient boundaries.
+     *
+     * @param worldSeed the world seed for deterministic cell hashing
      * @param x         block x coordinate
      * @param z         block z coordinate
      * @param archetype the biome archetype (may be null for default weights)
      * @return the ZoneType governing surface, trees, mobs, and fire at this position
      */
     public static ZoneType getZone(long worldSeed, int x, int z, BiomeType archetype) {
-        // Large-scale noise for coherent ~3000-5000 block blob regions
-        double noise = sampleZoneNoise(worldSeed + SEED_OFFSET, x * ZONE_NOISE_SCALE, z * ZONE_NOISE_SCALE);
+        // Find which Voronoi cell this position belongs to
+        int cellX = Math.floorDiv(x, CELL_SIZE);
+        int cellZ = Math.floorDiv(z, CELL_SIZE);
 
-        // Normalize to [0, 1)
-        double normalized = (noise + 1.0) * 0.5;
-        normalized = Math.max(0.0, Math.min(0.9999, normalized));
+        double nearestDist = Double.MAX_VALUE;
+        long nearestHash = 0;
 
-        // Get valid zones + weights for this archetype
-        ZoneWeight[] weights = getWeightsForArchetype(archetype);
+        // Check the 3x3 grid of cells around this position
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int cx = cellX + dx;
+                int cz = cellZ + dz;
 
-        // Map normalized noise to weighted zone
-        double cumulative = 0.0;
-        for (int i = 0; i < weights.length; i++) {
-            cumulative += weights[i].weight;
-            if (normalized < cumulative) {
-                return weights[i].zone;
+                // Deterministic hash for this cell
+                long cellHash = hashCell(worldSeed + SEED_OFFSET, cx, cz);
+
+                // Seed point position: cell center + jitter (±~500 blocks)
+                double jitterX = ((cellHash & 0xFF) - 128) * (CELL_SIZE / 512.0);
+                double jitterZ = (((cellHash >> 8) & 0xFF) - 128) * (CELL_SIZE / 512.0);
+                double seedX = cx * CELL_SIZE + CELL_SIZE / 2.0 + jitterX;
+                double seedZ = cz * CELL_SIZE + CELL_SIZE / 2.0 + jitterZ;
+
+                double distSq = (x - seedX) * (x - seedX) + (z - seedZ) * (z - seedZ);
+                if (distSq < nearestDist) {
+                    nearestDist = distSq;
+                    nearestHash = cellHash;
+                }
             }
         }
-        return ZoneType.TUNG; // fallback
+
+        // The nearest seed point's hash determines the zone type
+        return rollZoneType(nearestHash, archetype);
     }
 
     /**
@@ -235,8 +252,44 @@ public final class ZoneResolver {
     }
 
     // =========================================================================
-    // Internals
+    // Internals — Voronoi cell hashing and zone roll
     // =========================================================================
+
+    /**
+     * Deterministic hash for a Voronoi grid cell, producing a well-distributed
+     * 64-bit value from world seed and cell coordinates. Used both for jitter
+     * calculation (low bits) and zone type roll (full value).
+     */
+    private static long hashCell(long seed, int cx, int cz) {
+        long hash = seed ^ ((long) cx * 6364136223846793005L) ^ ((long) cz * 1442695040888963407L);
+        hash = hash * 6364136223846793005L + 1442695040888963407L;
+        hash = hash * 6364136223846793005L + 1442695040888963407L;
+        return hash;
+    }
+
+    /**
+     * Uses the cell hash to do a weighted random selection of zone type,
+     * respecting the archetype-specific weight table.
+     *
+     * Extracts a [0, 1) roll from the hash (using bits 16-47 for good distribution)
+     * and walks the cumulative weight table to find the matching zone.
+     */
+    private static ZoneType rollZoneType(long hash, BiomeType archetype) {
+        ZoneWeight[] weights = getWeightsForArchetype(archetype);
+
+        // Extract a uniform [0, 1) value from the hash
+        // Use bits 16..47 (32 bits) for good distribution after LCG mixing
+        double roll = ((double) ((hash >>> 16) & 0xFFFFFFFFL)) / 4294967296.0;
+
+        double cumulative = 0.0;
+        for (int i = 0; i < weights.length; i++) {
+            cumulative += weights[i].weight;
+            if (roll < cumulative) {
+                return weights[i].zone;
+            }
+        }
+        return weights[weights.length - 1].zone; // fallback: last entry
+    }
 
     /**
      * Returns the weight table for the given biome archetype.

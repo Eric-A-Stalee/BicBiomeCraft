@@ -26,15 +26,16 @@ import java.util.Map;
  * lower frequency (50% of base weight) so the landscape is mostly rolling with
  * occasional dramatic hill regions — mimicking vanilla MC's "Plains" + "Plains Hills" pattern.
  *
- * Generation weights are tuned per-archetype relative to the vanilla biome pool.
- * Since our biomes are ADDED to the vanilla BiomeManager pool (not replacing it),
- * weights are set so our total represents ~30-40% of each climate category:
- * - COOL archetypes (grassland, forest, hills, etc.): weight 2-3 (vanilla COOL pool=40)
- * - WARM archetypes (jungle, mega jungle, rainforest): weight 3-6 (vanilla WARM pool=60)
- * - ICY archetypes (glacier, winter): weight 6 (vanilla ICY pool=40)
- * - DESERT archetypes (savanna, wasteland, death): weight 4-8 (vanilla DESERT pool=60)
- * - Geometric: weight 1 (very rare exotic)
- * Archetypes that overlap vanilla biome types are penalized relative to unique ones.
+ * DISTRIBUTION STRATEGY — 50/50 vanilla vs BicBiomeCraft:
+ *   rebalanceVanillaBiomes() reduces each vanilla entry to 60% of its original weight
+ *   (i.e., multiplied by 0.6), then our biomes are registered at moderate weights so
+ *   that our total ≈ the reduced vanilla total in each climate category.
+ *
+ *   Post-rebalance pool sizes (vanilla reduced by 40%, ours tuned to match):
+ *     WARM:   Vanilla=36  Our=35  Total=71  Our≈49%
+ *     COOL:   Vanilla=24  Our=26  Total=50  Our≈52%
+ *     ICY:    Vanilla=24  Our=24  Total=48  Our≈50%
+ *     DESERT: Vanilla=36  Our=36  Total=72  Our≈50%
  *
  * Archetypes whose definition only lists "surface" in terrainProfileIds (Geometric Pillar,
  * Geometric Triangle) are intentionally kept flat — no hills variant is registered for them.
@@ -59,37 +60,27 @@ public class ModBiomes {
     private static int nextId = FIRST_BIOME_ID;
 
     // -------------------------------------------------------------------------
-    // Per-archetype generation weights — balanced against vanilla 1.7.10
+    // Per-archetype generation weights — balanced for ~50/50 vanilla/modded split
     // -------------------------------------------------------------------------
     //
-    // PROBLEM: Our biomes are ADDED to the vanilla BiomeManager pool, not replacing it.
-    // The total pool = vanilla biomes + our biomes. If we use high weights, our biomes
-    // will overwhelm vanilla and players will rarely see original Minecraft terrain.
+    // rebalanceVanillaBiomes() is called at the start of registerAll() and reduces
+    // each vanilla BiomeManager entry to 60% of its original weight (factor 0.6).
     //
-    // VANILLA POOL SIZES (from BiomeManager.setupBiomes + GenLayerBiome constructor):
-    //   WARM:   Forest(10) + RoofedForest(10) + ExtremeHills(10) + Plains(10)
-    //           + BirchForest(10) + Swampland(10) = 60
-    //           (Note: vanilla Jungle is hardcoded as a rare variant in GenLayerBiome,
-    //            NOT part of the WARM weighted pool)
-    //   COOL:   Forest(10) + ExtremeHills(10) + Taiga(10) + Plains(10) = 40
-    //           (MegaTaiga is hardcoded as a rare variant, not in pool)
-    //   ICY:    IcePlains(30) + ColdTaiga(10) = 40
-    //   DESERT: Desert(30) + Savanna(20) + Plains(10) = 60
-    //           (added in GenLayerBiome constructor, not BiomeManager.setupBiomes)
+    // VANILLA POOL SIZES after 40% reduction:
+    //   WARM:   Forest(6)+RoofedForest(6)+ExtremeHills(6)+Plains(6)+BirchForest(6)+Swampland(6) = 36
+    //           (original 60 * 0.6 = 36)
+    //   COOL:   Forest(6)+ExtremeHills(6)+Taiga(6)+Plains(6) = 24
+    //           (original 40 * 0.6 = 24)
+    //   ICY:    IcePlains(18)+ColdTaiga(6) = 24
+    //           (original 40 * 0.6 = 24)
+    //   DESERT: Desert(18)+Savanna(12)+Plains(6) = 36
+    //           (original 60 * 0.6 = 36)
     //
-    // TARGET: Our biomes = ~30-40% of each category's total weight.
-    //
-    // OVERLAP PENALTY: Archetypes that overlap vanilla biome types get lower weight
-    // since the vanilla version already provides that gameplay. Unique archetypes
-    // (death, geometric, meadow, wasteland) get slightly higher weight since they
-    // add genuinely new content.
-    //
-    // RESULTING DISTRIBUTION (base + hills):
-    //   WARM:   Our=29, Vanilla=60, Total=89,  Our%=32.6%
-    //   COOL:   Our=24, Vanilla=40, Total=64,  Our%=37.5%
-    //   ICY:    Our=18, Vanilla=40, Total=58,  Our%=31.0%
-    //   DESERT: Our=27, Vanilla=60, Total=87,  Our%=31.0%
-    //   GRAND:  Our=98, Vanilla=200, Total=298, Our%=32.9%
+    // OUR WEIGHTS (base + hills @ 50% of base) — tuned to match reduced vanilla totals:
+    //   WARM:   JUNGLE(8+4) + MEGA_JUNGLE(8+4) + RAINFOREST(5+2) + ALL_TREES(3+1) = 35  ≈49%
+    //   COOL:   6×(2+1) + MEADOW(3+1) + GEOMETRIC×2(2) = 26  ≈52%
+    //   ICY:    GLACIER(8+4) + WINTER(8+4) = 24  ≈50%
+    //   DESERT: SAVANNA(8+4) + WASTELAND(10+5) + DEATH(6+3) = 36  ≈50%
     // -------------------------------------------------------------------------
 
     /** Hills variant weight multiplier — hills are less common than flat terrain. */
@@ -128,6 +119,8 @@ public class ModBiomes {
     // -------------------------------------------------------------------------
 
     public static void registerAll() {
+        rebalanceVanillaBiomes();
+
         int baseCount = 0;
         int hillsCount = 0;
 
@@ -351,51 +344,73 @@ public class ModBiomes {
     /**
      * Returns the base generation weight for a given biome archetype.
      *
-     * Weights are tuned so our biomes represent ~30-40% of each BiomeManager
-     * category's total weight pool (vanilla + ours). Archetypes that overlap
-     * vanilla biome types are penalized; unique archetypes are given slightly
-     * more room.
+     * Weights are tuned so that our total weight per climate category approximately
+     * matches the reduced vanilla total (after rebalanceVanillaBiomes() cuts vanilla
+     * weights by 40%), producing a ~50/50 vanilla/modded distribution.
      *
-     * See the weight distribution table in the constants section above for
-     * the full breakdown per category.
+     * See the weight distribution table in the constants section above for the full
+     * breakdown per category.
      */
     private static int getBaseWeight(BiomeType type) {
         switch (type) {
-            // --- WARM pool (vanilla=60) ---
-            // Jungle/MegaJungle: overlap with vanilla's hardcoded Jungle variant
-            case JUNGLE:        return 6;
-            case MEGA_JUNGLE:   return 6;
-            // Rainforest: unique dense tropical, keep moderate
-            case RAINFOREST:    return 5;
-            // All Trees: extremely dense, very rare
-            case ALL_TREES:     return 3;
+            // --- WARM pool (vanilla reduced to 36) — our target: ~35 ---
+            case JUNGLE:        return 8;   // prominent tropical biome
+            case MEGA_JUNGLE:   return 8;   // prominent tropical biome
+            case RAINFOREST:    return 5;   // dense tropical, somewhat rare
+            case ALL_TREES:     return 3;   // extremely dense wilds, rare
 
-            // --- COOL pool (vanilla=40) ---
-            // Overlapping archetypes: vanilla already has Forest, Plains, ExtremeHills,
-            // Taiga, Swampland (in WARM), so we keep these low
-            case GRASSLAND:     return 2;  // overlaps Plains
-            case FOREST:        return 2;  // overlaps Forest/BirchForest/RoofedForest
-            case SWAMP:         return 2;  // overlaps Swampland (in WARM pool)
-            case HILLS:         return 2;  // overlaps ExtremeHills
-            case MOUNTAIN:      return 2;  // overlaps ExtremeHills
-            case ISLAND:        return 2;  // no direct vanilla equivalent
-            // Unique archetypes — slightly higher to reward exploration
-            case MEADOW:        return 3;  // no vanilla equivalent, lush variety
-            // Geometric: very rare exotic, no hills
-            case GEOMETRIC_PILLAR:   return 1;
-            case GEOMETRIC_TRIANGLE: return 1;
+            // --- COOL pool (vanilla reduced to 24) — our target: ~26 ---
+            case GRASSLAND:     return 2;   // overlaps Plains
+            case FOREST:        return 2;   // overlaps Forest/BirchForest/RoofedForest
+            case SWAMP:         return 2;   // overlaps Swampland
+            case HILLS:         return 2;   // overlaps ExtremeHills
+            case MOUNTAIN:      return 2;   // overlaps ExtremeHills
+            case ISLAND:        return 2;   // temperate island archetype
+            case MEADOW:        return 3;   // unique lush variety, slightly more common
+            // Geometric: rare exotic, no hills variant
+            case GEOMETRIC_PILLAR:   return 2;
+            case GEOMETRIC_TRIANGLE: return 2;
 
-            // --- ICY pool (vanilla=40) ---
-            // Both overlap vanilla ice biomes but add unique Tung flavor
-            case GLACIER:       return 6;  // overlaps IcePlains
-            case WINTER:        return 6;  // overlaps ColdTaiga
+            // --- ICY pool (vanilla reduced to 24) — our target: ~24 ---
+            case GLACIER:       return 8;   // overlaps IcePlains
+            case WINTER:        return 8;   // overlaps ColdTaiga
 
-            // --- DESERT pool (vanilla=60) ---
-            case SAVANNA:       return 6;  // overlaps vanilla Savanna(20)
-            case WASTELAND:     return 8;  // unique signature content, slightly common
-            case DEATH:         return 4;  // unique nether-surface, rare but findable
+            // --- DESERT pool (vanilla reduced to 36) — our target: ~36 ---
+            case SAVANNA:       return 8;   // overlaps vanilla Savanna
+            case WASTELAND:     return 10;  // unique signature barren content
+            case DEATH:         return 6;   // unique nether-surface, rare
 
-            default:            return 2;
+            default:            return 3;
+        }
+    }
+
+    /**
+     * Reduces vanilla biome weights by 40% (multiplied by 0.6) to make room for
+     * BicBiomeCraft biomes, targeting a ~50/50 vanilla/modded distribution.
+     *
+     * Uses the deprecated but mutable BiomeManager list fields directly, since
+     * BiomeManager.getBiomes() returns an ImmutableList that cannot be modified.
+     * BiomeEntry.itemWeight is inherited from WeightedRandom.Item and is public.
+     *
+     * Vanilla pool sizes before/after:
+     *   WARM:   60 -> 36  (6 entries: Forest, RoofedForest, ExtremeHills, Plains, BirchForest, Swampland)
+     *   COOL:   40 -> 24  (4 entries: Forest, ExtremeHills, Taiga, Plains)
+     *   ICY:    40 -> 24  (IcePlains 30->18, ColdTaiga 10->6)
+     *   DESERT: 60 -> 36  (Desert 30->18, Savanna 20->12, Plains 10->6)
+     */
+    @SuppressWarnings("deprecation")
+    private static void rebalanceVanillaBiomes() {
+        reduceWeights(BiomeManager.warmBiomes,   0.6);
+        reduceWeights(BiomeManager.coolBiomes,   0.6);
+        reduceWeights(BiomeManager.icyBiomes,    0.6);
+        reduceWeights(BiomeManager.desertBiomes, 0.6);
+        System.out.println("[BicBiomeCraft] Reduced vanilla biome weights by 40% for ~50/50 distribution.");
+    }
+
+    private static void reduceWeights(List<BiomeManager.BiomeEntry> list, double factor) {
+        if (list == null) return;
+        for (BiomeManager.BiomeEntry entry : list) {
+            entry.itemWeight = Math.max(1, (int) (entry.itemWeight * factor));
         }
     }
 
