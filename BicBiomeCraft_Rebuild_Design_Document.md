@@ -137,50 +137,103 @@ The architecture we build in 1.7.10 should anticipate the three cliffs:
 
 ## Part 3: Architectural Decomposition
 
-### The Core Insight: Separate Axes of Variation
+### The Core Insight: Three Axes of Variation
 
-The original mod conflates two different kinds of variation:
+The implemented architecture separates three independent axes of variation, each handled by its own system:
 
-**Behavioral Variation**: How a biome actually works — terrain shape, tree density, mob spawning, weather patterns. A Jungle behaves differently from a Grassland. This is real, meaningful difference that requires different code.
+**Axis 1 — Behavioral (BiomeType):** How a biome works — terrain shape, tree density, mob spawning. A Jungle behaves differently from a Grassland. This requires different code and a registered biome ID.
 
-**Cosmetic Variation**: How a biome looks — grass color, foliage tint, which tree texture variant spawns. A Blue Jungle and a Green Jungle behave identically; they just have different color values.
+**Axis 2 — Zone (ZoneType via position noise):** Which sub-biome is active at a given position within a biome. The same registered biome ID produces entirely different surface blocks, mob spawns, fire generation, tree families, and grass color depending on the `ZoneType` resolved at each position. Zone boundaries are determined by a shared noise function at ~100-block scale.
 
-The original mod treats both as the same kind of variation (separate classes), but they should be handled completely differently:
-- Behavioral variation → Different code (BiomeType implementations)
-- Cosmetic variation → Different data (parameters, potentially runtime-derived)
+**Axis 3 — Terrain (BicTerrainNoise via position noise):** Terrain height variation within a biome. The custom `BicWorldType` provides a `BicChunkProvider` that queries `BicTerrainNoise` per-position to blend between smooth flat terrain and dramatic hills, independent of biome ID.
 
-### TerrainProfile: The Third Axis
+All three axes fire from position-based noise so they remain visually coherent: a "Nether zone" has netherrack surface, nether mobs, nether trees, reddish-orange grass color, and fire — because they all read from the same noise index.
 
-The original mod had THREE axes of variation, not two. In addition to behavioral and cosmetic variation, V7.0 used a terrain layering system where the same biome class was registered at multiple IDs with different depth/height parameters:
+### Sub-Biome Zone System (IMPLEMENTED)
 
-| Prefix | Base Height | Height Variation | Purpose |
-|--------|------------|-----------------|---------|
-| (none) | 0.1 | 0.3 | Standard surface terrain |
-| M | 6.0 | 7.0 | Extreme height / elevated variant |
-| MM | 0.2 | 1.7 | Rolling hills variant |
-| MS | 0.1 | 0.8 | Shallow / gentle variant |
-| D, MD, MSD | various | various | Additional terrain diversity |
+Within every registered biome ID, the `ZoneType` enum determines what actually exists at each position:
 
-This can be captured as a TerrainProfile parameter in BiomeDefinition:
+```java
+public enum ZoneType {
+    TUNG,    // tung dirt/grass surface, standard Tung mobs, Tung trees
+    NETHER,  // netherrack/soul_sand surface, nether mobs, fire generation, Nether trees
+    GLASS,   // glass/bookshelf surface, Glass trees
+    PURPLE,  // tung surface, Purple trees
+    WHITE,   // tung surface, White trees
+    YELLOW;  // tung surface, Yellow trees
+}
+```
+
+`ZoneResolver` maps chromatic palette indices (0–9) from `ChromaticColorProvider` to these six zone types. The same noise is read by:
+- `ParameterizedBiome.getBiomeGrassColor()` — grass color
+- `ParameterizedBiome.getBiomeFoliageColor()` — foliage color  
+- `ParameterizedBiome.decorate()` — tree family selection (trees match surrounding color)
+- `SubBiomeSpawnHandler` — mob spawn filtering (nether mobs only in NETHER zones)
+- Terrain decorator — fire placement (only in NETHER zones)
+- Surface builder — block type (netherrack in NETHER, glass in GLASS, etc.)
+
+This means the original mod's ~54 color × biome-type cross-product is replaced by 18 base biomes with full sub-biome variation falling out of position noise.
+
+### Custom World Type and Terrain (IMPLEMENTED)
+
+`BicWorldType` is registered as "BicBiomeCraft" world type in the world creation GUI. When selected, it provides `BicChunkProvider`, which uses `BicTerrainNoise` to vary terrain height per-position rather than using static biome `rootHeight`/`heightVariation` fields. This gives smooth height transitions — flat valleys blending into rolling hills to dramatic peaks — all within a single biome registration.
+
+Players using a Default or other world type still get BicBiomeCraft biomes (registered globally via BiomeManager) but terrain uses the static profile values from the biome instance.
+
+> **Coremod Note (future priority):** The current approach requires the player to manually select the "BicBiomeCraft" world type, which breaks modpack compatibility (other mods or default generation may be selected). A future coremod could inject `BicTerrainNoise` into any world type's chunk provider without requiring explicit selection. This is a priority for cross-mod compatibility, particularly for MC Eternal 2 packs.
+
+### Biome Registration: 18 + 16 = 34 Total IDs
+
+Rather than the original 165 registered IDs, the rebuild registers:
+- **18 base biome IDs** — one per behavioral archetype (SURFACE terrain profile)
+- **16 hills variants** — one per archetype that supports hills (HILLS terrain profile)
+- **Geometric biomes** (Pillar, Triangle) are intentionally flat — no hills variant
+- Total: **34 biome IDs**, well under the 256-ID limit
+
+The 18 archetypes are: Grassland, Jungle, Mega Jungle, Forest, Swamp, Hills, Mountain, Geometric Pillar, Geometric Triangle, Death, Island, Meadow, Savanna, Wasteland, Glacier, Rainforest, All Trees, Winter.
+
+### TerrainProfile: The Terrain Axis
+
+TerrainProfile captures the M/MM/MS/D prefix system from V7.0 as clean named profiles:
 
 ```java
 public record TerrainProfile(
-    String id,           // "surface", "elevated", "hills", "shallow"
+    String id,           // "surface", "hills"
     float baseHeight,
     float heightVariation,
-    String displaySuffix  // appended to biome name: "Tung Forest Hills"
+    String displaySuffix
 ) {}
 ```
 
-Each BiomeDefinition can specify which TerrainProfiles it should be registered with. The registration system creates one biome ID per (BiomeType × TerrainProfile) combination. This replaces the M/MM/MS/D prefix multiplication with clean data.
+In the current implementation, each archetype registers:
+- `TerrainProfile.SURFACE` (baseHeight 0.1, heightVariation 0.3) — base weight 10
+- `TerrainProfile.HILLS` (baseHeight 0.2, heightVariation 1.7) — weight 5 (less common)
 
-Standard profiles used by most biomes:
-- SURFACE(0.1, 0.3)
-- ELEVATED(6.0, 7.0)
-- HILLS(0.2, 1.7)
-- SHALLOW(0.1, 0.8)
+### F3 Debug Overlay (IMPLEMENTED)
 
-This means the rebuild will register more biome IDs than the design doc originally planned (~15-20), but still far fewer than V7.0's 165. Approximately: 10-15 behavioral types × 4 terrain profiles = 40-60 biome IDs, well within the 256 limit.
+`SubBiomeOverlay` hooks the `RenderGameOverlayEvent.Text` event to append sub-biome zone info to the F3 debug screen left column:
+
+```
+Sub-biome: Nether Jungle [FIRE] [NETHER MOBS]
+Terrain: h=0.20 v=1.70
+```
+
+The display name is built by replacing the "Tung" prefix in the archetype name with the current zone type name. The terrain line shows live `BicTerrainNoise` values at the player's position.
+
+### BiomeDictionary and OreDictionary Integration (IMPLEMENTED)
+
+All registered biomes are automatically tagged via `BiomeDictionary` in `ModBiomes.tagBiomes()`. Each `BiomeType` maps to appropriate `Type` values:
+
+| BiomeType | BiomeDictionary Tags |
+|-----------|---------------------|
+| JUNGLE, MEGA_JUNGLE | JUNGLE, HOT, WET, DENSE |
+| FOREST, ALL_TREES | FOREST, DENSE, LUSH |
+| GLACIER, WINTER | COLD, SNOWY |
+| DEATH | HOT, DRY, WASTELAND, SPOOKY |
+| SWAMP | SWAMP, WET |
+| etc. | ... |
+
+OreDictionary registration is handled in `ModDictionaries`, tagging ore blocks and ingots with standard `ore:*` and `ingot:*` names for inter-mod compatibility.
 
 ### The Three-Layer Architecture
 
@@ -678,6 +731,24 @@ public record TreeDefinition(
 
 ### Phase 4: 1.7.10 Implementation (Week 4-6)
 
+> **STATUS: COMPLETE**
+>
+> **Key architectural additions since Phase 3:**
+> - `ZoneType` enum (TUNG/NETHER/GLASS/PURPLE/WHITE/YELLOW) — sub-biome zone types
+> - `ZoneResolver` — maps chromatic palette indices to ZoneType via shared noise
+> - `BicWorldType` — custom "BicBiomeCraft" world type in world creation GUI
+> - `BicChunkProvider` — per-position terrain height via `BicTerrainNoise`
+> - `BicTerrainNoise` — noise-driven rootHeight and heightVariation blending
+> - `SubBiomeOverlay` — F3 debug overlay showing zone name, fire/mob flags, terrain values
+> - `SubBiomeSpawnHandler` — filters mob spawns by zone (nether mobs only in NETHER zones)
+> - `ModDictionaries` — BiomeDictionary and OreDictionary registration
+> - `ModBiomes` — 18 base + 16 hills variants = 34 registered biome IDs; BiomeDictionary tagging
+> - Full parameterized item/tool/armor/projectile/staff suite
+> - 6 entity classes (Ninja, TungBoss 5000 HP, TungMonster, TungSoulEater, TungTurret, Wonderer)
+> - Turret model (`ModelTurret`) and renderers
+>
+> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate; zone system active; F3 overlay functional; items craftable.
+
 **Goals:**
 - Implement all factories for 1.7.10
 - Create parameterized content classes (ParameterizedBiome, ParameterizedSword, etc.)
@@ -686,24 +757,33 @@ public record TreeDefinition(
 - Build registration system
 
 **Deliverables:**
-- Complete `impl/v1_7_10/` package
-- Working mod that loads in 1.7.10
-- All biomes generating
-- All items/blocks functional
-- All trees spawning correctly
+- Complete `impl/v1_7_10/` package ✓
+- Working mod that loads in 1.7.10 ✓
+- All biomes generating ✓
+- All items/blocks functional ✓
+- All trees spawning correctly ✓
+- Sub-biome zone system (ZoneType + ZoneResolver) ✓
+- Custom world type (BicWorldType + BicChunkProvider) ✓
+- F3 debug overlay (SubBiomeOverlay) ✓
+- BiomeDictionary and OreDictionary integration ✓
+- ~70 total implementation files (vs 300+ in original) ✓
 
 ### Phase 5: Testing & Parity Verification (Week 6-7)
 
+> **STATUS: NEXT**
+
 **Goals:**
 - Compare refactored mod against original
-- Verify visual appearance matches
-- Verify gameplay behavior matches
-- Document any intentional deviations
+- Verify visual appearance matches original (zone colors, tree placement, surface blocks)
+- Verify gameplay behavior (mob spawns in correct zones, fire in Nether zones, items craftable)
+- Verify zone transitions feel natural (~100-block scale, smooth boundaries)
+- Document any intentional deviations from V7.0
 
 **Deliverables:**
 - Test world comparisons (screenshots, behavior verification)
 - Parity report documenting any differences
 - Bug fixes for any discrepancies
+- Verification that BiomeDictionary tags work correctly with other mods (e.g. Thaumcraft, Pam's)
 
 ### Phase 6: First Migration - 1.8.9 (Week 7-9)
 
