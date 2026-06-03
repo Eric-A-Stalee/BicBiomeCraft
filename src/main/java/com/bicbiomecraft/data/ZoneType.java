@@ -12,7 +12,8 @@ package com.bicbiomecraft.data;
  * surface at a configurable rate, creating transition regions with mixed aesthetics.
  *
  * The zone at any position is determined by {@link ZoneResolver} using large-scale
- * smooth noise that produces ~500-block organic blob regions.
+ * smooth noise that produces ~3000-5000-block organic blob regions, ensuring an
+ * entire MC biome region falls within a single zone.
  */
 public enum ZoneType {
 
@@ -174,11 +175,14 @@ public enum ZoneType {
 
     /**
      * Number of fire placement attempts during decoration.
-     * Pure NETHER: 64 (full), NETHER_HYBRID: 16 (reduced), others: 0.
+     * Pure NETHER: 24 (moderate — fire on netherrack spreads naturally, so fewer
+     * initial placements still create atmosphere without turning the zone into
+     * an inferno). NETHER_HYBRID: 4 (sparse — only 35% of surface is netherrack,
+     * so fire should be occasional, not dominant). Others: 0.
      */
     public int fireAttempts() {
-        if (pureFireGen) return 64;
-        if (this == NETHER_HYBRID) return 16;
+        if (pureFireGen) return 24;
+        if (this == NETHER_HYBRID) return 4;
         return 0;
     }
 

@@ -1,6 +1,5 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
-import com.bicbiomecraft.color.ChromaticColorProvider;
 import com.bicbiomecraft.data.BiomeDefinition;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.ColorScheme;
@@ -36,15 +35,17 @@ import static net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.Ev
  * SUB-BIOME ZONE SYSTEM (core innovation):
  * Within a single registered biome ID, everything varies by position — surface blocks,
  * mob spawns, fire generation, trees, and colors — all driven by large-scale zone noise
- * for coherent ~500-block regions. Each region is uniformly one zone type.
+ * for coherent ~3000-5000-block regions. Each region is uniformly one zone type,
+ * ensuring an entire MC biome region falls within a single zone.
  *
  * Pure zones (NETHER, GLASS, CRYSTAL, MUSHROOM) have uniform exotic surfaces.
  * Hybrid zones (NETHER_HYBRID, GLASS_HYBRID, etc.) use fine per-position noise to
  * mix tung grass with the exotic surface at a 30-40% rate.
  *
  * Color variation is handled at RENDER TIME:
- * - ChromaticColorProvider provides position-based noise-driven color that varies
- *   smoothly across the landscape, independent of zone boundaries.
+ * - Grass/foliage color is derived from the zone type, so each zone has a visually
+ *   distinctive color (red-orange in Nether, purple in Purple, cyan in Tung, etc.).
+ *   A subtle per-position brightness jitter prevents flat appearance within a zone.
  */
 public class ParameterizedBiome extends BiomeGenBase {
 
@@ -53,9 +54,6 @@ public class ParameterizedBiome extends BiomeGenBase {
 
     /** Whether this biome uses position-based zone variation for surface/spawns/fire. */
     private final boolean zoneVariationEnabled;
-
-    /** Shared chromatic color provider instance for position-based color variation. */
-    private static final ChromaticColorProvider CHROMATIC_COLORS = new ChromaticColorProvider();
 
     // =========================================================================
     // Cached zone block references (resolved lazily on first use)
@@ -313,38 +311,83 @@ public class ParameterizedBiome extends BiomeGenBase {
     }
 
     /**
-     * Returns grass color based on world position using the chromatic color provider.
-     * This replaces the need for separate biome registrations per color variant.
-     * ChromaticColorProvider is NOT touched — grass color stays per-position fine noise.
+     * Returns grass color derived from the zone type at this position.
+     * Each zone has a distinctive base color so the landscape visually communicates
+     * which zone you're in. A subtle per-position brightness jitter (+-12%) prevents
+     * the color from looking perfectly flat within a zone.
      */
     @Override
     @SideOnly(Side.CLIENT)
     public int getBiomeGrassColor(int x, int y, int z) {
-        ColorScheme scheme = definition.colorScheme();
-        if (scheme == null || scheme == ColorScheme.CHROMATIC) {
-            // Full chromatic — position-based color from noise
-            return CHROMATIC_COLORS.getGrassColor(0L, x, z);
-        }
-        // Blend: 70% scheme base color + 30% chromatic noise for subtle variation
-        int baseColor = scheme.baseColor();
-        int noiseColor = CHROMATIC_COLORS.getGrassColor(0L, x, z);
-        return blendColors(baseColor, noiseColor, 0.3);
+        World world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
+        if (world == null) return 0x99FFFF;
+
+        ZoneType zone = ZoneResolver.getZone(world.getSeed(), x, z, definition.type());
+        int baseColor = getColorForZone(zone);
+        return applyBrightnessJitter(baseColor, x, z);
     }
 
     /**
-     * Returns foliage color based on world position using the chromatic color provider.
-     * Same approach as grass color but with offset noise for variety.
+     * Returns foliage color derived from the zone type at this position.
+     * Slightly darker than grass color for visual depth.
      */
     @Override
     @SideOnly(Side.CLIENT)
     public int getBiomeFoliageColor(int x, int y, int z) {
-        ColorScheme scheme = definition.colorScheme();
-        if (scheme == null || scheme == ColorScheme.CHROMATIC) {
-            return CHROMATIC_COLORS.getFoliageColor(0L, x, z);
+        World world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
+        if (world == null) return 0x88DDDD;
+
+        ZoneType zone = ZoneResolver.getZone(world.getSeed(), x, z, definition.type());
+        int baseColor = getColorForZone(zone);
+        // Foliage is slightly darker than grass (90% brightness before jitter)
+        baseColor = scaleColor(baseColor, 0.90);
+        return applyBrightnessJitter(baseColor, x, z);
+    }
+
+    /**
+     * Returns the characteristic color for a zone type.
+     * This is the primary visual signal telling the player which zone they're in.
+     */
+    private static int getColorForZone(ZoneType zone) {
+        switch (zone) {
+            case TUNG:            return 0x99FFFF;  // cyan/tung
+            case NETHER:
+            case NETHER_HYBRID:   return 0xFF4400;  // fiery red-orange
+            case GLASS:
+            case GLASS_HYBRID:    return 0xCCFFFF;  // icy blue
+            case PURPLE:          return 0xAA00FF;  // purple
+            case WHITE:           return 0xEEEEFF;  // white/ethereal
+            case YELLOW:          return 0xFFFF00;  // golden yellow
+            case CRYSTAL:
+            case CRYSTAL_HYBRID:  return 0xDDFFFF;  // crystalline white-blue
+            case MUSHROOM:
+            case MUSHROOM_HYBRID: return 0x8844AA;  // mushroom purple-brown
+            default:              return 0x99FFFF;
         }
-        int baseColor = scheme.baseColor();
-        int noiseColor = CHROMATIC_COLORS.getFoliageColor(0L, x, z);
-        return blendColors(baseColor, noiseColor, 0.3);
+    }
+
+    /**
+     * Applies a subtle per-position brightness jitter (+-12%) so zone color
+     * doesn't look perfectly flat. Uses a fast hash, not smooth noise, so
+     * every block gets a slightly different shade.
+     */
+    private static int applyBrightnessJitter(int color, int x, int z) {
+        // Fast per-position hash for jitter
+        long hash = ((long) x * 6364136223846793005L) ^ ((long) z * 1442695040888963407L);
+        hash = hash * 6364136223846793005L + 1442695040888963407L;
+        // Map to [0.88, 1.12]
+        double jitter = 0.88 + 0.24 * ((double) (hash >>> 1) / (double) Long.MAX_VALUE);
+        return scaleColor(color, jitter);
+    }
+
+    /**
+     * Scales an RGB color's brightness by a factor, clamping to [0, 255] per channel.
+     */
+    private static int scaleColor(int color, double factor) {
+        int r = Math.min(255, Math.max(0, (int) (((color >> 16) & 0xFF) * factor)));
+        int g = Math.min(255, Math.max(0, (int) (((color >> 8) & 0xFF) * factor)));
+        int b = Math.min(255, Math.max(0, (int) ((color & 0xFF) * factor)));
+        return (r << 16) | (g << 8) | b;
     }
 
     /**
@@ -448,7 +491,7 @@ public class ParameterizedBiome extends BiomeGenBase {
      * plus zone-specific fire, crystal, and mushroom decoration.
      *
      * After tree placement, zones get their special decoration:
-     * - NETHER: 64 fire attempts, NETHER_HYBRID: 16 fire attempts
+     * - NETHER: 24 fire attempts, NETHER_HYBRID: 4 fire attempts
      * - CRYSTAL: 48 crystal scatter attempts, CRYSTAL_HYBRID: 12 attempts
      * - MUSHROOM: 3 giant mushrooms + 32 scatter, MUSHROOM_HYBRID: 1 giant + 10 scatter
      */
@@ -504,11 +547,13 @@ public class ParameterizedBiome extends BiomeGenBase {
 
     /**
      * Generates fire blocks in NETHER and NETHER_HYBRID zone areas within this chunk.
-     * Pure NETHER: 64 fire attempts. NETHER_HYBRID: 16 fire attempts (reduced).
+     * Pure NETHER: 24 fire attempts (moderate — fire spreads on netherrack naturally).
+     * NETHER_HYBRID: 4 fire attempts (sparse — only a fraction of surface is netherrack).
      *
      * Also handles blend zones: if the primary zone is non-NETHER but the blend shows
-     * NETHER nearby, scattered fire is placed on netherrack blocks that appeared from
-     * the zone boundary bleed. This creates a natural fire scatter at zone transitions.
+     * NETHER nearby, 2 fire attempts are made on netherrack that bled in from the
+     * zone boundary. Fire is ONLY placed where the zone is genuinely NETHER or
+     * NETHER_HYBRID, or where a blend roll actually placed netherrack.
      */
     private void generateZoneFire(World world, Random random, int chunkX, int chunkZ,
                                    long worldSeed, BiomeType archetype) {
@@ -547,9 +592,10 @@ public class ParameterizedBiome extends BiomeGenBase {
             return;
         }
 
-        // Determine fire attempts: use zone-based count, or reduced count for blend-only
+        // Determine fire attempts: use zone-based count, or minimal count for blend-only
         if (!hasFireZone && hasBlendFire) {
-            fireAttempts = 8; // light scatter for blend zones
+            fireAttempts = 2; // very sparse scatter for blend zones — fire on netherrack
+                              // spreads naturally, so even 2 placements can grow
         }
 
         for (int attempt = 0; attempt < fireAttempts; attempt++) {
