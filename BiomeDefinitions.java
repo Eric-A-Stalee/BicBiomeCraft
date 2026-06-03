@@ -468,7 +468,7 @@ public final class BiomeDefinitions {
 
     // --- TUNG_TMOUNTAIN ---
     // Consolidated from: BiomeGenTungTMountain (IDs 42 × 7 tiers)
-    // Tung mountain with magenta sky, dense trees.
+    // Tung mountain with magenta sky, sparse trees appropriate for alpine terrain.
     public static final BiomeDefinition TUNG_TMOUNTAIN = new BiomeDefinition(
         "bicbiome:tung_tmountain",
         "Tung Mountain",
@@ -479,7 +479,7 @@ public final class BiomeDefinitions {
         3.0f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
-        10,                 // treesPerChunk
+        3,                  // treesPerChunk (reduced from 10 — mountains should be sparse)
         0,                  // flowersPerChunk
         1,                  // grassPerChunk
         0,                  // deadBushPerChunk

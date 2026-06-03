@@ -364,11 +364,16 @@ public final class ZoneResolver {
     /**
      * Hash integer grid coordinates to a double in [-1, 1].
      * Uses LCG constants matching the style of ChromaticColorProvider.
+     *
+     * Note: the original code used (hash >> 16) which compressed the range to
+     * approximately [-0.00002, +0.00002] instead of [-1, 1]. After normalization
+     * this mapped nearly every position to ~0.5, causing all zones to resolve
+     * to PURPLE (cumulative weight 0.45-0.53). Fixed to use the full hash value.
      */
     private static double hashToDouble(long seed, int x, int z) {
         long hash = seed ^ ((long) x * 6364136223846793005L) ^ ((long) z * 1442695040888963407L);
         hash = hash * 6364136223846793005L + 1442695040888963407L;
         hash = hash * 6364136223846793005L + 1442695040888963407L;
-        return (double) (hash >> 16) / (double) Long.MAX_VALUE;
+        return (double) hash / (double) Long.MAX_VALUE;
     }
 }
