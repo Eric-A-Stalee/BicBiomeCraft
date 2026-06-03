@@ -7,6 +7,8 @@ import cpw.mods.fml.common.Mod.Instance;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
+import cpw.mods.fml.common.network.NetworkRegistry;
+import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -31,10 +33,17 @@ public class BicBiomeCraft {
     @Instance(MODID)
     public static BicBiomeCraft instance;
 
+    /** Network channel for server-to-client zone sync packets. */
+    public static SimpleNetworkWrapper NETWORK;
+
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         // WorldType must be registered early — before any world creation/loading
         BicWorldType.register();
+
+        // Network channel for zone sync (server pushes chunk zones to client)
+        NETWORK = NetworkRegistry.INSTANCE.newSimpleChannel(MODID);
+        NETWORK.registerMessage(ZoneSyncHandler.class, ZoneSyncMessage.class, 0, Side.CLIENT);
 
         ModBlocks.registerAll();
         ModItems.registerAll();
@@ -51,6 +60,10 @@ public class BicBiomeCraft {
         // This filters nether mob spawns to only occur in NETHER zone positions
         // within our biomes, enabling position-dependent mob variation.
         MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
+
+        // Register zone sync handler — pushes server zone data to clients
+        // when chunks are sent, so the F3 overlay shows correct zone names.
+        MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
         // Register entity renderers and debug overlay on the client side only.
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {

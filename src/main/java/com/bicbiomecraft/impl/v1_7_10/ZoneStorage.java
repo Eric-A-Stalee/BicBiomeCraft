@@ -8,12 +8,12 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.biome.BiomeGenBase;
 
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Per-world persistent storage that maps chunk coordinates to ZoneType.
@@ -31,8 +31,13 @@ public class ZoneStorage extends WorldSavedData {
 
     private static final String DATA_NAME = "bicbiomecraft_zones";
 
-    /** Map of packed chunk coordinates to ZoneType. */
-    private final Map<Long, ZoneType> chunkZones = new HashMap<Long, ZoneType>();
+    /** Enable with -Dbicbiome.debug.floodfill=true to log flood-fill timing. */
+    private static final boolean DEBUG_FLOODFILL =
+            Boolean.getBoolean("bicbiome.debug.floodfill");
+
+    /** Map of packed chunk coordinates to ZoneType. Thread-safe for concurrent
+     *  access from server (terrain gen) and client (render) threads. */
+    private final Map<Long, ZoneType> chunkZones = new ConcurrentHashMap<Long, ZoneType>();
 
     /**
      * Maximum radius (in chunks) for flood-fill expansion from the seed chunk.
@@ -138,7 +143,23 @@ public class ZoneStorage extends WorldSavedData {
         // Flood-fill: assign this zone to connected neighbor chunks of the same biome.
         // floodFillZone will skip any chunk that already has a stored zone (including
         // this seed chunk, which we just stored above).
-        floodFillZone(world, chunkX, chunkZ, zone, archetype);
+        if (DEBUG_FLOODFILL) {
+            long t0 = System.nanoTime();
+            floodFillZone(world, chunkX, chunkZ, zone, archetype);
+            long elapsed = System.nanoTime() - t0;
+            if (elapsed > 500000) {
+                int regionSize = 0;
+                for (Map.Entry<Long, ZoneType> e : chunkZones.entrySet()) {
+                    if (e.getValue() == zone) regionSize++;
+                }
+                System.out.println("[BicBiome] floodFill took " + (elapsed / 1000000.0)
+                    + "ms, zone=" + zone + ", seed=(" + chunkX + "," + chunkZ
+                    + "), thread=" + Thread.currentThread().getName()
+                    + ", approxRegionSize=" + regionSize);
+            }
+        } else {
+            floodFillZone(world, chunkX, chunkZ, zone, archetype);
+        }
 
         return zone;
     }

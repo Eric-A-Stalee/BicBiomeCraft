@@ -220,6 +220,8 @@ Terrain: h=0.20 v=1.70
 
 The display name is built by replacing the "Tung" prefix in the archetype name with the current zone type name. The terrain line shows live `BicTerrainNoise` values at the player's position.
 
+`SubBiomeOverlay` reads `ZoneStorage.getOrAssignZone()` directly — it does not scan blocks or use grass-color tiebreaking. Zone assignments are pushed from server to client via a one-way packet system: `ZoneSyncEventHandler` listens for `ChunkWatchEvent.Watch` on the server and sends a `ZoneSyncMessage` to the watching player; `ZoneSyncHandler` on the client writes the received zone into the client's `ZoneStorage`. The F3 display therefore reflects the server's authoritative zone decision.
+
 ### BiomeDictionary and OreDictionary Integration (IMPLEMENTED)
 
 All registered biomes are automatically tagged via `BiomeDictionary` in `ModBiomes.tagBiomes()`. Each `BiomeType` maps to appropriate `Type` values:
@@ -734,20 +736,22 @@ public record TreeDefinition(
 > **STATUS: COMPLETE**
 >
 > **Key architectural additions since Phase 3:**
-> - `ZoneType` enum (TUNG/NETHER/GLASS/PURPLE/WHITE/YELLOW) — sub-biome zone types
+> - `ZoneType` enum (TUNG/NETHER/GLASS/PURPLE/WHITE/YELLOW) — sub-biome zone types; `colorScheme` is a constructor field
 > - `ZoneResolver` — maps chromatic palette indices to ZoneType via shared noise
 > - `BicWorldType` — custom "BicBiomeCraft" world type in world creation GUI
-> - `BicChunkProvider` — per-position terrain height via `BicTerrainNoise`
-> - `BicTerrainNoise` — noise-driven rootHeight and heightVariation blending
-> - `SubBiomeOverlay` — F3 debug overlay showing zone name, fire/mob flags, terrain values
+> - `BicChunkProvider` — per-position terrain height via `BicTerrainNoise` (instance initializer bug fixed — now in constructor)
+> - `BicTerrainNoise` — noise-driven rootHeight and heightVariation blending (`>> 16` hash bug fixed)
+> - `SubBiomeOverlay` — F3 debug overlay; reads `ZoneStorage` directly (server-synced via `ZoneSyncMessage`)
+> - `ZoneSyncMessage` / `ZoneSyncHandler` / `ZoneSyncEventHandler` — one-way server→client zone packet system
 > - `SubBiomeSpawnHandler` — filters mob spawns by zone (nether mobs only in NETHER zones)
+> - `BiomeDefinitions.forZone(BiomeType, ZoneType)` — zone-specific decoration rates (data layer lookup)
 > - `ModDictionaries` — BiomeDictionary and OreDictionary registration
 > - `ModBiomes` — 18 base + 16 hills variants = 34 registered biome IDs; BiomeDictionary tagging
 > - Full parameterized item/tool/armor/projectile/staff suite
 > - 6 entity classes (Ninja, TungBoss 5000 HP, TungMonster, TungSoulEater, TungTurret, Wonderer)
 > - Turret model (`ModelTurret`) and renderers
 >
-> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate; zone system active; F3 overlay functional; items craftable.
+> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate; all zone types active with correct surfaces/trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Mod is close to original V7.0 author's intent.
 
 **Goals:**
 - Implement all factories for 1.7.10
@@ -1069,9 +1073,9 @@ Rather than assigning arbitrary weights to each zone type, the weights were deri
 
 Vanilla biome weights were reduced 40% to achieve an approximate 50/50 split between BicBiomeCraft and vanilla biomes during world generation, replacing the earlier 33%/67% split.
 
-### F3 Debug Overlay Reads Actual Blocks (Implemented)
+### F3 Debug Overlay Reads ZoneStorage via Server Sync (Implemented)
 
-`SubBiomeOverlay` (the F3 debug overlay) determines the displayed zone by sampling the block directly below the player at runtime. It does NOT read from `ZoneStorage`. This design choice means the F3 display always reflects what is actually rendered, even during debugging when storage state and world state might temporarily diverge. Zone labels, fire flags, and nether-mob flags are all derived from the sampled block identity.
+`SubBiomeOverlay` (the F3 debug overlay) reads `ZoneStorage.getOrAssignZone()` directly. Zone assignments are pushed from the server to the client via a one-way packet system (`ZoneSyncMessage`, `ZoneSyncHandler`, `ZoneSyncEventHandler`) triggered on `ChunkWatchEvent.Watch`. The F3 display shows the server's authoritative decision, not an inference from rendered blocks. `SubBiomeOverlay` itself contains no block-scanning logic.
 
 ### Summary Table
 
@@ -1081,6 +1085,20 @@ Vanilla biome weights were reduced 40% to achieve an approximate 50/50 split bet
 | Large-scale noise (scale 0.0003) | Smooth gradient | No (gradients bisect) | Yes | Rejected — gradients inherently split |
 | Voronoi cells (~2000 block) | Discrete cell edges | ~90-95% | Yes | Rejected — still coordinate-based |
 | Flood-fill + ZoneStorage | Per-region, explicit | 100% | Yes | Correct — zone is a region property |
+
+### Zone System Refinements (Implemented — 2026-06-04)
+
+Several improvements were made after the initial flood-fill implementation reached stability:
+
+**Zone-specific decoration rates.** `BiomeDefinitions.forZone(BiomeType, ZoneType)` is a data-layer lookup that returns a `BiomeDefinition` tailored to a specific zone within a biome. `ParameterizedBiome.decorate()` reads the current zone, fetches the zone-specific definition, saves the current definition fields, applies the zone values for vegetation density, runs decoration, then restores the original values. Example: Nether Mega Jungle uses grass=1, reeds=0; Tung Mega Jungle uses grass=20, reeds=70. The lookup is entirely in the data layer and requires no version-specific changes.
+
+**ZoneType.colorScheme constructor field.** `ColorScheme` is now a constructor parameter on each `ZoneType` enum entry rather than derived from a switch statement. This makes zone→color mapping explicit and co-located with the zone definition.
+
+**Tree improvements.** Trees can plant on any zone surface block (netherrack, soul_sand, mycelium, glass, bookshelf, quartz, ice, packed_ice) and can grow through transparent surfaces (glass, bookshelf, ice, packed_ice) via an `isReplaceable` override. TUNG zones derive their tree color family from `definition.treeGeneratorId` via a `getDefinitionTreeFamily()` helper — Forest(WHITE) gets white trees, Wasteland(YELLOW) gets yellow trees, Death(DEAD) gets nether trees. Geometric archetypes (GEOMETRIC_PILLAR, GEOMETRIC_TRIANGLE) return TUNG_PILLAR and TUNG_TRIANGLE shapes from `getArchetypeBaseTree()`.
+
+**Flood-fill performance confirmed.** A profiling investigation added timing to `floodFillZone()` and confirmed it runs under 0.5ms in practice and always executes on the Server thread. No budget-limiting or async offloading is needed. `ZoneStorage` uses `ConcurrentHashMap` for thread safety.
+
+**Bug fixes.** `BicTerrainNoise` had a `>> 16` shift bug causing terrain noise to be near-zero everywhere (fixed). `BicChunkProvider` had a bare instance initializer `{}` block calling `TerrainGen.getModdedMapGen()`, which caused `NoClassDefFoundError` at classload time (moved into constructor). Death biome surface was not applying zone-disabled definitions' `surfaceBlockA/B` values (fixed via `Block.getBlockFromName()`). GLASS, GEOMETRIC_PILLAR, and GEOMETRIC_TRIANGLE zones were excluded from `shouldEnableZoneVariation()` (exclusions removed). TUNG zones used a hardcoded `0x99FFFF` fallback instead of `definition.colorScheme().baseColor()` (fixed).
 
 ---
 
@@ -1153,9 +1171,10 @@ should not change.
 
 ---
 
-## Appendix C: Recent Git History (as of 2026-06-03)
+## Appendix C: Recent Git History (as of 2026-06-04)
 
 ```
+6b8a989 Update all docs and memory for session state preservation
 8daf54c Fix zone storage race conditions + F3 reads actual blocks
 3d6440d Add zone blend compatibility — no more nether in glass zones
 cbdf352 Derive zone weights from original V7.0 biome class inventory
@@ -1178,6 +1197,6 @@ b6b1cfd Sub-biome variation system, custom terrain, dictionaries, name fixes
 0ddb902 Fix crashes, textures, and biome registration philosophy
 ```
 
-*Document Version: 1.1 (updated 2026-06-03)*
+*Document Version: 1.2 (updated 2026-06-04)*
 *Created: Design conversation with Claude*
 *For use with: Claude Code implementation*

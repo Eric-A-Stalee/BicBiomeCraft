@@ -1,6 +1,7 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.BiomeDefinition;
+import com.bicbiomecraft.data.BiomeDefinitions;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.ColorScheme;
 import com.bicbiomecraft.data.TerrainProfile;
@@ -84,6 +85,16 @@ public class ParameterizedBiome extends BiomeGenBase {
         // Fixed-surface biomes (e.g., TUNG_DEATH with netherrack) don't vary —
         // they already ARE a specific zone.
         this.zoneVariationEnabled = shouldEnableZoneVariation(definition);
+
+        // For zone-disabled biomes (DEAD, NETHER ColorSchemes), apply the
+        // definition's fixed surface blocks so super.genTerrainBlocks() uses
+        // them instead of vanilla grass/dirt defaults.
+        if (!zoneVariationEnabled) {
+            Block top = resolveBlock(definition.surfaceBlockA());
+            Block filler = resolveBlock(definition.surfaceBlockB());
+            if (top != null) this.topBlock = top;
+            if (filler != null) this.fillerBlock = filler;
+        }
 
         // Set biome name from definition + profile suffix
         String name = definition.displayName();
@@ -200,8 +211,9 @@ public class ParameterizedBiome extends BiomeGenBase {
         ZoneStorage storage = ZoneStorage.get(world);
         boolean wasStored = storage.getZone(chunkX, chunkZ) != null;
         ZoneType chunkZone = storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
-        System.out.println("[BicBiomeCraft DEBUG] Chunk " + chunkX + "," + chunkZ
-                + " zone=" + chunkZone + " (stored=" + wasStored + ")");
+        if (chunkZone == null) {
+            System.err.println("[BicBiomeCraft] WARNING: null zone at chunk " + chunkX + "," + chunkZ);
+        }
 
         // Blend: use Voronoi to detect transition strips, but validate the
         // secondary zone against ZoneStorage so we never bleed in a zone that
@@ -291,6 +303,11 @@ public class ParameterizedBiome extends BiomeGenBase {
      * Lazily resolves and caches zone block references.
      * Must be called after block registration is complete (during world gen, not init).
      */
+    private static Block resolveBlock(String id) {
+        if (id == null) return null;
+        return Block.getBlockFromName(id);
+    }
+
     private static void ensureZoneBlocksCached() {
         if (zoneBlocksCached) return;
 
@@ -341,7 +358,7 @@ public class ParameterizedBiome extends BiomeGenBase {
         if (world == null) return 0x99FFFF;
 
         ZoneType zone = resolveZone(world, world.getSeed(), x, z, definition.type());
-        int baseColor = getColorForZone(zone);
+        int baseColor = getColorForZone(zone, definition);
         return applyBrightnessJitter(baseColor, x, z);
     }
 
@@ -356,30 +373,42 @@ public class ParameterizedBiome extends BiomeGenBase {
         if (world == null) return 0x88DDDD;
 
         ZoneType zone = resolveZone(world, world.getSeed(), x, z, definition.type());
-        int baseColor = getColorForZone(zone);
-        // Foliage is slightly darker than grass (90% brightness before jitter)
+        int baseColor = getColorForZone(zone, definition);
         baseColor = scaleColor(baseColor, 0.90);
         return applyBrightnessJitter(baseColor, x, z);
     }
 
     /**
-     * Returns the characteristic color for a zone type.
-     * This is the primary visual signal telling the player which zone they're in.
+     * Returns the characteristic color for a zone type, respecting the biome
+     * definition's ColorScheme when in a TUNG zone.
+     *
+     * When the zone is TUNG (the neutral/default zone), the biome's own
+     * ColorScheme determines grass color — preserving the original per-biome
+     * color identity (e.g., TUNG_GHILLS=orange, TUNG_SFOREST=white).
+     *
+     * When the zone is exotic (NETHER, GLASS, PURPLE, etc.), the zone's
+     * characteristic color takes over — signaling to the player they've entered
+     * a different sub-biome region.
      */
-    private static int getColorForZone(ZoneType zone) {
+    private static int getColorForZone(ZoneType zone, BiomeDefinition def) {
         switch (zone) {
-            case TUNG:            return 0x99FFFF;  // cyan/tung
+            case TUNG:
+                ColorScheme scheme = def.colorScheme();
+                if (scheme != null && !scheme.isDynamic() && scheme.baseColor() != -1) {
+                    return scheme.baseColor();
+                }
+                return 0x99FFFF;
             case NETHER:
-            case NETHER_HYBRID:   return 0xFF4400;  // fiery red-orange
+            case NETHER_HYBRID:   return 0xFF4400;
             case GLASS:
-            case GLASS_HYBRID:    return 0xCCFFFF;  // icy blue
-            case PURPLE:          return 0xAA00FF;  // purple
-            case WHITE:           return 0xEEEEFF;  // white/ethereal
-            case YELLOW:          return 0xFFFF00;  // golden yellow
+            case GLASS_HYBRID:    return 0xCCFFFF;
+            case PURPLE:          return 0xAA00FF;
+            case WHITE:           return 0xEEEEFF;
+            case YELLOW:          return 0xFFFF00;
             case CRYSTAL:
-            case CRYSTAL_HYBRID:  return 0xDDFFFF;  // crystalline white-blue
+            case CRYSTAL_HYBRID:  return 0xDDFFFF;
             case MUSHROOM:
-            case MUSHROOM_HYBRID: return 0x8844AA;  // mushroom purple-brown
+            case MUSHROOM_HYBRID: return 0x8844AA;
             default:              return 0x99FFFF;
         }
     }
@@ -435,6 +464,24 @@ public class ParameterizedBiome extends BiomeGenBase {
     }
 
     /**
+     * Extracts the color family from the definition's treeGeneratorId.
+     * Returns null if treeGeneratorId is not set, or the family name
+     * ("nether", "glass", "purple", "white", "yellow", "tung").
+     */
+    private String getDefinitionTreeFamily() {
+        String treeGenId = definition.treeGeneratorId();
+        if (treeGenId == null) return null;
+        String stripped = treeGenId.replace("bicbiome:", "");
+        if (stripped.startsWith("nether_")) return "nether";
+        if (stripped.startsWith("glass_"))  return "glass";
+        if (stripped.startsWith("purple_")) return "purple";
+        if (stripped.startsWith("white_"))  return "white";
+        if (stripped.startsWith("yellow_")) return "yellow";
+        if (stripped.startsWith("tung_"))   return "tung";
+        return null;
+    }
+
+    /**
      * Returns the base tree definition appropriate for this biome's archetype.
      * This controls tree SHAPE and SIZE independent of color — swamps get short
      * vine-draped trees, mountains get stunted alpine trees, jungles get tall trees, etc.
@@ -456,8 +503,11 @@ public class ParameterizedBiome extends BiomeGenBase {
             case DEATH:
                 return TreeDefinitions.TUNG_SPARSE;
             case MEADOW:
-                // Meadow has treesPerChunk=-1, but if called, use sparse
                 return TreeDefinitions.TUNG_SPARSE;
+            case GEOMETRIC_PILLAR:
+                return TreeDefinitions.TUNG_PILLAR;
+            case GEOMETRIC_TRIANGLE:
+                return TreeDefinitions.TUNG_TRIANGLE;
             case GRASSLAND:
             case FOREST:
             case RAINFOREST:
@@ -515,7 +565,16 @@ public class ParameterizedBiome extends BiomeGenBase {
             return combineShapeAndColor(baseShape, colorSource);
         }
 
-        // Pure tung zone: archetype-appropriate shape with tung blocks
+        // Pure tung zone: use the definition's tree color preference if set,
+        // combined with the archetype's shape. Biomes like Forest (WHITE) and
+        // Wasteland (YELLOW) have their own tree color in the original V7.0 source
+        // — the treeGeneratorId captures this.
+        String defFamily = getDefinitionTreeFamily();
+        if (defFamily != null && !"tung".equals(defFamily)) {
+            TreeDefinition baseShape = getArchetypeBaseTree();
+            TreeDefinition colorSource = getTreeDefForFamily(defFamily);
+            return combineShapeAndColor(baseShape, colorSource);
+        }
         return getArchetypeBaseTree();
     }
 
@@ -559,21 +618,59 @@ public class ParameterizedBiome extends BiomeGenBase {
      */
     @Override
     public void decorate(World world, Random random, int chunkX, int chunkZ) {
-        int savedTreesPerChunk = this.theBiomeDecorator.treesPerChunk;
+        long worldSeed = world.getSeed();
+        BiomeType archetype = definition.type();
+
+        // --- Zone-specific decoration rates ---
+        // Look up the zone at the chunk center to find zone-specific vegetation density.
+        // The original V7.0 had different rates per color variant (e.g., Nether Jungle was
+        // sparse, Tung Jungle was lush). Save the archetype's rates, override with the
+        // zone-specific values, let vanilla/Forge decorate, then restore.
+        int savedTrees     = this.theBiomeDecorator.treesPerChunk;
+        int savedGrass     = this.theBiomeDecorator.grassPerChunk;
+        int savedFlowers   = this.theBiomeDecorator.flowersPerChunk;
+        int savedDeadBush  = this.theBiomeDecorator.deadBushPerChunk;
+        int savedMushrooms = this.theBiomeDecorator.mushroomsPerChunk;
+        int savedReeds     = this.theBiomeDecorator.reedsPerChunk;
+        int savedClay      = this.theBiomeDecorator.clayPerChunk;
+        int savedWaterLily = this.theBiomeDecorator.waterlilyPerChunk;
+        int savedCacti     = this.theBiomeDecorator.cactiPerChunk;
+
+        if (zoneVariationEnabled) {
+            ZoneType chunkZone = resolveZone(world, worldSeed, chunkX + 8, chunkZ + 8, archetype);
+            BiomeDefinition zoneDef = BiomeDefinitions.forZone(archetype, chunkZone);
+            if (zoneDef != null && zoneDef != definition) {
+                this.theBiomeDecorator.grassPerChunk     = zoneDef.grassPerChunk();
+                this.theBiomeDecorator.flowersPerChunk   = zoneDef.flowersPerChunk();
+                this.theBiomeDecorator.deadBushPerChunk  = zoneDef.deadBushPerChunk();
+                this.theBiomeDecorator.mushroomsPerChunk = zoneDef.mushroomsPerChunk();
+                this.theBiomeDecorator.reedsPerChunk     = zoneDef.reedsPerChunk();
+                this.theBiomeDecorator.clayPerChunk      = zoneDef.clayPerChunk();
+                this.theBiomeDecorator.waterlilyPerChunk = zoneDef.waterLilyPerChunk();
+                this.theBiomeDecorator.cactiPerChunk     = zoneDef.cactiPerChunk();
+            }
+        }
 
         // Suppress vanilla tree generation — we handle it ourselves below
         this.theBiomeDecorator.treesPerChunk = 0;
         super.decorate(world, random, chunkX, chunkZ);
-        this.theBiomeDecorator.treesPerChunk = savedTreesPerChunk;
 
-        long worldSeed = world.getSeed();
-        BiomeType archetype = definition.type();
+        // Restore all decorator fields
+        this.theBiomeDecorator.treesPerChunk     = savedTrees;
+        this.theBiomeDecorator.grassPerChunk     = savedGrass;
+        this.theBiomeDecorator.flowersPerChunk   = savedFlowers;
+        this.theBiomeDecorator.deadBushPerChunk  = savedDeadBush;
+        this.theBiomeDecorator.mushroomsPerChunk = savedMushrooms;
+        this.theBiomeDecorator.reedsPerChunk     = savedReeds;
+        this.theBiomeDecorator.clayPerChunk      = savedClay;
+        this.theBiomeDecorator.waterlilyPerChunk = savedWaterLily;
+        this.theBiomeDecorator.cactiPerChunk     = savedCacti;
 
         // --- Tree generation with zone-aware variant selection ---
-        if (savedTreesPerChunk > 0) {
+        if (savedTrees > 0) {
             boolean doGen = TerrainGen.decorate(world, random, chunkX, chunkZ, TREE);
             if (doGen) {
-                for (int i = 0; i < savedTreesPerChunk; i++) {
+                for (int i = 0; i < savedTrees; i++) {
                     int x = chunkX + random.nextInt(16) + 8;
                     int z = chunkZ + random.nextInt(16) + 8;
                     int y = world.getHeightValue(x, z);
@@ -955,15 +1052,12 @@ public class ParameterizedBiome extends BiomeGenBase {
             int chunkX = blockX >> 4;
             int chunkZ = blockZ >> 4;
             ZoneStorage storage = ZoneStorage.get(world);
-            // Try the stored zone first (fast path: no flood-fill if already assigned)
             ZoneType stored = storage.getZone(chunkX, chunkZ);
             if (stored != null) {
                 return stored;
             }
-            // Not yet assigned — flood-fill from this chunk
             return storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
         }
-        // Fallback: no world available (shouldn't happen in normal gameplay)
         return ZoneResolver.getZone(worldSeed, blockX, blockZ, archetype);
     }
 
@@ -991,27 +1085,22 @@ public class ParameterizedBiome extends BiomeGenBase {
     /**
      * Determines whether a biome definition should use position-based zone variation.
      *
-     * Zone variation is enabled for biomes that:
-     * - Use CHROMATIC color scheme (all colors vary by position already)
-     * - Use TUNG color scheme (the "standard" biome that benefits most from zones)
+     * Zone variation is enabled for all biomes except those that already have a
+     * fixed non-standard surface identity and should not vary further:
+     * - NETHER color scheme (e.g., TUNG_DEATH — the entire biome IS a nether zone)
+     * - DEAD color scheme (fully specialized biomes with their own fixed aesthetic)
      *
-     * Zone variation is DISABLED for biomes that:
-     * - Already have a fixed non-standard surface (e.g., TUNG_DEATH with netherrack)
-     * - Have GLASS/NETHER color scheme (they're already "in" a specific zone)
-     * - Are geometric types (pillar/triangle) which have their own fixed aesthetic
+     * All other color schemes — including GLASS (GLACIER), TUNG, CHROMATIC, and
+     * single-color variants — get zone variation. GLACIER in particular uses
+     * GLACIER_WEIGHTS in ZoneResolver, which heavily favors GLASS and GLASS_HYBRID
+     * zones so its glass/bookshelf identity is preserved while still allowing zone
+     * variation across the biome.
      */
     private static boolean shouldEnableZoneVariation(BiomeDefinition def) {
         ColorScheme scheme = def.colorScheme();
 
         // Already-specialized biomes: don't vary them further
-        if (scheme == ColorScheme.NETHER || scheme == ColorScheme.DEAD
-            || scheme == ColorScheme.GLASS) {
-            return false;
-        }
-
-        // Geometric biomes have fixed aesthetics
-        if (def.type() == BiomeType.GEOMETRIC_PILLAR
-            || def.type() == BiomeType.GEOMETRIC_TRIANGLE) {
+        if (scheme == ColorScheme.NETHER || scheme == ColorScheme.DEAD) {
             return false;
         }
 

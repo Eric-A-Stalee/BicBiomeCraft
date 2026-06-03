@@ -85,65 +85,21 @@ public class SubBiomeOverlay {
                 BiomeType archetype = paramBiome.getDefinition().type();
                 long worldSeed = world.getSeed();
 
-                // --- PRIMARY: determine zone from actual blocks under the player ---
-                ZoneType blockZone = getZoneFromBlocks(world, x, y, z);
-
-                // --- SECONDARY: for tung-surface zones (TUNG/PURPLE/WHITE/YELLOW),
-                //     use grass color as a tiebreaker to identify cosmetic zones ---
-                ZoneType effectiveZone = blockZone;
-                if (blockZone == ZoneType.TUNG) {
-                    int grassColor = biome.getBiomeGrassColor(x, y, z);
-                    ZoneType colorZone = getZoneFromGrassColor(grassColor);
-                    // Only override when the color clearly points to a cosmetic zone
-                    // (PURPLE, WHITE, or YELLOW).  Keep TUNG if color is ambiguous.
-                    if (colorZone != ZoneType.TUNG) {
-                        effectiveZone = colorZone;
-                    }
-                }
-
-                // --- Hybrid surface detection ---
-                // If the stored zone says this is a hybrid and the block check found
-                // a tung surface, show the hybrid zone name (the hybrid is correct;
-                // the specific block at the player's feet is the tung portion).
-                // If the block check found the EXOTIC surface, show the pure variant.
-                ZoneType storedZone = getStoredZone(world, x, z, archetype);
-                if (storedZone != null && storedZone.isHybrid()) {
-                    // Block says tung  → the tung portion of the hybrid is under foot
-                    // Block says exotic → the exotic portion is under foot
-                    // Either way, report the hybrid zone so it matches what the
-                    // terrain generator assigned to this chunk.
-                    if (effectiveZone == ZoneType.TUNG
-                            || effectiveZone == storedZone.pureVariant()) {
-                        effectiveZone = storedZone;
-                    }
-                }
-
-                // --- Determine whether the exotic surface patch is underfoot for hybrids ---
-                boolean isExoticSurface = false;
-                if (effectiveZone.isHybrid()) {
-                    // The block scan already found the actual surface block.
-                    // If the scan returned a non-tung zone this means exotic block was
-                    // found, but we clamped back to hybrid above.  Re-check the block
-                    // directly to decide if exotic is underfoot.
-                    ZoneType pureVar = effectiveZone.pureVariant();
-                    isExoticSurface = (blockZone == pureVar);
-                }
-
-                // --- Blend info via ZoneResolver (pure noise, no storage timing issue) ---
-                ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, x, z, archetype);
+                // --- Zone from the zone system's decision ---
+                // Uses ZoneStorage (populated via flood-fill). If the client's
+                // storage is empty for this chunk (e.g., exotic zones with no
+                // grass blocks), getOrAssignZone triggers the client-side
+                // flood-fill to populate it — same algorithm, same result.
+                int chunkX = x >> 4;
+                int chunkZ = z >> 4;
+                ZoneStorage storage = ZoneStorage.get(world);
+                ZoneType effectiveZone = storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
 
                 String effectiveName = effectiveZone.displayName();
                 String subBiomeName = buildSubBiomeName(displayName, effectiveName);
 
-                // Build overlay
                 StringBuilder overlay = new StringBuilder();
                 overlay.append("Sub-biome: ").append(subBiomeName);
-
-                // Show blend transition info
-                if (blend.isBlending()) {
-                    int pct = (int) (blend.blendRatio() * 100);
-                    overlay.append(" [BLEND ").append(pct).append("%]");
-                }
 
                 if (effectiveZone.generatesFire()) {
                     overlay.append(" [FIRE]");
@@ -152,11 +108,7 @@ public class SubBiomeOverlay {
                     overlay.append(" [PEACEFUL]");
                 }
                 if (effectiveZone.isHybrid()) {
-                    overlay.append(" [MIXED");
-                    if (isExoticSurface) {
-                        overlay.append(":EXOTIC");
-                    }
-                    overlay.append("]");
+                    overlay.append(" [MIXED]");
                 }
                 if (effectiveZone.spawnsMooshrooms()) {
                     overlay.append(" [MOOSHROOMS]");
@@ -185,16 +137,12 @@ public class SubBiomeOverlay {
      *   GLASS   → glass or bookshelf
      *   CRYSTAL → quartz_block or ice or packed_ice
      *   MUSHROOM→ mycelium
-     *   TUNG    → tung_grass, tung_dirt (mod blocks), or vanilla grass/dirt fallback
+     *   TUNG    → vanilla grass/dirt (the original mod used vanilla surface blocks)
      *
      * Returns TUNG as the default when no other surface is matched, which is also
      * used as the starting point for the grass-color tiebreaker.
      */
     private static ZoneType getZoneFromBlocks(World world, int x, int y, int z) {
-        // Resolve mod blocks once (lazily, same pattern as ParameterizedBiome)
-        Block tungGrass = ModBlocks.get("bicbiome:tung_grass");
-        Block tungDirt  = ModBlocks.get("bicbiome:tung_dirt");
-
         for (int dy = 0; dy > -5; dy--) {
             Block block = world.getBlock(x, y + dy, z);
             if (block == null || block == Blocks.air) continue;
@@ -221,12 +169,7 @@ public class SubBiomeOverlay {
                 return ZoneType.MUSHROOM;
             }
 
-            // --- Tung surface (mod blocks) ---
-            if (tungGrass != null && block == tungGrass) return ZoneType.TUNG;
-            if (tungDirt  != null && block == tungDirt)  return ZoneType.TUNG;
-
-            // Vanilla grass/dirt fallback for worlds where tung blocks haven't
-            // registered yet, or for genuine vanilla biome transitions
+            // --- Tung surface (vanilla grass/dirt) ---
             if (block == Blocks.grass || block == Blocks.dirt) return ZoneType.TUNG;
 
             // Any other solid block stops the scan — treat as TUNG (default zone).

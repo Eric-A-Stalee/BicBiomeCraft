@@ -84,7 +84,12 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
 
         // Soil check at base
         Block soil = world.getBlock(x, y - 1, z);
-        boolean isSoil = soil == Blocks.grass || soil == Blocks.dirt || soil.canSustainPlant(world, x, y - 1, z, net.minecraftforge.common.util.ForgeDirection.UP, (net.minecraft.block.BlockSapling) Blocks.sapling);
+        boolean isSoil = soil == Blocks.grass || soil == Blocks.dirt
+                || soil == Blocks.netherrack || soil == Blocks.soul_sand
+                || soil == Blocks.mycelium
+                || soil == Blocks.quartz_block || soil == Blocks.ice || soil == Blocks.packed_ice
+                || soil == Blocks.glass || soil == Blocks.bookshelf
+                || soil.canSustainPlant(world, x, y - 1, z, net.minecraftforge.common.util.ForgeDirection.UP, (net.minecraft.block.BlockSapling) Blocks.sapling);
         if (!isSoil || y >= 256 - height - 1) {
             return false;
         }
@@ -275,6 +280,14 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
     // Utility
     // -------------------------------------------------------------------------
 
+    @Override
+    protected boolean isReplaceable(World world, int x, int y, int z) {
+        Block block = world.getBlock(x, y, z);
+        return super.isReplaceable(world, x, y, z)
+                || block == Blocks.glass || block == Blocks.bookshelf
+                || block == Blocks.ice || block == Blocks.packed_ice;
+    }
+
     private void setLeafIfClear(World world, int x, int y, int z, Block leaf) {
         Block existing = world.getBlock(x, y, z);
         if (existing.isAir(world, x, y, z) || existing.isLeaves(world, x, y, z)) {
@@ -312,8 +325,30 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
             // func_150533_a computes final height from minHeight + randomHeight
             int height = this.func_150533_a(rand);
 
+            // Vanilla func_150537_a only accepts grass/dirt as soil.
+            // Temporarily swap zone surfaces (netherrack, soul_sand, mycelium)
+            // to dirt so the vanilla check passes, then let it proceed.
+            Block[] origSoil = new Block[4];
+            int[][] footprint = {{x, z}, {x + 1, z}, {x, z + 1}, {x + 1, z + 1}};
+            for (int i = 0; i < 4; i++) {
+                Block b = world.getBlock(footprint[i][0], y - 1, footprint[i][1]);
+                if (b == Blocks.netherrack || b == Blocks.soul_sand || b == Blocks.mycelium
+                        || b == Blocks.quartz_block || b == Blocks.ice || b == Blocks.packed_ice
+                        || b == Blocks.glass || b == Blocks.bookshelf) {
+                    origSoil[i] = b;
+                    world.setBlock(footprint[i][0], y - 1, footprint[i][1], Blocks.dirt, 0, 0);
+                }
+            }
+
             // func_150537_a checks space and soil, sets soil to dirt
             if (!this.func_150537_a(world, rand, x, y, z, height)) {
+                // Restore original soil on failure
+                for (int i = 0; i < 4; i++) {
+                    if (origSoil[i] != null) {
+                        world.setBlock(footprint[i][0], y - 1, footprint[i][1], origSoil[i], 0, 0);
+                    }
+                }
+
                 return false;
             }
 

@@ -186,6 +186,6 @@ public final class BicTerrainNoise {
         hash = hash * 6364136223846793005L + 1442695040888963407L;
         hash = hash * 6364136223846793005L + 1442695040888963407L;
         // Convert to [-1, 1]
-        return (double) (hash >> 16) / (double) Long.MAX_VALUE;
+        return (double) hash / (double) Long.MAX_VALUE;
     }
 }
