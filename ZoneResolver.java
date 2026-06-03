@@ -4,9 +4,9 @@ package com.bicbiomecraft.data;
  * Resolves the sub-biome zone type at any world position using large-scale smooth noise.
  *
  * Instead of mapping per-position fine-grained palette indices to zones (which created
- * chaotic patchwork), this uses a dedicated noise function at scale 0.002 — producing
- * coherent organic blob regions roughly 500 blocks across. Each region is uniformly
- * one zone type, creating distinct sub-biome areas.
+ * chaotic patchwork), this uses a dedicated noise function at scale 0.0003 — producing
+ * coherent organic blob regions roughly 3000-5000 blocks across. Each region is uniformly
+ * one zone type, ensuring an entire MC biome region falls within a single zone.
  *
  * The noise seed is offset from {@link com.bicbiomecraft.color.ChromaticColorProvider}
  * so zone boundaries do NOT correlate with grass color boundaries. Grass color remains
@@ -24,8 +24,9 @@ public final class ZoneResolver {
     // Noise parameters
     // =========================================================================
 
-    /** Noise scale — 0.002 gives ~500 block organic blob regions. */
-    private static final double ZONE_NOISE_SCALE = 0.002;
+    /** Noise scale — 0.0003 gives ~3000-5000 block organic blob regions.
+     *  This ensures an entire MC biome region (200-400 blocks) falls within a single zone. */
+    private static final double ZONE_NOISE_SCALE = 0.0003;
 
     /** Seed offset — ensures zone noise is uncorrelated with ChromaticColorProvider. */
     private static final long SEED_OFFSET = 98765L;
@@ -129,7 +130,7 @@ public final class ZoneResolver {
      * @return the ZoneType governing surface, trees, mobs, and fire at this position
      */
     public static ZoneType getZone(long worldSeed, int x, int z, BiomeType archetype) {
-        // Large-scale noise for coherent ~500 block blob regions
+        // Large-scale noise for coherent ~3000-5000 block blob regions
         double noise = sampleZoneNoise(worldSeed + SEED_OFFSET, x * ZONE_NOISE_SCALE, z * ZONE_NOISE_SCALE);
 
         // Normalize to [0, 1)
@@ -159,7 +160,8 @@ public final class ZoneResolver {
      * ratio based on how close this position is to the actual boundary.
      *
      * The blend ratio can be used to probabilistically swap surface blocks to the
-     * neighboring zone, creating a gradual transition strip ~30-50 blocks wide.
+     * neighboring zone, creating a subtle transition strip ~30-50 blocks wide.
+     * Ratios are capped at ~15% max to prevent chaotic block mixing.
      *
      * @param worldSeed the world seed for deterministic noise
      * @param x         block x coordinate
@@ -317,13 +319,17 @@ public final class ZoneResolver {
 
     /**
      * Estimates how close a position is to its zone boundary by probing inward
-     * at decreasing distances. Returns a blend ratio in [0, ~0.5]:
-     * - Near the boundary edge (close to probeDistance): low ratio (~0.05-0.15)
-     * - Right at the boundary: high ratio (~0.4-0.5)
+     * at decreasing distances. Returns a blend ratio in [0, ~0.15]:
+     * - Near the boundary edge (close to probeDistance): very low ratio (~0.03)
+     * - Right at the boundary: moderate ratio (~0.10-0.15)
      *
-     * Uses 3 binary-search-style probes at 1/4, 1/2, and 3/4 of probe distance
-     * in each cardinal direction. The ratio is based on how many of the closer
-     * probes still show a different zone.
+     * The blend is intentionally SUBTLE — a few scattered blocks from the neighbor,
+     * not a heavy mix. At 35%+ blend the terrain becomes chaotic soup; at 10-15%
+     * max it reads as a gentle transition with occasional foreign blocks.
+     *
+     * Uses binary-search-style probes at 1/4 and 1/2 of probe distance in each
+     * cardinal direction. The ratio is based on how many of the closer probes
+     * still show a different zone.
      */
     private static double estimateBlendRatio(long worldSeed, int x, int z,
             BiomeType archetype, ZoneType center) {
@@ -347,18 +353,18 @@ public final class ZoneResolver {
 
         // Boundary is very close: quarter-distance probes hit different zone
         if (diffCountQuart > 0) {
-            // 0.30 - 0.50 range: right at or past the boundary
-            return 0.30 + 0.05 * diffCountQuart;
+            // 0.10 - 0.15 range: right at the boundary, cap at 15% max
+            return 0.08 + 0.0175 * diffCountQuart;
         }
 
         // Boundary is at mid range: half-distance probes hit different zone
         if (diffCountHalf > 0) {
-            // 0.10 - 0.25 range: in the transition strip
-            return 0.05 + 0.05 * diffCountHalf;
+            // 0.04 - 0.08 range: in the transition strip
+            return 0.02 + 0.015 * diffCountHalf;
         }
 
         // Boundary is far (only the full-distance probes hit it): thin outer fringe
-        return 0.04;
+        return 0.03;
     }
 
     /**
