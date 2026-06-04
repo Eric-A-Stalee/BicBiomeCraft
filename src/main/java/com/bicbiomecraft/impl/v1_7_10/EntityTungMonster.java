@@ -26,16 +26,16 @@ public class EntityTungMonster extends EntityMob {
 
         // AI tasks (registered in constructor per 1.7.10 pattern)
         this.tasks.addTask(0, new EntityAISwimming(this));
-        this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntityPlayer.class, 1.0D, false));
+        this.tasks.addTask(2, new EntityAIAttackMelee(this, 1.0D, false));
         this.tasks.addTask(5, new EntityAIWander(this, 1.0D));
         this.tasks.addTask(6, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
         this.tasks.addTask(7, new EntityAILookIdle(this));
-        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, 0, true));
+        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, true));
 
         // Equip Tung Sword
         net.minecraft.item.Item sword = ModItems.get("tung_sword");
         if (sword != null) {
-            this.setCurrentItemOrArmor(0, new ItemStack(sword));
+            this.setItemStackToSlot(net.minecraft.inventory.EntityEquipmentSlot.MAINHAND, new ItemStack(sword));
         }
     }
 
@@ -46,17 +46,12 @@ public class EntityTungMonster extends EntityMob {
     @Override
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
-        this.getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(50.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(1.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(6.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(40.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(50.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(1.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.ATTACK_DAMAGE).setBaseValue(6.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE).setBaseValue(40.0D);
     }
 
-    // Required in 1.7.10 to enable the EntityAI task system
-    @Override
-    protected boolean isAIEnabled() {
-        return true;
-    }
 
     // -------------------------------------------------------------------------
     // Sunlight combustion
@@ -66,15 +61,15 @@ public class EntityTungMonster extends EntityMob {
     public void onLivingUpdate() {
         super.onLivingUpdate();
 
-        if (!this.worldObj.isRemote && this.worldObj.isDaytime()) {
+        if (!this.world.isRemote && this.world.isDaytime()) {
             float brightness = this.getBrightness(1.0F);
             // Check sky exposure — same pattern used by zombies/skeletons.
             if (brightness > 0.5F
                     && this.rand.nextFloat() * 30.0F < (brightness - 0.4F) * 2.0F
-                    && this.worldObj.canBlockSeeTheSky(
+                    && this.world.canSeeSky(new net.minecraft.util.math.BlockPos(
                             (int) this.posX,
                             (int) (this.posY + this.height),
-                            (int) this.posZ)) {
+                            (int) this.posZ))) {
                 this.setFire(8);
             }
         }
@@ -95,14 +90,14 @@ public class EntityTungMonster extends EntityMob {
         // Drop arrows
         if (recentlyHit || this.rand.nextInt(3) == 0) {
             int arrows = 1 + this.rand.nextInt(2);
-            this.dropItem(Items.arrow, arrows);
+            this.dropItem(Items.ARROW, arrows);
         }
     }
 
     @Override
     protected net.minecraft.item.Item getDropItem() {
         net.minecraft.item.Item chops = ModItems.get("tung_chops");
-        return chops != null ? chops : Items.rotten_flesh;
+        return chops != null ? chops : Items.ROTTEN_FLESH;
     }
 
     // -------------------------------------------------------------------------
@@ -110,18 +105,18 @@ public class EntityTungMonster extends EntityMob {
     // -------------------------------------------------------------------------
 
     @Override
-    protected String getLivingSound() {
-        return "mob.ghast.moan";
+    protected net.minecraft.util.SoundEvent getAmbientSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_GHAST_AMBIENT;
     }
 
     @Override
-    protected String getHurtSound() {
-        return "mob.ghast.scream";
+    protected net.minecraft.util.SoundEvent getHurtSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_GHAST_SCREAM;
     }
 
     @Override
-    protected String getDeathSound() {
-        return "mob.zombiedeath";
+    protected net.minecraft.util.SoundEvent getDeathSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_ZOMBIE_DEATH;
     }
 
     @Override

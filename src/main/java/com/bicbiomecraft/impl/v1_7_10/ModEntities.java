@@ -1,9 +1,10 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
-import cpw.mods.fml.common.registry.EntityRegistry;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.fml.common.registry.EntityRegistry;
 
 /**
- * Registers all mod entities for Forge 1.7.10.
+ * Registers all mod entities for Forge 1.11.2.
  *
  * Consolidated from: 44 individual Entity* classes in the original
  * PoisenFox-1.7.10 source (mobs, turrets, projectiles).
@@ -11,9 +12,9 @@ import cpw.mods.fml.common.registry.EntityRegistry;
  * Entity IDs are allocated sequentially from {@link #FIRST_ENTITY_ID}.
  * The ordering is stable — do not reorder without updating world saves.
  *
- * Registration pattern (Forge 1.7.10):
- *   EntityRegistry.registerModEntity — registers the class with FML's
- *     entity network system (trackingRange, updateFreq, sendVelocityUpdates).
+ * Registration pattern (Forge 1.11.2):
+ *   EntityRegistry.registerModEntity now requires a ResourceLocation as the
+ *   first parameter (added in 1.11).
  *
  * Natural spawn weights are declared in BiomeDefinitions (monsterSpawns /
  * creatureSpawns lists) and applied by ParameterizedBiome at biome
@@ -44,6 +45,7 @@ public class ModEntities {
     private static void registerMobs() {
         // --- Hostile flying mobs ---
         EntityRegistry.registerModEntity(
+                new ResourceLocation(BicBiomeCraft.MODID, "tung_monster"),
                 EntityTungMonster.class,
                 "TungMonster",
                 nextId++,
@@ -54,6 +56,7 @@ public class ModEntities {
         );
 
         EntityRegistry.registerModEntity(
+                new ResourceLocation(BicBiomeCraft.MODID, "tung_soul_eater"),
                 EntityTungSoulEater.class,
                 "TungSoulEater",
                 nextId++,
@@ -63,6 +66,7 @@ public class ModEntities {
 
         // --- Boss (no spawn — summoned only via LegendaryForbiddenArrow) ---
         EntityRegistry.registerModEntity(
+                new ResourceLocation(BicBiomeCraft.MODID, "tung_boss"),
                 EntityTungBoss.class,
                 "TungBoss",
                 nextId++,
@@ -72,6 +76,7 @@ public class ModEntities {
 
         // --- Disguised hostile ---
         EntityRegistry.registerModEntity(
+                new ResourceLocation(BicBiomeCraft.MODID, "wonderer"),
                 EntityWonderer.class,
                 "Wonderer",
                 nextId++,
@@ -81,6 +86,7 @@ public class ModEntities {
 
         // --- Friendly ---
         EntityRegistry.registerModEntity(
+                new ResourceLocation(BicBiomeCraft.MODID, "ninja"),
                 EntityNinja.class,
                 "Ninja",
                 nextId++,
@@ -94,11 +100,12 @@ public class ModEntities {
     // -------------------------------------------------------------------------
 
     private static void registerTurrets() {
-        // Single registration — Forge 1.7.10's classMap is class→ID, so
+        // Single registration — Forge's classMap is class->ID, so
         // registering the same class 12 times just overwrites the mapping.
         // Turret variant is determined by TurretDefinition stored in NBT,
         // not by separate entity IDs.
         EntityRegistry.registerModEntity(
+                new ResourceLocation(BicBiomeCraft.MODID, "tung_turret"),
                 EntityTungTurret.class,
                 "TungTurret",
                 nextId++,
@@ -113,6 +120,7 @@ public class ModEntities {
 
     private static void registerProjectiles() {
         EntityRegistry.registerModEntity(
+                new ResourceLocation(BicBiomeCraft.MODID, "tung_fireball"),
                 EntityTungFireball.class,
                 "TungFireball",
                 nextId++,
@@ -122,7 +130,9 @@ public class ModEntities {
 
         // TODO: register ParameterizedProjectile for the remaining 14 projectile
         //   types once that class is implemented:
-        //   EntityRegistry.registerModEntity(ParameterizedProjectile.class,
+        //   EntityRegistry.registerModEntity(
+        //       new ResourceLocation(BicBiomeCraft.MODID, "parameterized_projectile"),
+        //       ParameterizedProjectile.class,
         //       "parameterized_projectile", nextId++,
         //       BicBiomeCraft.instance, 64, 3, true);
     }

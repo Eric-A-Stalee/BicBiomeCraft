@@ -3,14 +3,14 @@ package com.bicbiomecraft.impl.v1_7_10;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.ColorScheme;
 import com.bicbiomecraft.data.ZoneType;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.MathHelper;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
-import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.biome.Biome;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 
 /**
@@ -32,15 +32,15 @@ public class SubBiomeOverlay {
     @SubscribeEvent
     public void onRenderDebugText(RenderGameOverlayEvent.Text event) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.gameSettings.showDebugInfo && mc.thePlayer != null && mc.theWorld != null) {
-            EntityPlayer player = mc.thePlayer;
-            World world = mc.theWorld;
+        if (mc.gameSettings.showDebugInfo && mc.player != null && mc.world != null) {
+            EntityPlayer player = mc.player;
+            World world = mc.world;
 
-            int x = MathHelper.floor_double(player.posX);
-            int y = MathHelper.floor_double(player.posY);
-            int z = MathHelper.floor_double(player.posZ);
+            int x = MathHelper.floor(player.posX);
+            int y = MathHelper.floor(player.posY);
+            int z = MathHelper.floor(player.posZ);
 
-            BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
+            Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(x, 0, z));
 
             if (biome instanceof ParameterizedBiome) {
                 ParameterizedBiome paramBiome = (ParameterizedBiome) biome;
@@ -83,11 +83,11 @@ public class SubBiomeOverlay {
                     overlay.append(" [MOOSHROOMS]");
                 }
 
-                event.left.add(overlay.toString());
+                event.getLeft().add(overlay.toString());
 
-                float terrainHeight = BicTerrainNoise.getRootHeight(worldSeed, x, z);
-                float terrainVariation = BicTerrainNoise.getHeightVariation(worldSeed, x, z);
-                event.left.add(String.format("Terrain: h=%.2f v=%.2f", terrainHeight, terrainVariation));
+                float[] terrain = new float[2];
+                BicTerrainNoise.getTerrainValues(worldSeed, x, z, terrain);
+                event.getLeft().add(String.format("Terrain: h=%.2f v=%.2f", terrain[0], terrain[1]));
             }
         }
     }

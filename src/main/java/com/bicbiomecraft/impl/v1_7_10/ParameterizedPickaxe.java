@@ -25,6 +25,5 @@ public class ParameterizedPickaxe extends ItemPickaxe {
         String baseName = material.id().replace("bicbiome:", "");
         this.setUnlocalizedName(baseName + "_pickaxe");
         // Texture: e.g. "bicbiomecraft:harmurapick" -> assets/bicbiomecraft/textures/items/harmurapick.png
-        this.setTextureName("bicbiomecraft:" + baseName + "pick");
     }
 }

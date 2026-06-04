@@ -1,67 +1,50 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.TreeDefinition;
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.IShearable;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 /**
  * One leaf block class for all 6 tree color variants.
- * Consolidated from: TungLeaf, NetherLeaf, GlassLeaf, PurpleLeaf, WhiteLeaf, YellowLeaf
- *
- * Implements leaf behaviour by extending Block directly (matching TungLeaf in the
- * reference, which also extends Block rather than BlockLeaves) and replicating the
- * decay, drip-water particles, and shearing from that reference class.
+ * Migrated from 1.7.10 to 1.8.9: BlockPos, IBlockState, EnumParticleTypes.
  */
 public class ParameterizedLeafBlock extends Block implements IShearable {
 
     private final TreeDefinition tree;
 
-    // Reused across updateTick calls, allocated lazily — matches the
-    // field_150128_a pattern in TungLeaf.
     private int[] leafDecayCache;
 
     public ParameterizedLeafBlock(TreeDefinition tree) {
-        super(Material.leaves);
+        super(Material.LEAVES);
         this.tree = tree;
         String baseName = tree.id().replace("bicbiome:", "").replace("_tree", "");
-        this.setBlockName(baseName + "_leaf");
-        this.setStepSound(soundTypeGrass);
-
-        if (tree.isTinted()) {
-            this.setBlockTextureName("leaves_oak");
-        } else if (baseName.equals("white")) {
-            this.setBlockTextureName("bicbiomecraft:leafwhite");
-        } else {
-            this.setBlockTextureName("bicbiomecraft:" + baseName + "leaf");
-        }
+        this.setUnlocalizedName(baseName + "_leaf");
+        this.setSoundType(net.minecraft.block.SoundType.PLANT);
     }
 
     // -------------------------------------------------------------------------
-    // Tint support
+    // Tint support (called by IBlockColor registration in ClientProxy)
     // -------------------------------------------------------------------------
 
-    @Override
-    @SideOnly(Side.CLIENT)
-    public int colorMultiplier(IBlockAccess world, int x, int y, int z) {
-        if (tree.isTinted()) {
-            return tree.tintColor();
-        }
-        return 0xFFFFFF;
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
-    public int getRenderColor(int meta) {
+    /**
+     * Returns the tint color for this leaf block.
+     * Called by IBlockColor registration in ClientProxy.
+     */
+    public int getTintColor() {
         if (tree.isTinted()) {
             return tree.tintColor();
         }
@@ -73,43 +56,44 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     // -------------------------------------------------------------------------
 
     @Override
-    public boolean isOpaqueCube() {
+    public boolean isOpaqueCube(IBlockState state) {
         return false;
     }
 
     @Override
-    public boolean isLeaves(IBlockAccess world, int x, int y, int z) {
+    public boolean isLeaves(IBlockState state, IBlockAccess world, BlockPos pos) {
         return true;
     }
 
-    public boolean isShearable(ItemStack item, IBlockAccess world, int x, int y, int z) {
+    public boolean isShearable(ItemStack item, IBlockAccess world, BlockPos pos) {
         return true;
     }
 
-    public ArrayList<ItemStack> onSheared(ItemStack item, IBlockAccess world, int x, int y, int z, int fortune) {
+    public List<ItemStack> onSheared(ItemStack item, IBlockAccess world, BlockPos pos, int fortune) {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
-        drops.add(new ItemStack(this, 1, world.getBlockMetadata(x, y, z)));
+        drops.add(new ItemStack(this, 1, 0));
         return drops;
     }
 
     // -------------------------------------------------------------------------
-    // Decay — mirrors TungLeaf.updateTick / beginLeavesDecay
+    // Decay
     // -------------------------------------------------------------------------
 
     @Override
-    public void beginLeavesDecay(World world, int x, int y, int z) {
-        int meta = world.getBlockMetadata(x, y, z);
-        if ((meta & 8) == 0) {
-            world.setBlockMetadataWithNotify(x, y, z, meta | 8, 4);
-        }
+    public void beginLeavesDecay(IBlockState state, World world, BlockPos pos) {
+        // In 1.8.9, leaf decay is handled differently via BlockLeaves.
+        // Since we extend Block directly, we handle it manually.
+        // Mark the block for update to trigger decay check.
+        world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 3);
     }
 
     @Override
-    public void updateTick(World world, int x, int y, int z, Random rand) {
+    public void updateTick(World world, BlockPos pos, IBlockState state, Random rand) {
         if (world.isRemote) return;
 
-        int meta = world.getBlockMetadata(x, y, z);
-        if ((meta & 8) == 0 || (meta & 4) != 0) return;
+        int x = pos.getX();
+        int y = pos.getY();
+        int z = pos.getZ();
 
         final int reach  = 4;
         final int width  = 32;
@@ -121,18 +105,23 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
             leafDecayCache = new int[width * width * width];
         }
 
-        if (!world.checkChunksExist(x - span, y - span, z - span, x + span, y + span, z + span)) {
+        BlockPos min = pos.add(-span, -span, -span);
+        BlockPos max = pos.add(span, span, span);
+        if (!world.isAreaLoaded(min, max)) {
             return;
         }
 
+        boolean hasLog = false;
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dy = -reach; dy <= reach; dy++) {
                 for (int dz = -reach; dz <= reach; dz++) {
-                    Block b = world.getBlock(x + dx, y + dy, z + dz);
+                    BlockPos checkPos = new BlockPos(x + dx, y + dy, z + dz);
+                    Block b = world.getBlockState(checkPos).getBlock();
                     int idx = (dx + half) * area + (dy + half) * width + (dz + half);
-                    if (b.canSustainLeaves(world, x + dx, y + dy, z + dz)) {
+                    if (b.canSustainLeaves(world.getBlockState(checkPos), world, checkPos)) {
                         leafDecayCache[idx] = 0;
-                    } else if (b.isLeaves(world, x + dx, y + dy, z + dz)) {
+                        hasLog = true;
+                    } else if (b.isLeaves(world.getBlockState(checkPos), world, checkPos)) {
                         leafDecayCache[idx] = -2;
                     } else {
                         leafDecayCache[idx] = -1;
@@ -141,7 +130,13 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
             }
         }
 
-        // BFS — propagate distance from log-adjacent leaves outward
+        if (!hasLog) {
+            // No log found in range, destroy this leaf
+            this.dropBlockAsItemWithChance(world, pos, state, 1.0F, 0);
+            world.setBlockToAir(pos);
+            return;
+        }
+
         for (int dist = 1; dist <= reach; dist++) {
             for (int dx = -reach; dx <= reach; dx++) {
                 for (int dy = -reach; dy <= reach; dy++) {
@@ -161,11 +156,9 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
         }
 
         int centerVal = leafDecayCache[half * area + half * width + half];
-        if (centerVal >= 0) {
-            world.setBlockMetadataWithNotify(x, y, z, meta & -9, 4);
-        } else {
-            dropBlockAsItem(world, x, y, z, meta, 0);
-            world.setBlockToAir(x, y, z);
+        if (centerVal < 0) {
+            this.dropBlockAsItemWithChance(world, pos, state, 1.0F, 0);
+            world.setBlockToAir(pos);
         }
     }
 
@@ -178,7 +171,7 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     }
 
     // -------------------------------------------------------------------------
-    // Drop behaviour — 1-in-20 chance of dropping a sapling, matching TungLeaf
+    // Drop behaviour
     // -------------------------------------------------------------------------
 
     @Override
@@ -187,27 +180,30 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     }
 
     // -------------------------------------------------------------------------
-    // Visual — drip particles matching TungLeaf.randomDisplayTick
+    // Visual — drip particles
     // -------------------------------------------------------------------------
 
     @Override
     @SideOnly(Side.CLIENT)
-    public void randomDisplayTick(World world, int x, int y, int z, Random rand) {
-        if (world.canLightningStrikeAt(x, y + 1, z)
-                && !World.doesBlockHaveSolidTopSurface(world, x, y - 1, z)
+    public void randomDisplayTick(IBlockState state, World world, BlockPos pos, Random rand) {
+        int x = pos.getX();
+        int y = pos.getY();
+        int z = pos.getZ();
+        if (world.isRaining()
+                && !world.getBlockState(pos.down()).getMaterial().isSolid()
                 && rand.nextInt(15) == 1) {
-            world.spawnParticle("dripWater",
+            world.spawnParticle(EnumParticleTypes.DRIP_WATER,
                     x + rand.nextFloat(), y - 0.05D, z + rand.nextFloat(),
                     0.0D, 0.0D, 0.0D);
         }
         if (tree.id().contains("nether")) {
             if (rand.nextInt(4) == 0) {
-                world.spawnParticle("flame",
+                world.spawnParticle(EnumParticleTypes.FLAME,
                         x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
                         0.0D, 0.0D, 0.0D);
             }
             if (rand.nextInt(4) == 0) {
-                world.spawnParticle("smoke",
+                world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL,
                         x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
                         0.0D, 0.0D, 0.0D);
             }

@@ -8,8 +8,11 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityLargeFireball;
 import net.minecraft.init.Items;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.datasync.DataParameter;
+import net.minecraft.network.datasync.DataSerializers;
+import net.minecraft.network.datasync.EntityDataManager;
 import net.minecraft.util.DamageSource;
-import net.minecraft.util.MathHelper;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 
 /**
@@ -24,8 +27,9 @@ import net.minecraft.world.World;
  */
 public class EntityTungSoulEater extends EntityMob {
 
-    // DataWatcher slot for charge state (0=idle, 1=charging/firing)
-    private static final int DW_CHARGE = 17;
+    // DataParameter for charge state (0=idle, 1=charging/firing)
+    private static final DataParameter<Byte> DW_CHARGE =
+        EntityDataManager.createKey(EntityTungSoulEater.class, DataSerializers.BYTE);
 
     /** Ticks counted since last attack began.  -1 = on cooldown. */
     private int attackTimer = 0;
@@ -42,7 +46,7 @@ public class EntityTungSoulEater extends EntityMob {
         this.isImmuneToFire = true;
 
         // Target tasks only — movement is handled manually in onLivingUpdate.
-        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, 0, true));
+        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, true));
     }
 
     // -------------------------------------------------------------------------
@@ -52,8 +56,8 @@ public class EntityTungSoulEater extends EntityMob {
     @Override
     protected void entityInit() {
         super.entityInit();
-        // Byte 17: 0 = idle, 1 = charging
-        this.dataWatcher.addObject(DW_CHARGE, (byte) 0);
+        // Byte: 0 = idle, 1 = charging
+        this.dataManager.register(DW_CHARGE, Byte.valueOf((byte) 0));
     }
 
     // -------------------------------------------------------------------------
@@ -63,16 +67,11 @@ public class EntityTungSoulEater extends EntityMob {
     @Override
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
-        this.getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(50.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.8D);
-        this.getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(64.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(50.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(0.8D);
+        this.getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE).setBaseValue(64.0D);
     }
 
-    // Required in 1.7.10 to enable the EntityAI task system
-    @Override
-    protected boolean isAIEnabled() {
-        return true;
-    }
 
     // -------------------------------------------------------------------------
     // Flying movement + attack logic
@@ -82,7 +81,7 @@ public class EntityTungSoulEater extends EntityMob {
     public void onLivingUpdate() {
         super.onLivingUpdate();
 
-        if (this.worldObj.isRemote) {
+        if (this.world.isRemote) {
             return;
         }
 
@@ -99,7 +98,7 @@ public class EntityTungSoulEater extends EntityMob {
         double dx = targetX - this.posX;
         double dy = targetY - this.posY;
         double dz = targetZ - this.posZ;
-        double dist = MathHelper.sqrt_double(dx * dx + dy * dy + dz * dz);
+        double dist = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist > 1.0D) {
             this.motionX += (dx / dist) * 0.1D;
             this.motionY += (dy / dist) * 0.1D;
@@ -114,7 +113,7 @@ public class EntityTungSoulEater extends EntityMob {
         EntityLivingBase target = this.getAttackTarget();
         if (target == null) {
             // Also scan for nearest player if formal target not set
-            target = this.worldObj.getClosestPlayerToEntity(this, 64.0D);
+            target = this.world.getClosestPlayerToEntity(this, 64.0D);
         }
 
         if (attackCooldown > 0) {
@@ -148,23 +147,23 @@ public class EntityTungSoulEater extends EntityMob {
         // Flying mob — no gravity, no ground friction.
         // Movement is handled by motionX/Y/Z set in onLivingUpdate.
         this.fallDistance = 0.0F;
-        this.moveEntity(this.motionX, this.motionY, this.motionZ);
+        this.move(net.minecraft.entity.MoverType.SELF, this.motionX, this.motionY, this.motionZ);
     }
 
     private void fireAtTarget(EntityLivingBase target) {
         double dx = target.posX - this.posX;
-        double dy = target.boundingBox.minY + (double)(target.height / 2.0F) - (this.posY + (double)(this.height / 2.0F));
+        double dy = target.getEntityBoundingBox().minY + (double)(target.height / 2.0F) - (this.posY + (double)(this.height / 2.0F));
         double dz = target.posZ - this.posZ;
-        double speed = MathHelper.sqrt_double(dx * dx + dy * dy + dz * dz);
+        double speed = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
 
         EntityLargeFireball fireball = new EntityLargeFireball(
-                this.worldObj, this,
+                this.world, this,
                 dx / speed, dy / speed, dz / speed);
         fireball.posX = this.posX + (dx / speed);
         fireball.posY = this.posY + (double)(this.height / 2.0F) + 1.0D;
         fireball.posZ = this.posZ + (dz / speed);
-        this.worldObj.spawnEntityInWorld(fireball);
-        this.playSound("mob.ghast.fireball", 1.0F, this.rand.nextFloat() * 0.2F + 0.85F);
+        this.world.spawnEntity(fireball);
+        this.playSound(net.minecraft.init.SoundEvents.ENTITY_GHAST_SHOOT, 1.0F, this.rand.nextFloat() * 0.2F + 0.85F);
     }
 
     // -------------------------------------------------------------------------
@@ -172,12 +171,12 @@ public class EntityTungSoulEater extends EntityMob {
     // -------------------------------------------------------------------------
 
     private void setChargeState(boolean charging) {
-        this.dataWatcher.updateObject(DW_CHARGE, (byte)(charging ? 1 : 0));
+        this.dataManager.set(DW_CHARGE, Byte.valueOf((byte)(charging ? 1 : 0)));
     }
 
     /** Client-side helper for the renderer to choose the right texture. */
     public boolean isCharging() {
-        return this.dataWatcher.getWatchableObjectByte(DW_CHARGE) == 1;
+        return this.dataManager.get(DW_CHARGE).byteValue() == 1;
     }
 
     // -------------------------------------------------------------------------
@@ -191,14 +190,14 @@ public class EntityTungSoulEater extends EntityMob {
             this.dropItem(chops, 1 + this.rand.nextInt(2));
         }
         if (recentlyHit) {
-            this.dropItem(Items.arrow, 1 + this.rand.nextInt(1 + looting));
+            this.dropItem(Items.ARROW, 1 + this.rand.nextInt(1 + looting));
         }
     }
 
     @Override
     protected net.minecraft.item.Item getDropItem() {
         net.minecraft.item.Item chops = ModItems.get("tung_chops");
-        return chops != null ? chops : Items.rotten_flesh;
+        return chops != null ? chops : Items.ROTTEN_FLESH;
     }
 
     // -------------------------------------------------------------------------
@@ -206,18 +205,18 @@ public class EntityTungSoulEater extends EntityMob {
     // -------------------------------------------------------------------------
 
     @Override
-    protected String getLivingSound() {
-        return "mob.ghast.moan";
+    protected net.minecraft.util.SoundEvent getAmbientSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_GHAST_AMBIENT;
     }
 
     @Override
-    protected String getHurtSound() {
-        return "mob.ghast.scream";
+    protected net.minecraft.util.SoundEvent getHurtSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_GHAST_SCREAM;
     }
 
     @Override
-    protected String getDeathSound() {
-        return "mob.ghast.death";
+    protected net.minecraft.util.SoundEvent getDeathSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_GHAST_DEATH;
     }
 
     @Override
