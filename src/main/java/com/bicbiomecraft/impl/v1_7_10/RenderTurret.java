@@ -2,14 +2,14 @@ package com.bicbiomecraft.impl.v1_7_10;
 
 import net.minecraft.client.renderer.entity.RenderLiving;
 import net.minecraft.client.renderer.entity.RenderManager;
-import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.util.ResourceLocation;
 
 /**
  * Renderer for all turret variants.
- * Migrated to 1.8.9: RenderLiving requires RenderManager.
+ * Migrated to 1.9.4: RenderLiving is generic; parameterized on EntityLiving.
  */
-public class RenderTurret extends RenderLiving {
+public class RenderTurret extends RenderLiving<EntityLiving> {
 
     private static final ResourceLocation TEXTURE_NORMAL =
         new ResourceLocation("bicbiomecraft", "textures/entity/turret.png");
@@ -25,7 +25,7 @@ public class RenderTurret extends RenderLiving {
     }
 
     @Override
-    protected ResourceLocation getEntityTexture(Entity entity) {
+    protected ResourceLocation getEntityTexture(EntityLiving entity) {
         if (entity instanceof EntityTungTurret) {
             EntityTungTurret turret = (EntityTungTurret) entity;
             if (turret.getDefinition() != null) {

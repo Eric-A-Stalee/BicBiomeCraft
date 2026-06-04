@@ -1,0 +1,8 @@
+{
+    "variants": {
+        "axis=y":    { "model": "bicbiomecraft:blue_log" },
+        "axis=z":    { "model": "bicbiomecraft:blue_log", "x": 90 },
+        "axis=x":    { "model": "bicbiomecraft:blue_log", "x": 90, "y": 90 },
+        "axis=none": { "model": "bicbiomecraft:blue_log" }
+    }
+}

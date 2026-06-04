@@ -132,13 +132,22 @@ public class ZoneStorage extends WorldSavedData {
      * @return the assigned ZoneType for this chunk
      */
     public ZoneType getOrAssignZone(World world, int chunkX, int chunkZ, BiomeType archetype) {
-        // Already assigned?
         ZoneType existing = getZone(chunkX, chunkZ);
         if (existing != null) {
             return existing;
         }
 
-        // Not yet assigned -- use Voronoi as the initial seed/suggestion
+        // On the client, don't flood-fill — just return Voronoi as a temporary
+        // placeholder. The server's authoritative zone will arrive via sync packet
+        // and trigger a chunk re-render. Client flood-fill was producing different
+        // results than the server (different biome map state), causing zone desync.
+        if (world.isRemote) {
+            int blockX = chunkX * 16 + 8;
+            int blockZ = chunkZ * 16 + 8;
+            return ZoneResolver.getZone(world.getSeed(), blockX, blockZ, archetype);
+        }
+
+        // Server: use Voronoi as initial seed, then flood-fill for coherence
         int blockX = chunkX * 16 + 8;
         int blockZ = chunkZ * 16 + 8;
         ZoneType zone = ZoneResolver.getZone(world.getSeed(), blockX, blockZ, archetype);

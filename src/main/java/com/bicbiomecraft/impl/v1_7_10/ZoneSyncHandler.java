@@ -34,7 +34,14 @@ public class ZoneSyncHandler implements IMessageHandler<ZoneSyncMessage, IMessag
                 if (world != null) {
                     ZoneType zone = values[msg.zoneOrdinal];
                     ZoneStorage storage = ZoneStorage.get(world);
+                    ZoneType prev = storage.getZone(msg.chunkX, msg.chunkZ);
                     storage.setZone(msg.chunkX, msg.chunkZ, zone);
+                    if (prev != zone) {
+                        int bx = msg.chunkX * 16;
+                        int bz = msg.chunkZ * 16;
+                        Minecraft.getMinecraft().renderGlobal.markBlockRangeForRenderUpdate(
+                            bx, 0, bz, bx + 15, 255, bz + 15);
+                    }
                 }
             }
         });
