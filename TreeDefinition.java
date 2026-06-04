@@ -14,6 +14,7 @@ public final class TreeDefinition {
     private final TreeShape shape;
     private final boolean hasVines;
     private final float branchChance;
+    private final int tintColor;
 
     public TreeDefinition(
             String id,
@@ -29,6 +30,26 @@ public final class TreeDefinition {
             TreeShape shape,
             boolean hasVines,
             float branchChance) {
+        this(id, displayName, consolidatedFrom, logBlockId, leafBlockId,
+             saplingId, hugeSaplingId, minHeight, maxHeight, leafRadius,
+             shape, hasVines, branchChance, 0);
+    }
+
+    public TreeDefinition(
+            String id,
+            String displayName,
+            String[] consolidatedFrom,
+            String logBlockId,
+            String leafBlockId,
+            String saplingId,
+            String hugeSaplingId,
+            int minHeight,
+            int maxHeight,
+            int leafRadius,
+            TreeShape shape,
+            boolean hasVines,
+            float branchChance,
+            int tintColor) {
         this.id = id;
         this.displayName = displayName;
         this.consolidatedFrom = consolidatedFrom;
@@ -42,6 +63,7 @@ public final class TreeDefinition {
         this.shape = shape;
         this.hasVines = hasVines;
         this.branchChance = branchChance;
+        this.tintColor = tintColor;
     }
 
     public String id() { return id; }
@@ -57,4 +79,10 @@ public final class TreeDefinition {
     public TreeShape shape() { return shape; }
     public boolean hasVines() { return hasVines; }
     public float branchChance() { return branchChance; }
+
+    /** RGB tint applied via colorMultiplier. 0 = no tint (use custom texture). */
+    public int tintColor() { return tintColor; }
+
+    /** Whether this tree uses vanilla textures with a color tint instead of custom textures. */
+    public boolean isTinted() { return tintColor != 0; }
 }
