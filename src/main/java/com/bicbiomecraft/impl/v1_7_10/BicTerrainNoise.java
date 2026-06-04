@@ -55,28 +55,26 @@ public final class BicTerrainNoise {
     private BicTerrainNoise() {}
 
     /**
-     * Get the effective rootHeight for a given world position.
-     * Smoothly interpolates between terrain profiles based on noise.
+     * Get both rootHeight and heightVariation for a given world position in one
+     * noise sample. Callers that need both values should use this to avoid
+     * redundant noise computation.
      *
      * @param worldSeed The world seed for determinism
      * @param blockX    World X coordinate (block-level)
      * @param blockZ    World Z coordinate (block-level)
-     * @return rootHeight value to use for terrain generation at this position
+     * @param out       float[2] buffer — [0] = rootHeight, [1] = heightVariation
      */
+    public static void getTerrainValues(long worldSeed, int blockX, int blockZ, float[] out) {
+        float noise = sampleTerrainNoise(worldSeed, blockX, blockZ);
+        out[0] = interpolateProfile(noise, BASE_HEIGHTS);
+        out[1] = interpolateProfile(noise, HEIGHT_VARIATIONS);
+    }
+
     public static float getRootHeight(long worldSeed, int blockX, int blockZ) {
         float noise = sampleTerrainNoise(worldSeed, blockX, blockZ);
         return interpolateProfile(noise, BASE_HEIGHTS);
     }
 
-    /**
-     * Get the effective heightVariation for a given world position.
-     * Smoothly interpolates between terrain profiles based on noise.
-     *
-     * @param worldSeed The world seed for determinism
-     * @param blockX    World X coordinate (block-level)
-     * @param blockZ    World Z coordinate (block-level)
-     * @return heightVariation value to use for terrain generation at this position
-     */
     public static float getHeightVariation(long worldSeed, int blockX, int blockZ) {
         float noise = sampleTerrainNoise(worldSeed, blockX, blockZ);
         return interpolateProfile(noise, HEIGHT_VARIATIONS);

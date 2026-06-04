@@ -20,11 +20,10 @@ public class ParameterizedAxe extends ItemAxe {
             material.miningSpeed(),
             material.attackDamage(),
             material.enchantability()
-        ));
+        ), material.attackDamage() + 4.0F, -3.1F);
         this.material = material;
         String baseName = material.id().replace("bicbiome:", "");
         this.setUnlocalizedName(baseName + "_axe");
         // Texture: e.g. "bicbiomecraft:harmuraaxe" -> assets/bicbiomecraft/textures/items/harmuraaxe.png
-        this.setTextureName("bicbiomecraft:" + baseName + "axe");
     }
 }

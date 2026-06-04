@@ -31,7 +31,6 @@ public class ParameterizedSword extends ItemSword {
         String baseName = material.id().replace("bicbiome:", "");
         this.setUnlocalizedName(baseName + "_sword");
         // Texture: e.g. "bicbiomecraft:harmurasword" -> assets/bicbiomecraft/textures/items/harmurasword.png
-        this.setTextureName("bicbiomecraft:" + baseName + "sword");
     }
 
     @Override
@@ -47,7 +46,7 @@ public class ParameterizedSword extends ItemSword {
                 target.setFire(5);
                 break;
             case WITHER:
-                target.addPotionEffect(new PotionEffect(Potion.wither.id, 100, 1));
+                target.addPotionEffect(new PotionEffect(net.minecraft.init.MobEffects.WITHER, 100, 1));
                 break;
             default:
                 break;

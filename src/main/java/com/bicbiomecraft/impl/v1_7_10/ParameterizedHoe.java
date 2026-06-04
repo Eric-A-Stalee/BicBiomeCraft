@@ -25,6 +25,5 @@ public class ParameterizedHoe extends ItemHoe {
         String baseName = material.id().replace("bicbiome:", "");
         this.setUnlocalizedName(baseName + "_hoe");
         // Texture: e.g. "bicbiomecraft:harmurahoe" -> assets/bicbiomecraft/textures/items/harmurahoe.png
-        this.setTextureName("bicbiomecraft:" + baseName + "hoe");
     }
 }
