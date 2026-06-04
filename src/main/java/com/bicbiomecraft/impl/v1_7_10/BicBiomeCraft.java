@@ -73,9 +73,10 @@ public class BicBiomeCraft {
         // within our biomes, enabling position-dependent mob variation.
         MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
 
-        // Register zone sync handler — pushes server zone data to clients
-        // when chunks are sent, so the F3 overlay shows correct zone names.
-        MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
+        // Register zone sync handler — polls server ZoneStorage each tick
+        // and pushes unsent zones to nearby players. Uses FML bus because
+        // TickEvent.PlayerTickEvent is an FML event, not a Forge event.
+        FMLCommonHandler.instance().bus().register(new ZoneSyncEventHandler());
 
         // Register F3 debug overlay on the client side.
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {

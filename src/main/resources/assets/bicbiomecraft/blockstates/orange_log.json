@@ -1,10 +1,8 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:orange_log"
-        },
-        "inventory": {
-            "model": "bicbiomecraft:orange_log"
-        }
+        "axis=y":    { "model": "bicbiomecraft:orange_log" },
+        "axis=z":    { "model": "bicbiomecraft:orange_log", "x": 90 },
+        "axis=x":    { "model": "bicbiomecraft:orange_log", "x": 90, "y": 90 },
+        "axis=none": { "model": "bicbiomecraft:orange_log" }
     }
 }

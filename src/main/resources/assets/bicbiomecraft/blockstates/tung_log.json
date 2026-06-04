@@ -1,10 +1,8 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:tung_log"
-        },
-        "inventory": {
-            "model": "bicbiomecraft:tung_log"
-        }
+        "axis=y":    { "model": "bicbiomecraft:tung_log" },
+        "axis=z":    { "model": "bicbiomecraft:tung_log", "x": 90 },
+        "axis=x":    { "model": "bicbiomecraft:tung_log", "x": 90, "y": 90 },
+        "axis=none": { "model": "bicbiomecraft:tung_log" }
     }
 }

@@ -515,6 +515,32 @@ public class ParameterizedBiome extends BiomeGenBase {
     }
 
     /**
+     * Maps the ChromaticColorProvider's palette index at a position to a tree family.
+     * Palette: 0=SkyBlue, 1=Green, 2=Red, 3=Yellow, 4=Orange, 5=Purple,
+     *          6=Lime, 7=Teal, 8=Violet, 9=Copper
+     */
+    private static final String[] CHROMATIC_TREE_FAMILIES = {
+        "blue",    // 0: Sky Blue
+        "green",   // 1: Green
+        "red",     // 2: Red
+        "yellow",  // 3: Yellow
+        "orange",  // 4: Orange
+        "purple",  // 5: Purple
+        "green",   // 6: Lime -> green
+        "tung",    // 7: Teal -> tung (no teal tree)
+        "purple",  // 8: Violet -> purple
+        "orange",  // 9: Copper -> orange
+    };
+
+    private static String getChromaticTreeFamily(long worldSeed, int x, int z) {
+        int index = CHROMATIC_PROVIDER.getPaletteIndex(worldSeed, x, z);
+        if (index >= 0 && index < CHROMATIC_TREE_FAMILIES.length) {
+            return CHROMATIC_TREE_FAMILIES[index];
+        }
+        return "tung";
+    }
+
+    /**
      * Extracts the color family from the definition's treeGeneratorId.
      * Returns null if treeGeneratorId is not set, or the family name
      * ("nether", "glass", "purple", "white", "yellow", "tung").
@@ -612,6 +638,18 @@ public class ParameterizedBiome extends BiomeGenBase {
             TreeDefinition colorSource = getTreeDefForFamily(defFamily);
             return combineShapeAndColor(baseShape, colorSource);
         }
+
+        // CHROMATIC biomes in TUNG zones: tree color follows the chromatic
+        // gradient so trees visually match the surrounding grass color.
+        if (definition.colorScheme() == ColorScheme.CHROMATIC) {
+            String chromaticFamily = getChromaticTreeFamily(worldSeed, x, z);
+            if (chromaticFamily != null && !"tung".equals(chromaticFamily)) {
+                TreeDefinition baseShape = getArchetypeBaseTree();
+                TreeDefinition colorSource = getTreeDefForFamily(chromaticFamily);
+                return combineShapeAndColor(baseShape, colorSource);
+            }
+        }
+
         return getArchetypeBaseTree();
     }
 
