@@ -5,6 +5,7 @@ import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.monster.EntityGhast;
 import net.minecraft.entity.monster.EntityMagmaCube;
+import net.minecraft.entity.monster.EntityPigZombie;
 import net.minecraft.entity.passive.EntityMooshroom;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
@@ -59,6 +60,12 @@ public class SubBiomeSpawnHandler {
             return;
         }
 
+        // Nether mobs: only in NETHER/NETHER_HYBRID zones
+        if (isNetherMob(event.entity) && !zone.spawnsNetherMobs()) {
+            event.setResult(Event.Result.DENY);
+            return;
+        }
+
         // Mooshrooms: only allowed in MUSHROOM and MUSHROOM_HYBRID zones
         // (they are added to the creature spawn list for all zone-variation biomes,
         // but must be filtered here so they don't appear in non-mushroom zones)
@@ -73,6 +80,11 @@ public class SubBiomeSpawnHandler {
         // - NETHER_HYBRID: both overworld and nether mobs
         // - CRYSTAL_HYBRID/MUSHROOM_HYBRID: normal hostile spawns (not peaceful)
         // - TUNG/PURPLE/WHITE/YELLOW/GLASS: normal overworld spawns
+    }
+
+    private static boolean isNetherMob(net.minecraft.entity.Entity entity) {
+        return entity instanceof EntityPigZombie
+            || entity instanceof EntityMagmaCube;
     }
 
     /**
