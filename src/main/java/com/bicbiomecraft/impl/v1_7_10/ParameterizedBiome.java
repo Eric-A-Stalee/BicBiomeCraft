@@ -553,39 +553,27 @@ public class ParameterizedBiome extends BiomeGenBase {
      * Returns the base tree definition appropriate for this biome's archetype.
      * This controls tree SHAPE and SIZE independent of color — swamps get short
      * vine-draped trees, mountains get stunted alpine trees, jungles get tall trees, etc.
+     *
+     * Looks up the TreeDefinition by the baseTreeId stored on the BiomeType enum.
      */
     private TreeDefinition getArchetypeBaseTree() {
-        BiomeType archetype = definition.type();
-        switch (archetype) {
-            case SWAMP:
-                return TreeDefinitions.TUNG_SWAMP;
-            case MOUNTAIN:
-            case DESERT_MOUNTAIN:
-            case HILLS:
-                return TreeDefinitions.TUNG_ALPINE;
-            case JUNGLE:
-            case MEGA_JUNGLE:
-            case ALL_TREES:
-                return TreeDefinitions.TUNG_JUNGLE;
-            case SAVANNA:
-            case WASTELAND:
-            case DEATH:
-                return TreeDefinitions.TUNG_SPARSE;
-            case MEADOW:
-                return TreeDefinitions.TUNG_SPARSE;
-            case GEOMETRIC_PILLAR:
-                return TreeDefinitions.TUNG_PILLAR;
-            case GEOMETRIC_TRIANGLE:
-                return TreeDefinitions.TUNG_TRIANGLE;
-            case GRASSLAND:
-            case FOREST:
-            case RAINFOREST:
-            case ISLAND:
-            case GLACIER:
-            case WINTER:
-            default:
-                return TreeDefinitions.TUNG_NORMAL;
+        String treeId = definition.type().baseTreeId();
+        return resolveTreeDefinition(treeId);
+    }
+
+    /**
+     * Resolves a TreeDefinition by its id string. Scans TreeDefinitions.ALL for a match.
+     * Falls back to TUNG_NORMAL if no match is found.
+     */
+    private static TreeDefinition resolveTreeDefinition(String id) {
+        if (id != null) {
+            for (TreeDefinition def : TreeDefinitions.ALL) {
+                if (id.equals(def.id())) {
+                    return def;
+                }
+            }
         }
+        return TreeDefinitions.TUNG_NORMAL;
     }
 
     /**
@@ -751,7 +739,7 @@ public class ParameterizedBiome extends BiomeGenBase {
                     // Jungle/mega_jungle: 1 in 5 trees is huge
                     // Forest/rainforest: 1 in 15 trees is huge
                     // Other archetypes: no huge trees
-                    int hugeChance = getHugeTreeChance(archetype);
+                    int hugeChance = archetype.hugeTreeChance();
                     if (hugeChance > 0 && random.nextInt(hugeChance) == 0) {
                         TreeDefinition hugeDef = getHugeVariant(treeDef);
                         if (hugeDef != null) {
@@ -1032,35 +1020,7 @@ public class ParameterizedBiome extends BiomeGenBase {
         }
     }
 
-    /**
-     * Returns the 1-in-N chance for a huge tree variant based on archetype.
-     * Returns 0 to disable huge trees entirely for that archetype.
-     */
-    private static int getHugeTreeChance(BiomeType archetype) {
-        switch (archetype) {
-            case JUNGLE:
-            case MEGA_JUNGLE:
-            case ALL_TREES:
-                return 5;   // 1 in 5 trees is huge
-            case FOREST:
-            case RAINFOREST:
-                return 15;  // 1 in 15 trees is huge
-            case SWAMP:
-            case MOUNTAIN:
-            case DESERT_MOUNTAIN:
-            case HILLS:
-            case GRASSLAND:
-            case MEADOW:
-            case SAVANNA:
-            case WASTELAND:
-            case DEATH:
-            case ISLAND:
-            case GLACIER:
-            case WINTER:
-            default:
-                return 0;   // no huge trees
-        }
-    }
+    // Huge tree chance is now a field on BiomeType — accessed via archetype.hugeTreeChance()
 
     /**
      * Given a NORMAL-shape tree definition, returns the HUGE variant of the same color.

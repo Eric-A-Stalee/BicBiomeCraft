@@ -141,7 +141,7 @@ public class ModBiomes {
             ALL_BIOMES.add(baseBiome);
 
             BiomeManager.BiomeType managerType = mapToManagerType(def.type());
-            int baseWeight = getBaseWeight(def.type());
+            int baseWeight = def.type().generationWeight();
             BiomeManager.addBiome(managerType, new BiomeManager.BiomeEntry(baseBiome, baseWeight));
 
             REGISTRY.put(def.id(), baseBiome);
@@ -156,7 +156,7 @@ public class ModBiomes {
                     continue;
                 }
 
-                TerrainProfile hillsProfile = getHillsProfileForArchetype(def.type());
+                TerrainProfile hillsProfile = def.type().hillsProfile();
                 ParameterizedBiome hillsBiome = new ParameterizedBiome(nextId++, def, hillsProfile);
                 ALL_BIOMES.add(hillsBiome);
 
@@ -311,48 +311,17 @@ public class ModBiomes {
     // -------------------------------------------------------------------------
 
     /**
-     * Returns the appropriate hills terrain profile for a given biome archetype.
-     * Prevents terrain mismatches like swamps with massive cliffs.
-     */
-    private static TerrainProfile getHillsProfileForArchetype(BiomeType type) {
-        switch (type) {
-            case SWAMP:
-            case ISLAND:
-                // Swamps and islands need gentle rolling — no cliffs
-                return TerrainProfile.HILLS_GENTLE;
-            case MOUNTAIN:
-            case DESERT_MOUNTAIN:
-            case DEATH:
-                // Mountains and death biomes get dramatic terrain
-                return TerrainProfile.HILLS_DRAMATIC;
-            case JUNGLE:
-            case MEGA_JUNGLE:
-            case RAINFOREST:
-            case ALL_TREES:
-                // Jungle-family gets moderate hills
-                return TerrainProfile.HILLS_JUNGLE;
-            case GRASSLAND:
-            case FOREST:
-            case MEADOW:
-            case SAVANNA:
-            case HILLS:
-            case WASTELAND:
-            case GLACIER:
-            case WINTER:
-                // Standard biomes get moderate hills
-                return TerrainProfile.HILLS_MODERATE;
-            default:
-                // Fallback — original hills profile
-                return TerrainProfile.HILLS;
-        }
-    }
-
-    /**
      * Determines whether a definition should get a hills variant registered.
-     * A definition supports hills if its terrainProfileIds array includes "hills".
-     * Geometric biomes (Pillar/Triangle) only list "surface" and are kept flat.
+     * Uses BiomeType.hillsProfile() — if it returns non-null AND the definition's
+     * terrainProfileIds include "hills", a hills variant is registered.
+     * Geometric biomes (Pillar/Triangle) have null hillsProfile and are kept flat.
      */
     private static boolean supportsHillsVariant(BiomeDefinition def) {
+        // Archetype must have a hills profile defined
+        if (def.type().hillsProfile() == null) {
+            return false;
+        }
+        // Definition must also declare hills support in its terrain profile list
         String[] profiles = def.terrainProfileIds();
         if (profiles == null || profiles.length == 0) {
             return false;
@@ -366,85 +335,15 @@ public class ModBiomes {
     }
 
     /**
-     * Map our BiomeType archetypes to Forge's BiomeManager.BiomeType categories
-     * for world generation placement.
-     *
-     * Climate zone assignments:
-     *   WARM:   Jungle, MegaJungle, Rainforest, AllTrees, Swamp, Island
-     *           (tropical/warm biomes — vanilla Swampland is in WARM)
-     *   COOL:   Grassland, Forest, Hills, Mountain, Meadow,
-     *           GeometricPillar, GeometricTriangle (temperate)
-     *   ICY:    Glacier, Winter (cold/snowy)
-     *   DESERT: Savanna, Wasteland, Death (hot/dry/barren)
+     * Maps a BiomeType's climate category string to Forge's BiomeManager.BiomeType.
+     * Climate categories are defined as data on each BiomeType enum constant.
      */
     private static BiomeManager.BiomeType mapToManagerType(BiomeType type) {
-        switch (type) {
-            case JUNGLE:
-            case MEGA_JUNGLE:
-            case RAINFOREST:
-            case ALL_TREES:
-            case SWAMP:
-            case ISLAND:
-                return BiomeManager.BiomeType.WARM;
-            case GLACIER:
-            case WINTER:
-                return BiomeManager.BiomeType.ICY;
-            case SAVANNA:
-            case WASTELAND:
-            case DEATH:
-            case DESERT_MOUNTAIN:
-                return BiomeManager.BiomeType.DESERT;
-            default:
-                // COOL: grassland, forest, hills, mountain,
-                //       meadow, geometric_pillar, geometric_triangle
-                return BiomeManager.BiomeType.COOL;
-        }
-    }
-
-    /**
-     * Returns the base generation weight for a given biome archetype.
-     *
-     * Weights are tuned so that our total weight per climate category approximately
-     * matches the reduced vanilla total (after rebalanceVanillaBiomes() cuts vanilla
-     * weights by 40%), producing a ~50/50 vanilla/modded distribution.
-     *
-     * See the weight distribution table in the constants section above for the full
-     * breakdown per category.
-     */
-    private static int getBaseWeight(BiomeType type) {
-        switch (type) {
-            // --- WARM pool (vanilla reduced to 36) — our target: ~35 ---
-            // Jungle-family reduced from 8 each to avoid jungle domination.
-            // Swamp and Island moved here from COOL (vanilla Swampland is WARM).
-            case JUNGLE:        return 4;   // tropical, reduced from 8
-            case MEGA_JUNGLE:   return 4;   // tropical, reduced from 8
-            case RAINFOREST:    return 2;   // similar to jungle, rare
-            case ALL_TREES:     return 3;   // extremely dense wilds, rare
-            case SWAMP:         return 4;   // warm/wet (vanilla Swampland is WARM)
-            case ISLAND:        return 3;   // tropical island
-
-            // --- COOL pool (vanilla reduced to 24) — our target: ~20 ---
-            case GRASSLAND:     return 2;   // overlaps Plains
-            case FOREST:        return 3;   // overlaps Forest/BirchForest/RoofedForest
-            case HILLS:         return 2;   // overlaps ExtremeHills
-            case MOUNTAIN:      return 2;   // overlaps ExtremeHills
-            case MEADOW:        return 3;   // unique lush variety
-            // Geometric: rare exotic, no hills variant
-            case GEOMETRIC_PILLAR:   return 2;
-            case GEOMETRIC_TRIANGLE: return 2;
-
-            // --- ICY pool (vanilla reduced to 24) — our target: ~24 ---
-            case GLACIER:       return 8;   // overlaps IcePlains
-            case WINTER:        return 8;   // overlaps ColdTaiga
-
-            // --- DESERT pool (vanilla reduced to 36) — our target: ~36 ---
-            case SAVANNA:       return 8;   // overlaps vanilla Savanna
-            case WASTELAND:     return 10;  // unique signature barren content
-            case DEATH:         return 6;   // unique nether-surface, rare
-            case DESERT_MOUNTAIN: return 4; // desert variant of mountain
-
-            default:            return 3;
-        }
+        String climate = type.climateCategory();
+        if ("warm".equals(climate))   return BiomeManager.BiomeType.WARM;
+        if ("icy".equals(climate))    return BiomeManager.BiomeType.ICY;
+        if ("desert".equals(climate)) return BiomeManager.BiomeType.DESERT;
+        return BiomeManager.BiomeType.COOL;
     }
 
     /**
