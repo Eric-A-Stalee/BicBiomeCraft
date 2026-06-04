@@ -1,5 +1,8 @@
 package com.bicbiomecraft.data;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * All 6 tree color variants consolidated from the original mod's individual WorldGen classes.
  *
@@ -269,4 +272,15 @@ public final class TreeDefinitions {
         ORANGE_NORMAL,
         RED_NORMAL
     };
+
+    private static final Map<String, TreeDefinition> BY_ID = new HashMap<String, TreeDefinition>();
+    static {
+        for (TreeDefinition def : ALL) {
+            BY_ID.put(def.id(), def);
+        }
+    }
+
+    public static TreeDefinition byId(String id) {
+        return BY_ID.get(id);
+    }
 }

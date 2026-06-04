@@ -15,43 +15,47 @@ package com.bicbiomecraft.data;
  *   generationWeight  — base weight for BiomeManager registration
  *   hugeTreeChance    — 1-in-N chance per tree, 0 = disabled
  *   baseTreeId        — TreeDefinition id for archetype-appropriate tree shape
+ *   baseProfile       — TerrainProfile for the base (flat) variant
  *   hillsProfile      — TerrainProfile for the hills variant (null = no hills)
  *   zoneWeights       — zone type distribution table (from ZoneWeightTables)
  */
 public enum BiomeType {
-    GRASSLAND      ("cool",   2,  0, "bicbiome:tung_tree",          TerrainProfile.HILLS_MODERATE, ZoneWeightTables.TUNG_DOMINANT),
-    FOREST         ("cool",   3, 15, "bicbiome:tung_tree",          TerrainProfile.HILLS_MODERATE, ZoneWeightTables.FOREST),
-    JUNGLE         ("warm",   4,  0, "bicbiome:tung_jungle_tree",   TerrainProfile.HILLS_JUNGLE,   ZoneWeightTables.TUNG_DOMINANT),
-    MEGA_JUNGLE    ("warm",   4,  5, "bicbiome:tung_jungle_tree",   TerrainProfile.HILLS_JUNGLE,   ZoneWeightTables.MEGA_JUNGLE),
-    SWAMP          ("warm",   4,  0, "bicbiome:tung_swamp_tree",    TerrainProfile.HILLS_GENTLE,   ZoneWeightTables.SWAMP),
-    HILLS          ("cool",   2,  0, "bicbiome:tung_alpine_tree",   TerrainProfile.HILLS_MODERATE, ZoneWeightTables.TUNG_DOMINANT),
-    MOUNTAIN       ("cool",   2,  0, "bicbiome:tung_alpine_tree",   TerrainProfile.HILLS_DRAMATIC, ZoneWeightTables.TUNG_DOMINANT),
-    DESERT_MOUNTAIN("desert", 4,  0, "bicbiome:tung_alpine_tree",   TerrainProfile.HILLS_DRAMATIC, ZoneWeightTables.DESERT_MOUNTAIN),
-    GEOMETRIC_PILLAR  ("cool", 2, 0, "bicbiome:tung_pillar_tree",   null,                          ZoneWeightTables.GEOMETRIC_PILLAR),
-    GEOMETRIC_TRIANGLE("cool", 2, 0, "bicbiome:tung_triangle_tree", null,                          ZoneWeightTables.GEOMETRIC_TRIANGLE),
-    DEATH          ("desert", 1,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.HILLS_DRAMATIC, ZoneWeightTables.DEATH),
-    ISLAND         ("warm",   3,  0, "bicbiome:tung_tree",          TerrainProfile.HILLS_GENTLE,   ZoneWeightTables.TUNG_DOMINANT),
-    MEADOW         ("cool",   3,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.HILLS_MODERATE, ZoneWeightTables.TUNG_DOMINANT),
-    SAVANNA        ("desert", 8,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.HILLS_MODERATE, ZoneWeightTables.TUNG_DOMINANT),
-    WASTELAND      ("desert",10,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.HILLS_MODERATE, ZoneWeightTables.WASTELAND),
-    GLACIER        ("icy",    8,  0, "bicbiome:tung_tree",          TerrainProfile.HILLS_MODERATE, ZoneWeightTables.GLACIER),
-    RAINFOREST     ("warm",   2, 15, "bicbiome:tung_tree",          TerrainProfile.HILLS_JUNGLE,   ZoneWeightTables.TUNG_DOMINANT),
-    ALL_TREES      ("warm",   3,  5, "bicbiome:tung_jungle_tree",   TerrainProfile.HILLS_JUNGLE,   ZoneWeightTables.ALL_TREES),
-    WINTER         ("icy",    8,  0, "bicbiome:tung_tree",          TerrainProfile.HILLS_MODERATE, ZoneWeightTables.WINTER);
+    GRASSLAND      ("cool",   2,  0, "bicbiome:tung_tree",          TerrainProfile.SURFACE, TerrainProfile.HILLS_MODERATE, ZoneWeightTables.TUNG_DOMINANT),
+    FOREST         ("cool",   3, 15, "bicbiome:tung_tree",          TerrainProfile.SURFACE, TerrainProfile.HILLS_MODERATE, ZoneWeightTables.FOREST),
+    JUNGLE         ("warm",   4,  0, "bicbiome:tung_jungle_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_JUNGLE,   ZoneWeightTables.TUNG_DOMINANT),
+    MEGA_JUNGLE    ("warm",   4,  5, "bicbiome:tung_jungle_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_JUNGLE,   ZoneWeightTables.MEGA_JUNGLE),
+    SWAMP          ("warm",   4,  0, "bicbiome:tung_swamp_tree",    TerrainProfile.SURFACE, TerrainProfile.HILLS_GENTLE,   ZoneWeightTables.SWAMP),
+    HILLS          ("cool",   2,  0, "bicbiome:tung_alpine_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_MODERATE, ZoneWeightTables.TUNG_DOMINANT),
+    MOUNTAIN       ("cool",   2,  0, "bicbiome:tung_alpine_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_DRAMATIC, ZoneWeightTables.TUNG_DOMINANT),
+    DESERT_MOUNTAIN("desert", 4,  0, "bicbiome:tung_alpine_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_DRAMATIC, ZoneWeightTables.DESERT_MOUNTAIN),
+    GEOMETRIC_PILLAR  ("cool", 2, 0, "bicbiome:tung_pillar_tree",   TerrainProfile.SURFACE, null,                          ZoneWeightTables.GEOMETRIC_PILLAR),
+    GEOMETRIC_TRIANGLE("cool", 2, 0, "bicbiome:tung_triangle_tree", TerrainProfile.SURFACE, null,                          ZoneWeightTables.GEOMETRIC_TRIANGLE),
+    DEATH          ("desert", 1,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_DRAMATIC, ZoneWeightTables.DEATH),
+    ISLAND         ("warm",   3,  0, "bicbiome:tung_tree",          TerrainProfile.ISLAND,  TerrainProfile.HILLS_GENTLE,   ZoneWeightTables.TUNG_DOMINANT),
+    MEADOW         ("cool",   3,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_MODERATE, ZoneWeightTables.TUNG_DOMINANT),
+    SAVANNA        ("desert", 8,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_MODERATE, ZoneWeightTables.TUNG_DOMINANT),
+    WASTELAND      ("desert",10,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_MODERATE, ZoneWeightTables.WASTELAND),
+    GLACIER        ("icy",    8,  0, "bicbiome:tung_tree",          TerrainProfile.SURFACE, TerrainProfile.HILLS_MODERATE, ZoneWeightTables.GLACIER),
+    RAINFOREST     ("warm",   2, 15, "bicbiome:tung_tree",          TerrainProfile.SURFACE, TerrainProfile.HILLS_JUNGLE,   ZoneWeightTables.TUNG_DOMINANT),
+    ALL_TREES      ("warm",   3,  5, "bicbiome:tung_jungle_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_JUNGLE,   ZoneWeightTables.ALL_TREES),
+    WINTER         ("icy",    8,  0, "bicbiome:tung_tree",          TerrainProfile.SURFACE, TerrainProfile.HILLS_MODERATE, ZoneWeightTables.WINTER);
 
     private final String climateCategory;
     private final int generationWeight;
     private final int hugeTreeChance;
     private final String baseTreeId;
+    private final TerrainProfile baseProfile;
     private final TerrainProfile hillsProfile;
     private final ZoneWeight[] zoneWeights;
 
     BiomeType(String climateCategory, int generationWeight, int hugeTreeChance,
-              String baseTreeId, TerrainProfile hillsProfile, ZoneWeight[] zoneWeights) {
+              String baseTreeId, TerrainProfile baseProfile, TerrainProfile hillsProfile,
+              ZoneWeight[] zoneWeights) {
         this.climateCategory = climateCategory;
         this.generationWeight = generationWeight;
         this.hugeTreeChance = hugeTreeChance;
         this.baseTreeId = baseTreeId;
+        this.baseProfile = baseProfile;
         this.hillsProfile = hillsProfile;
         this.zoneWeights = zoneWeights;
     }
@@ -67,6 +71,9 @@ public enum BiomeType {
 
     /** TreeDefinition id for the archetype's base tree shape. */
     public String baseTreeId() { return baseTreeId; }
+
+    /** TerrainProfile for the base (flat) variant. Usually SURFACE; ISLAND uses a lower baseHeight. */
+    public TerrainProfile baseProfile() { return baseProfile; }
 
     /** TerrainProfile for the hills variant, or null if no hills variant. */
     public TerrainProfile hillsProfile() { return hillsProfile; }

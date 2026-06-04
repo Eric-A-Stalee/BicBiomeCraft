@@ -36,6 +36,9 @@ public final class TerrainProfile {
     public static final TerrainProfile HILLS_DRAMATIC = new TerrainProfile("hills_dramatic", 0.8f, 1.5f, "Hills");
     public static final TerrainProfile HILLS_JUNGLE = new TerrainProfile("hills_jungle", 0.3f, 0.6f, "Hills");
 
+    /** V7.0 BiomeGenTungFIsland: baseHeight -0.8 creates terrain barely above sea level — actual islands. */
+    public static final TerrainProfile ISLAND = new TerrainProfile("island", -0.8f, 0.3f, "");
+
     public static final TerrainProfile[] ALL = {SURFACE, HILLS, SHALLOW, ELEVATED, DEEP, ROLLING, GENTLE,
-        HILLS_GENTLE, HILLS_MODERATE, HILLS_DRAMATIC, HILLS_JUNGLE};
+        HILLS_GENTLE, HILLS_MODERATE, HILLS_DRAMATIC, HILLS_JUNGLE, ISLAND};
 }
