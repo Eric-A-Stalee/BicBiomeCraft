@@ -5,8 +5,8 @@ package com.bicbiomecraft.data;
  * Used by BiomeType to define per-archetype zone distribution tables.
  */
 public final class ZoneWeight {
-    final ZoneType zone;
-    final double weight;
+    private final ZoneType zone;
+    private final double weight;
 
     public ZoneWeight(ZoneType zone, double weight) {
         this.zone = zone;
