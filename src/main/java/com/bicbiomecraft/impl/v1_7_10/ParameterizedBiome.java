@@ -74,6 +74,7 @@ public class ParameterizedBiome extends Biome {
     private final Block[] blockBuffer = new Block[2];
 
     private static final ChromaticColorProvider CHROMATIC_PROVIDER = new ChromaticColorProvider(0.007);
+    private static int grassDebugCounter = 0;
 
     // =========================================================================
     // Cached zone block references (resolved lazily on first use)
@@ -425,6 +426,12 @@ public class ParameterizedBiome extends Biome {
             return CHROMATIC_PROVIDER.getGrassColor(world.getSeed(), x, z);
         }
 
+        if (definition.type() == BiomeType.ALL_TREES && grassDebugCounter++ % 10000 == 0) {
+            org.apache.logging.log4j.LogManager.getLogger("BicBiomeCraft").info(
+                "[GrassDbg] zone=" + zone + " colorScheme=" + definition.colorScheme()
+                + " pos=" + x + "," + z + " baseColor=0x" + Integer.toHexString(getColorForZone(zone, definition)));
+        }
+
         int baseColor = getColorForZone(zone, definition);
         return applyBrightnessJitter(baseColor, x, z);
     }
@@ -517,6 +524,32 @@ public class ParameterizedBiome extends Biome {
         if ("orange".equals(family)) return TreeDefinitions.ORANGE_NORMAL;
         if ("red".equals(family))    return TreeDefinitions.RED_NORMAL;
         return TreeDefinitions.TUNG_NORMAL; // "tung" or default
+    }
+
+    /**
+     * Maps the ChromaticColorProvider's palette index at a position to a tree family.
+     * Palette: 0=SkyBlue, 1=Green, 2=Red, 3=Yellow, 4=Orange, 5=Purple,
+     *          6=Lime, 7=Teal, 8=Violet, 9=Copper
+     */
+    private static final String[] CHROMATIC_TREE_FAMILIES = {
+        "blue",    // 0: Sky Blue
+        "green",   // 1: Green
+        "red",     // 2: Red
+        "yellow",  // 3: Yellow
+        "orange",  // 4: Orange
+        "purple",  // 5: Purple
+        "green",   // 6: Lime → green
+        "tung",    // 7: Teal → tung (no teal tree)
+        "purple",  // 8: Violet → purple
+        "orange",  // 9: Copper → orange
+    };
+
+    private static String getChromaticTreeFamily(long worldSeed, int x, int z) {
+        int index = CHROMATIC_PROVIDER.getPaletteIndex(worldSeed, x, z);
+        if (index >= 0 && index < CHROMATIC_TREE_FAMILIES.length) {
+            return CHROMATIC_TREE_FAMILIES[index];
+        }
+        return "tung";
     }
 
     /**
@@ -617,6 +650,18 @@ public class ParameterizedBiome extends Biome {
             TreeDefinition colorSource = getTreeDefForFamily(defFamily);
             return combineShapeAndColor(baseShape, colorSource);
         }
+
+        // CHROMATIC biomes in TUNG zones: tree color follows the chromatic
+        // gradient so trees visually match the surrounding grass color.
+        if (definition.colorScheme() == ColorScheme.CHROMATIC) {
+            String chromaticFamily = getChromaticTreeFamily(worldSeed, x, z);
+            if (chromaticFamily != null && !"tung".equals(chromaticFamily)) {
+                TreeDefinition baseShape = getArchetypeBaseTree();
+                TreeDefinition colorSource = getTreeDefForFamily(chromaticFamily);
+                return combineShapeAndColor(baseShape, colorSource);
+            }
+        }
+
         return getArchetypeBaseTree();
     }
 
@@ -733,16 +778,22 @@ public class ParameterizedBiome extends Biome {
                     // Select tree based on the zone at this position + archetype shape
                     TreeDefinition treeDef = getTreeDefinitionForPosition(world, worldSeed, x, z, random);
 
-                    // Archetype-based huge tree chance:
-                    // Jungle/mega_jungle: 1 in 5 trees is huge
-                    // Forest/rainforest: 1 in 15 trees is huge
-                    // Other archetypes: no huge trees
                     int hugeChance = archetype.hugeTreeChance();
                     if (hugeChance > 0 && random.nextInt(hugeChance) == 0) {
                         TreeDefinition hugeDef = getHugeVariant(treeDef);
                         if (hugeDef != null) {
                             treeDef = hugeDef;
                         }
+                    }
+
+                    if (archetype == BiomeType.ALL_TREES && i < 2) {
+                        ZoneType dbgZone = resolveZone(world, worldSeed, x, z, archetype);
+                        String dbgChromatic = (definition.colorScheme() == ColorScheme.CHROMATIC && dbgZone == ZoneType.TUNG)
+                            ? getChromaticTreeFamily(worldSeed, x, z) : "-";
+                        System.out.println("[BicTree] zone=" + dbgZone
+                            + " chromatic=" + dbgChromatic
+                            + " leaf=" + treeDef.leafBlockId()
+                            + " shape=" + treeDef.shape());
                     }
 
                     WorldGenAbstractTree generator = new ParameterizedTreeGenerator(treeDef);

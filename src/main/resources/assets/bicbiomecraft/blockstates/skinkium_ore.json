@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "normal": {
+            "model": "bicbiomecraft:skinkium_ore"
+        },
+        "inventory": {
+            "model": "bicbiomecraft:skinkium_ore"
+        }
+    }
+}

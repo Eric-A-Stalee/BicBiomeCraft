@@ -51,6 +51,14 @@ public class BicBiomeCraft {
 
         ModBlocks.registerAll();
         ModItems.registerAll();
+
+        // Client-side model and renderer registration must happen in preInit,
+        // before model baking. Entity renderers also register here (1.9.4
+        // requires IRenderFactory registration before init).
+        if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
+            ClientProxy.registerModels();
+            ClientProxy.registerRenderers();
+        }
     }
 
     @EventHandler
@@ -69,10 +77,13 @@ public class BicBiomeCraft {
         // when chunks are sent, so the F3 overlay shows correct zone names.
         MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
-        // Register entity renderers and debug overlay on the client side only.
+        // Note: Entity renderers and model registration moved to preInit.
+        // SubBiomeOverlay is registered in ClientProxy.registerRenderers().
+
+        // Register block color tinting for tinted tree variants (blue, green,
+        // orange, red). Must happen during init when BlockColors is available.
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
-            ClientProxy.registerRenderers();
-            // The SubBiomeOverlay is registered in ClientProxy along with renderers
+            ClientProxy.registerBlockColors();
         }
     }
 
