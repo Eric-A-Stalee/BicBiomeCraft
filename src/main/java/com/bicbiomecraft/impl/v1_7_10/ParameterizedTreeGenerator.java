@@ -289,7 +289,8 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
     protected boolean isReplaceable(World world, int x, int y, int z) {
         Block block = world.getBlock(x, y, z);
         return super.isReplaceable(world, x, y, z)
-                || block == Blocks.glass || block == Blocks.ice;
+                || block == Blocks.glass || block == Blocks.ice
+                || block == Blocks.packed_ice;
     }
 
     private static boolean isSoilBlock(World world, int x, int y, int z) {
@@ -298,7 +299,7 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
                 || soil == Blocks.netherrack || soil == Blocks.soul_sand
                 || soil == Blocks.mycelium
                 || soil == Blocks.quartz_block
-                || soil == Blocks.glass || soil == Blocks.bookshelf) {
+                || soil == Blocks.glass) {
             return true;
         }
         if (soil == Blocks.sand || soil == Blocks.sandstone) {

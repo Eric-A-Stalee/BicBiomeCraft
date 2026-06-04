@@ -80,8 +80,8 @@ public final class ZoneResolver {
      */
     public static ZoneType getZone(long worldSeed, int x, int z, BiomeType archetype) {
         // Find which Voronoi cell this position belongs to
-        int cellX = Math.floorDiv(x, CELL_SIZE);
-        int cellZ = Math.floorDiv(z, CELL_SIZE);
+        int cellX = x >= 0 ? x / CELL_SIZE : ((x + 1) / CELL_SIZE) - 1;
+        int cellZ = z >= 0 ? z / CELL_SIZE : ((z + 1) / CELL_SIZE) - 1;
 
         double nearestDist = Double.MAX_VALUE;
         long nearestHash = 0;

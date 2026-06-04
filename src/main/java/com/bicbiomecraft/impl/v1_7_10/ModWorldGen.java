@@ -1,5 +1,6 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
+import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.MaterialDefinition;
 import com.bicbiomecraft.data.MaterialDefinitions;
 import cpw.mods.fml.common.IWorldGenerator;
@@ -55,11 +56,11 @@ public class ModWorldGen implements IWorldGenerator {
             MaterialDefinition.OreGeneration oreGen = mat.oreGen();
             if (oreGen == null || !oreGen.spawnsInOverworld()) continue;
 
-            // Biome-gated ores (Penoium, Crevbura, Whlopmore in reference) only spawn
-            // in BiomeGenTNether biomes — replicated from BiomeOreGeneration.java check.
             if (oreGen.biomeGated()) {
-                String biomeName = world.getBiomeGenForCoords(worldX + 8, worldZ + 8).biomeName;
-                if (!biomeName.startsWith("BiomeGenTNether")) continue;
+                net.minecraft.world.biome.BiomeGenBase biome = world.getBiomeGenForCoords(worldX + 8, worldZ + 8);
+                if (!(biome instanceof ParameterizedBiome)) continue;
+                BiomeType type = ((ParameterizedBiome) biome).getDefinition().type();
+                if (type != BiomeType.DEATH) continue;
             }
 
             Block oreBlock = ModBlocks.get(mat.id() + "_ore");

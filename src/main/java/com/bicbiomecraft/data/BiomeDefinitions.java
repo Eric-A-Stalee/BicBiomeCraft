@@ -89,7 +89,7 @@ public final class BiomeDefinitions {
                       "BiomeGenTungHot", "BiomeGenTungCold", "BiomeGenTungDaFuck"},
         BiomeType.GRASSLAND,
         0x99FFFF,           // skyColor
-        0.0f,               // temperature (base variant from xz.java; Desert=2.0, Hot=2.0, Cold=0.1, DaFuck=2.0, Forest=0.7)
+        0.9f,               // temperature (V7.0 base=0.0 was coldest of 6 variants: Desert=2.0, Hot=2.0, Cold=0.1, DaFuck=2.0, Forest=0.7; 0.9 is representative for consolidated grassland)
         0.5f,               // rainfall (base variant from xz.java; Desert=0.0, Hot=0.0, Cold=0.5, DaFuck=1.0, Forest=0.8)
         false,              // enableSnow
         false,              // disableRain
@@ -1005,10 +1005,10 @@ public final class BiomeDefinitions {
         0.0f,               // rainfall
         false,              // enableSnow
         true,               // disableRain
-        20,                 // treesPerChunk
-        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        1,                  // treesPerChunk (V7.0 had 20 — reduced; wasteland should be barren, not forested)
+        0,                  // flowersPerChunk (none — wasteland)
         1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
-        3,                  // deadBushPerChunk
+        5,                  // deadBushPerChunk (bumped — wastelands have lots of dead bushes)
         0,                  // mushroomsPerChunk
         -999,               // reedsPerChunk (none)
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
@@ -1477,7 +1477,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:blue_grass",      // surfaceBlockA
+        "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced blue_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:white_tree",      // treeGeneratorId
         ALL_7_PROFILES,
@@ -1507,7 +1507,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:green_grass",     // surfaceBlockA
+        "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced green_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:yellow_tree",     // treeGeneratorId
         ALL_7_PROFILES,
@@ -1537,7 +1537,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:orange_grass",    // surfaceBlockA
+        "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced orange_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:nether_tree",     // treeGeneratorId
         ALL_7_PROFILES,
@@ -1567,7 +1567,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:purple_grass",    // surfaceBlockA
+        "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced purple_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:purple_tree",     // treeGeneratorId
         ALL_7_PROFILES,
@@ -1597,7 +1597,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:red_grass",       // surfaceBlockA
+        "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced red_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:nether_tree",     // treeGeneratorId
         ALL_7_PROFILES,
@@ -1627,7 +1627,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:yellow_grass",    // surfaceBlockA
+        "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced yellow_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:yellow_tree",     // treeGeneratorId
         ALL_7_PROFILES,
@@ -1657,7 +1657,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:blue_grass",          // surfaceBlockA
+        "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced blue_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:white_huge_tree",     // treeGeneratorId
         ALL_7_PROFILES,
@@ -1687,7 +1687,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:green_grass",         // surfaceBlockA
+        "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced green_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:yellow_huge_tree",    // treeGeneratorId
         ALL_7_PROFILES,
@@ -1717,7 +1717,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:orange_grass",        // surfaceBlockA
+        "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced orange_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:nether_huge_tree",    // treeGeneratorId
         ALL_7_PROFILES,
@@ -1747,7 +1747,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:purple_grass",        // surfaceBlockA
+        "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced purple_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:purple_huge_tree",    // treeGeneratorId
         ALL_7_PROFILES,
@@ -1777,7 +1777,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:red_grass",           // surfaceBlockA
+        "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced red_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:nether_huge_tree",    // treeGeneratorId
         ALL_7_PROFILES,
@@ -1807,7 +1807,7 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:yellow_grass",        // surfaceBlockA
+        "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced yellow_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:yellow_huge_tree",    // treeGeneratorId
         ALL_7_PROFILES,

@@ -869,6 +869,15 @@ public record TreeDefinition(
 > - Stale comments fixed in ModBiomes.java (pool totals, DEATH weight, biome ID counts)
 > - Part 13 added: Deferred Work Items (projectiles, zone decoration gaps, Penium Portal, staff effects)
 >
+> **Code review fixes (2026-06-04, second review session):**
+> - `ZoneResolver.java`: Replaced `Math.floorDiv()` (Java 8 API) with manual floor division for Java 6 source compliance
+> - `BiomeDefinitions.java`: 12 dead-code definitions (BLUE_GRASS through YELLOW_JUNGLE) referenced phantom surface blocks (`bicbiome:blue_grass`, etc.) that were never registered in ModBlocks. Changed to `"bicbiome:tung_grass"` — these are cosmetic zones that use tung grass surface anyway
+> - `ParameterizedTreeGenerator.java`: Added `packed_ice` to `isReplaceable()` so trees grow through crystal zone surfaces. Removed `bookshelf` from `isSoilBlock()` (was a bug — bookshelf should not be plantable soil)
+> - `ZoneWeight.java`: Fields changed from package-private non-final to `private final` for consistency with all other data layer classes
+> - `ModWorldGen.java`: Biome-gated ores (Whlopmore, Crevbura, Penoium) checked `biomeName.startsWith("BiomeGenTNether")` which never matched rebuild biome names — these ores never spawned in overworld. Fixed to use `instanceof ParameterizedBiome` with `type == DEATH`
+> - `BiomeDefinitions.TUNG_BASE`: Temperature raised from 0.0 to 0.9 — V7.0 had 6 climate variants (base=0.0, Desert=2.0, Hot=2.0, Cold=0.1, Forest=0.7, DaFuck=2.0); consolidation picked the coldest, causing all grassland water to freeze. 0.9 is representative for the merged definition
+> - `BiomeDefinitions.TUNG_WLAND`: treesPerChunk reduced from 20 to 1, flowers zeroed, dead bushes bumped to 5 — V7.0's 20 trees made "Wasteland" look like a forest on sandstone
+>
 > **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate with correct surfaces; 16 zone types active with correct trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Tiered nether mob spawns. Data-driven biome configuration. Tinted tree block system for new cosmetic zones. 252 unique biome x zone combinations from 36 registered IDs. Mod is close to original V7.0 author's intent with targeted corrections.
 
 **Goals:**
@@ -1372,6 +1381,7 @@ should not change.
 ## Appendix C: Recent Git History (as of 2026-06-04)
 
 ```
+??????? Code review fixes: Java 6 compliance, phantom blocks, ore spawning, wasteland density
 6b8a989 Update all docs and memory for session state preservation
 8daf54c Fix zone storage race conditions + F3 reads actual blocks
 3d6440d Add zone blend compatibility — no more nether in glass zones
