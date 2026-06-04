@@ -192,15 +192,15 @@ Players using a Default or other world type still get BicBiomeCraft biomes (regi
 
 > **Coremod Note (future priority):** The current approach requires the player to manually select the "BicBiomeCraft" world type, which breaks modpack compatibility (other mods or default generation may be selected). A future coremod could inject `BicTerrainNoise` into any world type's chunk provider without requiring explicit selection. This is a priority for cross-mod compatibility, particularly for MC Eternal 2 packs.
 
-### Biome Registration: 18 + 16 = 34 Total IDs
+### Biome Registration: 19 + 17 = 36 Total IDs
 
 Rather than the original 165 registered IDs, the rebuild registers:
-- **18 base biome IDs** — one per behavioral archetype (SURFACE terrain profile)
-- **16 hills variants** — one per archetype that supports hills (HILLS terrain profile)
+- **19 base biome IDs** — one per behavioral archetype (SURFACE terrain profile)
+- **17 hills variants** — one per archetype that supports hills (HILLS terrain profile)
 - **Geometric biomes** (Pillar, Triangle) are intentionally flat — no hills variant
-- Total: **34 biome IDs**, well under the 256-ID limit
+- Total: **36 biome IDs**, well under the 256-ID limit
 
-The 18 archetypes are: Grassland, Jungle, Mega Jungle, Forest, Swamp, Hills, Mountain, Geometric Pillar, Geometric Triangle, Death, Island, Meadow, Savanna, Wasteland, Glacier, Rainforest, All Trees, Winter.
+The 19 archetypes are: Grassland, Jungle, Mega Jungle, Forest, Swamp, Hills, Mountain, Desert Mountain, Geometric Pillar, Geometric Triangle, Death, Island, Meadow, Savanna, Wasteland, Glacier, Rainforest, All Trees, Winter.
 
 ### TerrainProfile: The Terrain Axis
 
@@ -772,10 +772,10 @@ public record TreeDefinition(
 > - `BicTerrainNoise` — noise-driven rootHeight and heightVariation blending (`>> 16` hash bug fixed)
 > - `SubBiomeOverlay` — F3 debug overlay; reads `ZoneStorage` directly (server-synced via `ZoneSyncMessage`)
 > - `ZoneSyncMessage` / `ZoneSyncHandler` / `ZoneSyncEventHandler` — one-way server→client zone packet system
-> - `SubBiomeSpawnHandler` — filters mob spawns by zone (nether mobs only in NETHER zones)
+> - `SubBiomeSpawnHandler` — filters mob spawns by zone; tiered nether spawns (ghasts in pure NETHER only, pigmen+magma cubes in NETHER_HYBRID, none elsewhere); peaceful zones suppress all hostiles
 > - `BiomeDefinitions.forZone(BiomeType, ZoneType)` — zone-specific decoration rates (data layer lookup)
 > - `ModDictionaries` — BiomeDictionary and OreDictionary registration
-> - `ModBiomes` — 18 base + 16 hills variants = 34 registered biome IDs; BiomeDictionary tagging
+> - `ModBiomes` — 19 base + 17 hills variants = 36 registered biome IDs; BiomeDictionary tagging
 > - `BicScatteredFeature` — jungle temples, witch huts in our biomes; villages in open biomes via `MapGenVillage.villageSpawnBiomes` injection
 > - Full parameterized item/tool/armor/projectile/staff suite
 > - 6 entity classes (Ninja, TungBoss 5000 HP, TungMonster, TungSoulEater, TungTurret, Wonderer)
@@ -790,7 +790,23 @@ public record TreeDefinition(
 > - `EntityWonderer`: disguise mechanic fixed — `followRange` reduced from 30 to 5 blocks, `EntityAIHurtByTarget` added for retaliation; now passive until player is within 5 blocks or attacks first
 > - Dead code removed: `SubBiomeOverlay` block-scanning remnants, `BicTerrainNoise` unused interpolation variables, `ClientProxy` unregistered projectile renderer
 >
-> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate; all zone types active with correct surfaces/trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Mod is close to original V7.0 author's intent.
+> **Surface block corrections (2026-06-04):**
+> Cracked V7.0 obfuscation mapping (`alf.X` → Block ID) via cross-reference of known blocks:
+> - Wasteland surface: `alf.T` = sandstone (ID 24), not a custom block
+> - Desert Mountain surface: `alf.H` = sand (ID 12), not a custom block
+> - Glacier/Glass zone filler: `alf.aW` = ice (ID 79), not bookshelf (ID 47)
+> Native surface substitution in `genTerrainBlocks` preserves biome-specific surfaces in tung-surface zones.
+>
+> **DESERT_MOUNTAIN promoted to own BiomeType (2026-06-04):**
+> V7.0's BiomeGenTungDMountain was originally folded into MOUNTAIN but has distinct gameplay identity (sand surface, cacti, no rain, sparse trees). Now registered as its own biome in DESERT climate with CHROMATIC ColorScheme and warm-biased zone weights. 19 base + 17 hills = 36 IDs.
+>
+> **Data-driven biome config (2026-06-04):**
+> `BiomeType` enum expanded to carry 6 configuration fields: `climateCategory`, `generationWeight`, `hugeTreeChance`, `baseTreeId`, `hillsProfile`, `zoneWeights`. Removed ~540 lines of switch statements from ZoneResolver, ModBiomes, ParameterizedBiome. Zone weight tables consolidated into `ZoneWeightTables.java`, `ZoneWeight` promoted to its own class. Adding a new BiomeType is now one constructor line.
+>
+> **Tree generation fixes (2026-06-04):**
+> Pillar trees root through water to ocean floor. Triangle/shrub trees get soil check (no more floating trees). Ice removed from soil check (no trees on frozen rivers). Sand/sandstone added to soil check for desert biomes.
+>
+> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate with correct surfaces; zone types active with correct trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Tiered nether mob spawns. Data-driven biome configuration. Mod is close to original V7.0 author's intent with targeted corrections.
 
 **Goals:**
 - Implement all factories for 1.7.10
@@ -1249,6 +1265,7 @@ should not change.
 ## Appendix C: Recent Git History (as of 2026-06-04)
 
 ```
+XXXXXXX Tiered nether mob spawns + data-driven biome config + surface corrections
 XXXXXXX Full code review: leaf/armor/turret/boss/wonderer bug fixes, dead code cleanup
 XXXXXXX Code review fixes: race condition, dead code, sky color, structures, weight rebalance
 6b8a989 Update all docs and memory for session state preservation
