@@ -7,6 +7,7 @@ import net.minecraftforge.fml.common.IWorldGenerator;
 import net.minecraftforge.fml.common.registry.GameRegistry;
 import net.minecraft.block.Block;
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.IChunkGenerator;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.feature.WorldGenMinable;
 
@@ -34,8 +35,8 @@ public class ModWorldGen implements IWorldGenerator {
 
     @Override
     public void generate(Random random, int chunkX, int chunkZ, World world,
-                         IChunkProvider chunkGenerator, IChunkProvider chunkProvider) {
-        switch (world.provider.getDimensionId()) {
+                         IChunkGenerator chunkGenerator, IChunkProvider chunkProvider) {
+        switch (world.provider.getDimension()) {
             case 0:
                 generateOverworld(random, chunkX * 16, chunkZ * 16, world);
                 break;
@@ -57,7 +58,7 @@ public class ModWorldGen implements IWorldGenerator {
             if (oreGen == null || !oreGen.spawnsInOverworld()) continue;
 
             if (oreGen.biomeGated()) {
-                net.minecraft.world.biome.BiomeGenBase biome = world.getBiomeGenForCoords(new net.minecraft.util.BlockPos(worldX + 8, 0, worldZ + 8));
+                net.minecraft.world.biome.Biome biome = world.getBiomeGenForCoords(new net.minecraft.util.math.BlockPos(worldX + 8, 0, worldZ + 8));
                 if (!(biome instanceof ParameterizedBiome)) continue;
                 BiomeType type = ((ParameterizedBiome) biome).getDefinition().type();
                 if (type != BiomeType.DEATH) continue;
@@ -79,7 +80,7 @@ public class ModWorldGen implements IWorldGenerator {
                 int x = worldX + rand.nextInt(16);
                 int y = minY   + rand.nextInt(yRange);
                 int z = worldZ + rand.nextInt(16);
-                new WorldGenMinable(oreBlock.getDefaultState(), veinSize).generate(world, rand, new net.minecraft.util.BlockPos(x, y, z));
+                new WorldGenMinable(oreBlock.getDefaultState(), veinSize).generate(world, rand, new net.minecraft.util.math.BlockPos(x, y, z));
             }
         }
     }
@@ -109,7 +110,7 @@ public class ModWorldGen implements IWorldGenerator {
                 int x = worldX + rand.nextInt(16);
                 int y = minY   + rand.nextInt(yRange);
                 int z = worldZ + rand.nextInt(16);
-                new WorldGenMinable(oreBlock.getDefaultState(), veinSize).generate(world, rand, new net.minecraft.util.BlockPos(x, y, z));
+                new WorldGenMinable(oreBlock.getDefaultState(), veinSize).generate(world, rand, new net.minecraft.util.math.BlockPos(x, y, z));
             }
         }
     }

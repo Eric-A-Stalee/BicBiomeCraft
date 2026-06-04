@@ -4,9 +4,9 @@ import com.bicbiomecraft.data.TreeDefinition;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
-import net.minecraft.util.BlockPos;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.EnumFacing;
-import net.minecraft.util.MathHelper;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.gen.feature.WorldGenAbstractTree;
 import net.minecraft.world.gen.feature.WorldGenHugeTrees;
@@ -89,7 +89,7 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
             return false;
         }
 
-        soil.onPlantGrow(world, soilPos, new BlockPos(x, y, z));
+        soil.onPlantGrow(world.getBlockState(soilPos), world, soilPos, new BlockPos(x, y, z));
 
         int leafLayers = 3;
         int leafBias   = 0;
@@ -104,7 +104,7 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
                             || rand.nextInt(2) != 0 && yOff != 0) {
                         BlockPos leafPos = new BlockPos(lx, ly, lz);
                         IBlockState existing = world.getBlockState(leafPos);
-                        if (existing.getBlock().isAir(world, leafPos) || existing.getBlock().isLeaves(world, leafPos)) {
+                        if (existing.getBlock().isAir(existing, world, leafPos) || existing.getBlock().isLeaves(existing, world, leafPos)) {
                             this.setBlockAndNotifyAdequately(world, leafPos, leaf.getDefaultState());
                         }
                     }
@@ -115,7 +115,7 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
         for (int i = 0; i < height; i++) {
             BlockPos trunkPos = new BlockPos(x, y + i, z);
             IBlockState existing = world.getBlockState(trunkPos);
-            if (existing.getBlock().isAir(world, trunkPos) || existing.getBlock().isLeaves(world, trunkPos)) {
+            if (existing.getBlock().isAir(existing, world, trunkPos) || existing.getBlock().isLeaves(existing, world, trunkPos)) {
                 this.setBlockAndNotifyAdequately(world, trunkPos, log.getDefaultState());
 
                 if (definition.hasVines() && i > 0) {
@@ -144,8 +144,8 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
 
         int baseY = y - 1;
         while (baseY >= 1
-                && world.getBlockState(new BlockPos(x, baseY, z)).getBlock().getMaterial()
-                    == net.minecraft.block.material.Material.water) {
+                && world.getBlockState(new BlockPos(x, baseY, z)).getMaterial()
+                    == net.minecraft.block.material.Material.WATER) {
             baseY--;
         }
         if (baseY < 1) return false;
@@ -231,13 +231,13 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
 
     private void placeVineOnTrunk(World world, Random rand, int x, int y, int z) {
         if (rand.nextInt(3) > 0 && world.isAirBlock(new BlockPos(x - 1, y, z)))
-            this.setBlockAndNotifyAdequately(world, new BlockPos(x - 1, y, z), Blocks.vine.getStateFromMeta(8));
+            this.setBlockAndNotifyAdequately(world, new BlockPos(x - 1, y, z), Blocks.VINE.getStateFromMeta(8));
         if (rand.nextInt(3) > 0 && world.isAirBlock(new BlockPos(x + 1, y, z)))
-            this.setBlockAndNotifyAdequately(world, new BlockPos(x + 1, y, z), Blocks.vine.getStateFromMeta(2));
+            this.setBlockAndNotifyAdequately(world, new BlockPos(x + 1, y, z), Blocks.VINE.getStateFromMeta(2));
         if (rand.nextInt(3) > 0 && world.isAirBlock(new BlockPos(x, y, z - 1)))
-            this.setBlockAndNotifyAdequately(world, new BlockPos(x, y, z - 1), Blocks.vine.getStateFromMeta(1));
+            this.setBlockAndNotifyAdequately(world, new BlockPos(x, y, z - 1), Blocks.VINE.getStateFromMeta(1));
         if (rand.nextInt(3) > 0 && world.isAirBlock(new BlockPos(x, y, z + 1)))
-            this.setBlockAndNotifyAdequately(world, new BlockPos(x, y, z + 1), Blocks.vine.getStateFromMeta(4));
+            this.setBlockAndNotifyAdequately(world, new BlockPos(x, y, z + 1), Blocks.VINE.getStateFromMeta(4));
     }
 
     private void placeLeafVines(World world, Random rand, int x, int y, int z, int height) {
@@ -247,18 +247,18 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
             for (int lx = x - radius; lx <= x + radius; lx++) {
                 for (int lz = z - radius; lz <= z + radius; lz++) {
                     BlockPos pos = new BlockPos(lx, ly, lz);
-                    if (world.getBlockState(pos).getBlock().isLeaves(world, pos)) {
+                    if (world.getBlockState(pos).getBlock().isLeaves(world.getBlockState(pos), world, pos)) {
                         BlockPos west = pos.west();
                         BlockPos east = pos.east();
                         BlockPos north = pos.north();
                         BlockPos south = pos.south();
-                        if (rand.nextInt(4) == 0 && world.getBlockState(west).getBlock().isAir(world, west))
+                        if (rand.nextInt(4) == 0 && world.getBlockState(west).getBlock().isAir(world.getBlockState(west), world, west))
                             growVines(world, lx - 1, ly, lz, 8);
-                        if (rand.nextInt(4) == 0 && world.getBlockState(east).getBlock().isAir(world, east))
+                        if (rand.nextInt(4) == 0 && world.getBlockState(east).getBlock().isAir(world.getBlockState(east), world, east))
                             growVines(world, lx + 1, ly, lz, 2);
-                        if (rand.nextInt(4) == 0 && world.getBlockState(north).getBlock().isAir(world, north))
+                        if (rand.nextInt(4) == 0 && world.getBlockState(north).getBlock().isAir(world.getBlockState(north), world, north))
                             growVines(world, lx, ly, lz - 1, 1);
-                        if (rand.nextInt(4) == 0 && world.getBlockState(south).getBlock().isAir(world, south))
+                        if (rand.nextInt(4) == 0 && world.getBlockState(south).getBlock().isAir(world.getBlockState(south), world, south))
                             growVines(world, lx, ly, lz + 1, 4);
                     }
                 }
@@ -267,13 +267,13 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
     }
 
     private void growVines(World world, int x, int y, int z, int meta) {
-        this.setBlockAndNotifyAdequately(world, new BlockPos(x, y, z), Blocks.vine.getStateFromMeta(meta));
+        this.setBlockAndNotifyAdequately(world, new BlockPos(x, y, z), Blocks.VINE.getStateFromMeta(meta));
         int remaining = 4;
         while (true) {
             y--;
             BlockPos pos = new BlockPos(x, y, z);
-            if (!world.getBlockState(pos).getBlock().isAir(world, pos) || remaining <= 0) return;
-            this.setBlockAndNotifyAdequately(world, pos, Blocks.vine.getStateFromMeta(meta));
+            if (!world.getBlockState(pos).getBlock().isAir(world.getBlockState(pos), world, pos) || remaining <= 0) return;
+            this.setBlockAndNotifyAdequately(world, pos, Blocks.VINE.getStateFromMeta(meta));
             remaining--;
         }
     }
@@ -285,32 +285,32 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
     private boolean isReplaceableBlock(World world, BlockPos pos) {
         IBlockState state = world.getBlockState(pos);
         Block block = state.getBlock();
-        return block.isAir(world, pos) || block.isLeaves(world, pos)
+        return block.isAir(state, world, pos) || block.isLeaves(state, world, pos)
                 || block.isReplaceable(world, pos)
-                || block == Blocks.glass || block == Blocks.ice
-                || block == Blocks.packed_ice;
+                || block == Blocks.GLASS || block == Blocks.ICE
+                || block == Blocks.PACKED_ICE;
     }
 
     private static boolean isSoilBlock(World world, BlockPos pos) {
         Block soil = world.getBlockState(pos).getBlock();
-        if (soil == Blocks.grass || soil == Blocks.dirt
-                || soil == Blocks.netherrack || soil == Blocks.soul_sand
-                || soil == Blocks.mycelium
-                || soil == Blocks.quartz_block
-                || soil == Blocks.glass) {
+        if (soil == Blocks.GRASS || soil == Blocks.DIRT
+                || soil == Blocks.NETHERRACK || soil == Blocks.SOUL_SAND
+                || soil == Blocks.MYCELIUM
+                || soil == Blocks.QUARTZ_BLOCK
+                || soil == Blocks.GLASS) {
             return true;
         }
-        if (soil == Blocks.sand || soil == Blocks.sandstone) {
+        if (soil == Blocks.SAND || soil == Blocks.SANDSTONE) {
             return true;
         }
-        return soil.canSustainPlant(world, pos,
+        return soil.canSustainPlant(world.getBlockState(pos), world, pos,
                 EnumFacing.UP,
-                (net.minecraft.block.BlockSapling) Blocks.sapling);
+                (net.minecraft.block.BlockSapling) Blocks.SAPLING);
     }
 
     private void setLeafIfClear(World world, BlockPos pos, Block leaf) {
         IBlockState existing = world.getBlockState(pos);
-        if (existing.getBlock().isAir(world, pos) || existing.getBlock().isLeaves(world, pos)) {
+        if (existing.getBlock().isAir(existing, world, pos) || existing.getBlock().isLeaves(existing, world, pos)) {
             this.setBlockAndNotifyAdequately(world, pos, leaf.getDefaultState());
         }
     }
@@ -342,20 +342,20 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
             int y = pos.getY();
             int z = pos.getZ();
 
-            int height = this.func_150533_a(rand);
+            int height = rand.nextInt(3) + this.baseHeight;
 
             Block[] origSoil = new Block[4];
             int[][] footprint = {{x, z}, {x + 1, z}, {x, z + 1}, {x + 1, z + 1}};
             for (int i = 0; i < 4; i++) {
                 BlockPos soilPos = new BlockPos(footprint[i][0], y - 1, footprint[i][1]);
                 Block b = world.getBlockState(soilPos).getBlock();
-                if (b != Blocks.grass && b != Blocks.dirt && isSoilBlock(world, soilPos)) {
+                if (b != Blocks.GRASS && b != Blocks.DIRT && isSoilBlock(world, soilPos)) {
                     origSoil[i] = b;
-                    world.setBlockState(soilPos, Blocks.dirt.getDefaultState(), 0);
+                    world.setBlockState(soilPos, Blocks.DIRT.getDefaultState(), 0);
                 }
             }
 
-            if (!this.func_175929_a(world, rand, pos, height)) {
+            if (!this.ensureGrowable(world, rand, pos, height)) {
                 for (int i = 0; i < 4; i++) {
                     if (origSoil[i] != null) {
                         BlockPos soilPos = new BlockPos(footprint[i][0], y - 1, footprint[i][1]);
@@ -410,7 +410,7 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
         private void placeHugeTrunkBlock(World world, Random rand, int x, int y, int z) {
             BlockPos pos = new BlockPos(x, y, z);
             IBlockState existing = world.getBlockState(pos);
-            if (!existing.getBlock().isAir(world, pos) && !existing.getBlock().isLeaves(world, pos)) return;
+            if (!existing.getBlock().isAir(existing, world, pos) && !existing.getBlock().isLeaves(existing, world, pos)) return;
 
             this.setBlockAndNotifyAdequately(world, pos, log.getDefaultState());
 
@@ -420,13 +420,13 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
                 BlockPos north = new BlockPos(x, y, z - 1);
                 BlockPos south = new BlockPos(x, y, z + 2);
                 if (rand.nextInt(3) > 0 && world.isAirBlock(west))
-                    this.setBlockAndNotifyAdequately(world, west, Blocks.vine.getStateFromMeta(8));
+                    this.setBlockAndNotifyAdequately(world, west, Blocks.VINE.getStateFromMeta(8));
                 if (rand.nextInt(3) > 0 && world.isAirBlock(east))
-                    this.setBlockAndNotifyAdequately(world, east, Blocks.vine.getStateFromMeta(2));
+                    this.setBlockAndNotifyAdequately(world, east, Blocks.VINE.getStateFromMeta(2));
                 if (rand.nextInt(3) > 0 && world.isAirBlock(north))
-                    this.setBlockAndNotifyAdequately(world, north, Blocks.vine.getStateFromMeta(1));
+                    this.setBlockAndNotifyAdequately(world, north, Blocks.VINE.getStateFromMeta(1));
                 if (rand.nextInt(3) > 0 && world.isAirBlock(south))
-                    this.setBlockAndNotifyAdequately(world, south, Blocks.vine.getStateFromMeta(4));
+                    this.setBlockAndNotifyAdequately(world, south, Blocks.VINE.getStateFromMeta(4));
             }
         }
 
@@ -446,7 +446,7 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
                             || dx * dx + d2 * d2 <= r || d1 * d1 + dz * dz <= r) {
                         BlockPos leafPos = new BlockPos(lx, y, lz);
                         IBlockState existing = world.getBlockState(leafPos);
-                        if (existing.getBlock().isAir(world, leafPos) || existing.getBlock().isLeaves(world, leafPos)) {
+                        if (existing.getBlock().isAir(existing, world, leafPos) || existing.getBlock().isLeaves(existing, world, leafPos)) {
                             this.setBlockAndNotifyAdequately(world, leafPos, leaf.getDefaultState());
                         }
                     }
@@ -466,7 +466,7 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
                     if (dx * dx + dz * dz <= radius * radius + radius) {
                         BlockPos leafPos = new BlockPos(lx, y, lz);
                         IBlockState existing = world.getBlockState(leafPos);
-                        if (existing.getBlock().isAir(world, leafPos) || existing.getBlock().isLeaves(world, leafPos)) {
+                        if (existing.getBlock().isAir(existing, world, leafPos) || existing.getBlock().isLeaves(existing, world, leafPos)) {
                             this.setBlockAndNotifyAdequately(world, leafPos, leaf.getDefaultState());
                         }
                     }

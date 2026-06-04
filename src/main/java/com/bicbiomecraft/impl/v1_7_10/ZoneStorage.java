@@ -6,7 +6,7 @@ import com.bicbiomecraft.data.ZoneType;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
-import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.biome.Biome;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -178,7 +178,7 @@ public class ZoneStorage extends WorldSavedData {
 
     /**
      * BFS flood-fill that assigns a zone to all connected chunks sharing the same
-     * biome archetype. Uses getBiomeGenForCoords which reads from the biome map
+     * biome archetype. Uses getBiome which reads from the biome map
      * without triggering terrain generation.
      */
     private void floodFillZone(World world, int startX, int startZ,
@@ -211,7 +211,7 @@ public class ZoneStorage extends WorldSavedData {
             }
 
             if (current != startKey) {
-                BiomeGenBase biome = world.getBiomeGenForCoords(new net.minecraft.util.BlockPos(cx * 16 + 8, 0, cz * 16 + 8));
+                Biome biome = world.getBiomeGenForCoords(new net.minecraft.util.math.BlockPos(cx * 16 + 8, 0, cz * 16 + 8));
                 if (!(biome instanceof ParameterizedBiome)) {
                     continue;
                 }
@@ -277,7 +277,7 @@ public class ZoneStorage extends WorldSavedData {
 
     @Override
     @SuppressWarnings("unchecked")
-    public void writeToNBT(NBTTagCompound nbt) {
+    public NBTTagCompound writeToNBT(NBTTagCompound nbt) {
         // Snapshot to array first — ConcurrentHashMap can grow between size()
         // and iteration, which would cause ArrayIndexOutOfBoundsException.
         Map.Entry<Long, ZoneType>[] entries = chunkZones.entrySet().toArray(new Map.Entry[0]);
@@ -297,6 +297,7 @@ public class ZoneStorage extends WorldSavedData {
         nbt.setIntArray("chunkX", xs);
         nbt.setIntArray("chunkZ", zs);
         nbt.setString("zoneNames", names.toString());
+        return nbt;
     }
 
     // =========================================================================
@@ -308,7 +309,7 @@ public class ZoneStorage extends WorldSavedData {
      * Uses perWorldStorage so each dimension gets its own zone map.
      */
     public static ZoneStorage get(World world) {
-        ZoneStorage data = (ZoneStorage) world.getPerWorldStorage().loadData(ZoneStorage.class, DATA_NAME);
+        ZoneStorage data = (ZoneStorage) world.getPerWorldStorage().getOrLoadData(ZoneStorage.class, DATA_NAME);
         if (data == null) {
             data = new ZoneStorage(DATA_NAME);
             world.getPerWorldStorage().setData(DATA_NAME, data);

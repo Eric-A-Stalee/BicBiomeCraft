@@ -8,7 +8,7 @@ import net.minecraft.entity.monster.EntityMob;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.MathHelper;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 
 import java.util.List;
@@ -71,14 +71,14 @@ public class EntityTungTurret extends EntityMob {
     @Override
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
-        this.getEntityAttribute(SharedMonsterAttributes.maxHealth)
+        this.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH)
                 .setBaseValue(definition.health());
         // Turrets are stationary.
-        this.getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.followRange)
+        this.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(0.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE)
                 .setBaseValue(definition.targetRange());
         // High knockback resistance so they can't be pushed.
-        this.getEntityAttribute(SharedMonsterAttributes.knockbackResistance).setBaseValue(1.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0D);
     }
 
 
@@ -152,7 +152,7 @@ public class EntityTungTurret extends EntityMob {
     private void fireAt(EntityLivingBase target, double dx, double dy, double dz) {
         // TODO: replace with EntityNormalBullet / EntityExplosiveBullet / etc.
         //       once those projectile classes are implemented.
-        EntityArrow arrow = new EntityArrow(this.worldObj);
+        EntityArrow arrow = new net.minecraft.entity.projectile.EntityTippedArrow(this.worldObj);
         arrow.setPosition(this.posX, this.posY + this.getEyeHeight(), this.posZ);
 
         double speed = MathHelper.sqrt_double(dx * dx + dy * dy + dz * dz);
@@ -166,7 +166,7 @@ public class EntityTungTurret extends EntityMob {
         }
 
         this.worldObj.spawnEntityInWorld(arrow);
-        this.playSound("random.bow", 1.0F, 1.0F / (this.rand.nextFloat() * 0.4F + 0.8F));
+        this.playSound(net.minecraft.init.SoundEvents.ENTITY_ARROW_SHOOT, 1.0F, 1.0F / (this.rand.nextFloat() * 0.4F + 0.8F));
     }
 
     // -------------------------------------------------------------------------
@@ -188,13 +188,13 @@ public class EntityTungTurret extends EntityMob {
     // -------------------------------------------------------------------------
 
     @Override
-    protected String getLivingSound() { return null; }
+    protected net.minecraft.util.SoundEvent getAmbientSound() { return null; }
 
     @Override
-    protected String getHurtSound() { return "random.click"; }
+    protected net.minecraft.util.SoundEvent getHurtSound() { return net.minecraft.init.SoundEvents.UI_BUTTON_CLICK; }
 
     @Override
-    protected String getDeathSound() { return "random.break"; }
+    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.init.SoundEvents.ENTITY_ITEM_BREAK; }
 
     // -------------------------------------------------------------------------
     // Does NOT despawn
@@ -236,9 +236,9 @@ public class EntityTungTurret extends EntityMob {
         // super.readEntityFromNBT() already restored health from NBT based on
         // the OLD max health.  We must capture that value before changing max.
         float savedHealth = this.getHealth();
-        this.getEntityAttribute(SharedMonsterAttributes.maxHealth)
+        this.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH)
                 .setBaseValue(definition.health());
-        this.getEntityAttribute(SharedMonsterAttributes.followRange)
+        this.getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE)
                 .setBaseValue(definition.targetRange());
         // Restore the saved health so damage state is preserved.
         // Clamp to new max in case saved health exceeds it.

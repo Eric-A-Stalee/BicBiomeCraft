@@ -3,26 +3,25 @@ package com.bicbiomecraft.impl.v1_7_10;
 import java.util.List;
 import java.util.Random;
 
+import javax.annotation.Nullable;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockFalling;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.init.Blocks;
-import net.minecraft.util.BlockPos;
-import net.minecraft.util.IProgressUpdate;
-import net.minecraft.util.MathHelper;
-import net.minecraft.world.SpawnerAnimals;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.WorldEntitySpawner;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldType;
-import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkPrimer;
-import net.minecraft.world.chunk.IChunkProvider;
-import net.minecraft.world.gen.ChunkProviderGenerate;
+import net.minecraft.world.chunk.IChunkGenerator;
 import net.minecraft.world.gen.MapGenBase;
 import net.minecraft.world.gen.MapGenCaves;
 import net.minecraft.world.gen.MapGenRavine;
-import net.minecraft.world.gen.NoiseGenerator;
 import net.minecraft.world.gen.NoiseGeneratorOctaves;
 import net.minecraft.world.gen.NoiseGeneratorPerlin;
 import net.minecraft.world.gen.feature.WorldGenDungeons;
@@ -39,19 +38,18 @@ import net.minecraftforge.fml.common.eventhandler.Event.*;
 import net.minecraftforge.event.terraingen.*;
 
 /**
- * Custom chunk provider for BicBiomeCraft that enables per-position terrain height
+ * Custom chunk generator for BicBiomeCraft that enables per-position terrain height
  * variation within a single biome ID.
  *
- * Migrated from 1.7.10 to 1.8.9:
- * - Block[] replaced with ChunkPrimer for terrain generation
- * - BlockPos used for world interactions in populate()
- * - IChunkProvider contract changes (provideChunk signature, etc.)
- * - SRG names resolved to MCP names
- * - ChunkPosition replaced with BlockPos
- * - getBiomeGenForCoords now takes BlockPos
- * - getWorldChunkManager() replaced with getWorldChunkManager() (same in 1.8.9, renamed to getBiomeProvider in 1.9+)
+ * Migrated to 1.9.4:
+ * - IChunkProvider split: generation now uses IChunkGenerator
+ * - populate() takes (int, int) instead of (IChunkProvider, int, int)
+ * - generateStructures() replaces func_177460_a()
+ * - Biome.getIdForBiome() replaces biomeID field
+ * - getBiomeProvider() replaces getWorldChunkManager()
+ * - canBlockFreezeWater -> canBlockFreeze, canSnowAt -> canSnowAtBody
  */
-public class BicChunkProvider implements IChunkProvider {
+public class BicChunkProvider implements IChunkGenerator {
 
     private Random rand;
     private NoiseGeneratorOctaves noiseGen1;
@@ -79,7 +77,7 @@ public class BicChunkProvider implements IChunkProvider {
     private MapGenScatteredFeature scatteredFeatureGenerator = new BicScatteredFeature();
     private MapGenBase ravineGenerator = new MapGenRavine();
 
-    private BiomeGenBase[] biomesForGeneration;
+    private Biome[] biomesForGeneration;
 
     double[] noise3;
     double[] noise1;
@@ -111,15 +109,16 @@ public class BicChunkProvider implements IChunkProvider {
             }
         }
 
-        NoiseGenerator[] noiseGens = {noiseGen1, noiseGen2, noiseGen3, surfaceNoise, noiseGen5, noiseGen6, mobSpawnerNoise};
-        noiseGens = TerrainGen.getModdedNoiseGenerators(world, this.rand, noiseGens);
-        this.noiseGen1 = (NoiseGeneratorOctaves)noiseGens[0];
-        this.noiseGen2 = (NoiseGeneratorOctaves)noiseGens[1];
-        this.noiseGen3 = (NoiseGeneratorOctaves)noiseGens[2];
-        this.surfaceNoise = (NoiseGeneratorPerlin)noiseGens[3];
-        this.noiseGen5 = (NoiseGeneratorOctaves)noiseGens[4];
-        this.noiseGen6 = (NoiseGeneratorOctaves)noiseGens[5];
-        this.mobSpawnerNoise = (NoiseGeneratorOctaves)noiseGens[6];
+        InitNoiseGensEvent.ContextOverworld ctx = new InitNoiseGensEvent.ContextOverworld(
+                noiseGen1, noiseGen2, noiseGen3, surfaceNoise, noiseGen5, noiseGen6, mobSpawnerNoise);
+        ctx = TerrainGen.getModdedNoiseGenerators(world, this.rand, ctx);
+        this.noiseGen1 = ctx.getLPerlin1();
+        this.noiseGen2 = ctx.getLPerlin2();
+        this.noiseGen3 = ctx.getPerlin();
+        this.surfaceNoise = ctx.getHeight();
+        this.noiseGen5 = ctx.getScale();
+        this.noiseGen6 = ctx.getDepth();
+        this.mobSpawnerNoise = ctx.getForest();
 
         this.caveGenerator = TerrainGen.getModdedMapGen(this.caveGenerator, CAVE);
         this.strongholdGenerator = (MapGenStronghold) TerrainGen.getModdedMapGen(this.strongholdGenerator, STRONGHOLD);
@@ -133,12 +132,9 @@ public class BicChunkProvider implements IChunkProvider {
     // Terrain shape generation (the critical override)
     // =========================================================================
 
-    /**
-     * Generates the shape of the terrain for a chunk using ChunkPrimer (1.8.9 API).
-     */
     public void generateTerrainShape(int chunkX4, int chunkZ4, ChunkPrimer primer) {
         byte seaLevel = 63;
-        this.biomesForGeneration = this.worldObj.getWorldChunkManager()
+        this.biomesForGeneration = this.worldObj.getBiomeProvider()
             .getBiomesForGeneration(this.biomesForGeneration, chunkX4 * 4 - 2, chunkZ4 * 4 - 2, 10, 10);
         this.initializeNoiseField(chunkX4 * 4, 0, chunkZ4 * 4);
 
@@ -178,10 +174,10 @@ public class BicChunkProvider implements IChunkProvider {
                             for (int k3 = 0; k3 < 4; ++k3) {
                                 if ((d15 += d16) > 0.0D) {
                                     primer.setBlockState(i3 + k * 4, k2 * 8 + l2, k3 + j1 * 4,
-                                        Blocks.stone.getDefaultState());
+                                        Blocks.STONE.getDefaultState());
                                 } else if (k2 * 8 + l2 < seaLevel) {
                                     primer.setBlockState(i3 + k * 4, k2 * 8 + l2, k3 + j1 * 4,
-                                        Blocks.water.getDefaultState());
+                                        Blocks.WATER.getDefaultState());
                                 }
                             }
 
@@ -199,12 +195,6 @@ public class BicChunkProvider implements IChunkProvider {
         }
     }
 
-    /**
-     * THE KEY MODIFICATION: Initialize the 3D noise field for terrain generation.
-     * For ParameterizedBiome instances, rootHeight and heightVariation
-     * are read from BicTerrainNoise (position-based) instead of from the biome's
-     * static fields.
-     */
     private void initializeNoiseField(int noiseX, int noiseY, int noiseZ) {
         this.noise6 = this.noiseGen6.generateNoiseOctaves(this.noise6, noiseX, noiseZ, 5, 5, 200.0D, 200.0D, 0.5D);
         this.noise3 = this.noiseGen3.generateNoiseOctaves(this.noise3, noiseX, noiseY, noiseZ, 5, 33, 5, 8.555150000000001D, 4.277575000000001D, 8.555150000000001D);
@@ -220,7 +210,7 @@ public class BicChunkProvider implements IChunkProvider {
                 float totalHeight = 0.0F;
                 float totalWeight = 0.0F;
                 byte sampleRadius = 2;
-                BiomeGenBase centerBiome = this.biomesForGeneration[gridX + 2 + (gridZ + 2) * 10];
+                Biome centerBiome = this.biomesForGeneration[gridX + 2 + (gridZ + 2) * 10];
 
                 float centerRootHeight;
                 if (centerBiome instanceof ParameterizedBiome) {
@@ -228,12 +218,12 @@ public class BicChunkProvider implements IChunkProvider {
                     int centerBlockZ = (noiseZ + gridZ) * 4;
                     centerRootHeight = BicTerrainNoise.getRootHeight(worldSeed, centerBlockX, centerBlockZ);
                 } else {
-                    centerRootHeight = centerBiome.minHeight;
+                    centerRootHeight = centerBiome.getBaseHeight();
                 }
 
                 for (int dx = -sampleRadius; dx <= sampleRadius; ++dx) {
                     for (int dz = -sampleRadius; dz <= sampleRadius; ++dz) {
-                        BiomeGenBase sampleBiome = this.biomesForGeneration[gridX + dx + 2 + (gridZ + dz + 2) * 10];
+                        Biome sampleBiome = this.biomesForGeneration[gridX + dx + 2 + (gridZ + dz + 2) * 10];
 
                         float sampleRootHeight;
                         float sampleHeightVariation;
@@ -246,8 +236,8 @@ public class BicChunkProvider implements IChunkProvider {
                             sampleRootHeight = terrainBuf[0];
                             sampleHeightVariation = terrainBuf[1];
                         } else {
-                            sampleRootHeight = sampleBiome.minHeight;
-                            sampleHeightVariation = sampleBiome.maxHeight;
+                            sampleRootHeight = sampleBiome.getBaseHeight();
+                            sampleHeightVariation = sampleBiome.getHeightVariation();
                         }
 
                         if (this.worldType == WorldType.AMPLIFIED && sampleRootHeight > 0.0F) {
@@ -329,14 +319,14 @@ public class BicChunkProvider implements IChunkProvider {
     // Surface block replacement (delegates to biome like vanilla)
     // =========================================================================
 
-    public void replaceBlocksForBiome(int chunkX, int chunkZ, ChunkPrimer primer, BiomeGenBase[] biomes) {
+    public void replaceBlocksForBiome(int chunkX, int chunkZ, ChunkPrimer primer, Biome[] biomes) {
         double d0 = 0.03125D;
-        this.stoneNoise = this.surfaceNoise.func_151599_a(this.stoneNoise,
+        this.stoneNoise = this.surfaceNoise.getRegion(this.stoneNoise,
             (double)(chunkX * 16), (double)(chunkZ * 16), 16, 16, d0 * 2.0D, d0 * 2.0D, 1.0D);
 
         for (int k = 0; k < 16; ++k) {
             for (int l = 0; l < 16; ++l) {
-                BiomeGenBase biome = biomes[l + k * 16];
+                Biome biome = biomes[l + k * 16];
                 biome.genTerrainBlocks(this.worldObj, this.rand, primer,
                     chunkX * 16 + k, chunkZ * 16 + l, this.stoneNoise[l + k * 16]);
             }
@@ -344,7 +334,7 @@ public class BicChunkProvider implements IChunkProvider {
     }
 
     // =========================================================================
-    // IChunkProvider implementation
+    // IChunkGenerator implementation
     // =========================================================================
 
     @Override
@@ -353,25 +343,25 @@ public class BicChunkProvider implements IChunkProvider {
         ChunkPrimer primer = new ChunkPrimer();
 
         this.generateTerrainShape(chunkX, chunkZ, primer);
-        this.biomesForGeneration = this.worldObj.getWorldChunkManager()
+        this.biomesForGeneration = this.worldObj.getBiomeProvider()
             .loadBlockGeneratorData(this.biomesForGeneration, chunkX * 16, chunkZ * 16, 16, 16);
         this.replaceBlocksForBiome(chunkX, chunkZ, primer, this.biomesForGeneration);
 
-        this.caveGenerator.generate(this, this.worldObj, chunkX, chunkZ, primer);
-        this.ravineGenerator.generate(this, this.worldObj, chunkX, chunkZ, primer);
+        this.caveGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
+        this.ravineGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
 
         if (this.mapFeaturesEnabled) {
-            this.mineshaftGenerator.generate(this, this.worldObj, chunkX, chunkZ, primer);
-            this.villageGenerator.generate(this, this.worldObj, chunkX, chunkZ, primer);
-            this.strongholdGenerator.generate(this, this.worldObj, chunkX, chunkZ, primer);
-            this.scatteredFeatureGenerator.generate(this, this.worldObj, chunkX, chunkZ, primer);
+            this.mineshaftGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
+            this.villageGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
+            this.strongholdGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
+            this.scatteredFeatureGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
         }
 
         Chunk chunk = new Chunk(this.worldObj, primer, chunkX, chunkZ);
         byte[] biomeArray = chunk.getBiomeArray();
 
         for (int k = 0; k < biomeArray.length; ++k) {
-            biomeArray[k] = (byte)this.biomesForGeneration[k].biomeID;
+            biomeArray[k] = (byte)Biome.getIdForBiome(this.biomesForGeneration[k]);
         }
 
         chunk.generateSkylightMap();
@@ -379,47 +369,47 @@ public class BicChunkProvider implements IChunkProvider {
     }
 
     @Override
-    public void populate(IChunkProvider chunkProvider, int chunkX, int chunkZ) {
+    public void populate(int chunkX, int chunkZ) {
         BlockFalling.fallInstantly = true;
         int k = chunkX * 16;
         int l = chunkZ * 16;
         BlockPos chunkCorner = new BlockPos(k, 0, l);
-        BiomeGenBase biome = this.worldObj.getBiomeGenForCoords(chunkCorner.add(16, 0, 16));
+        Biome biome = this.worldObj.getBiomeGenForCoords(chunkCorner.add(16, 0, 16));
         this.rand.setSeed(this.worldObj.getSeed());
         long i1 = this.rand.nextLong() / 2L * 2L + 1L;
         long j1 = this.rand.nextLong() / 2L * 2L + 1L;
         this.rand.setSeed((long)chunkX * i1 + (long)chunkZ * j1 ^ this.worldObj.getSeed());
         boolean hasVillage = false;
 
-        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Pre(chunkProvider, worldObj, rand, chunkX, chunkZ, hasVillage));
+        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Pre(this, worldObj, rand, chunkX, chunkZ, hasVillage));
 
         if (this.mapFeaturesEnabled) {
-            this.mineshaftGenerator.generateStructure(this.worldObj, this.rand, new net.minecraft.world.ChunkCoordIntPair(chunkX, chunkZ));
-            hasVillage = this.villageGenerator.generateStructure(this.worldObj, this.rand, new net.minecraft.world.ChunkCoordIntPair(chunkX, chunkZ));
-            this.strongholdGenerator.generateStructure(this.worldObj, this.rand, new net.minecraft.world.ChunkCoordIntPair(chunkX, chunkZ));
-            this.scatteredFeatureGenerator.generateStructure(this.worldObj, this.rand, new net.minecraft.world.ChunkCoordIntPair(chunkX, chunkZ));
+            this.mineshaftGenerator.generateStructure(this.worldObj, this.rand, new ChunkPos(chunkX, chunkZ));
+            hasVillage = this.villageGenerator.generateStructure(this.worldObj, this.rand, new ChunkPos(chunkX, chunkZ));
+            this.strongholdGenerator.generateStructure(this.worldObj, this.rand, new ChunkPos(chunkX, chunkZ));
+            this.scatteredFeatureGenerator.generateStructure(this.worldObj, this.rand, new ChunkPos(chunkX, chunkZ));
         }
 
-        if (biome != BiomeGenBase.desert && biome != BiomeGenBase.desertHills && !hasVillage
+        if (biome != Biome.getBiome(2) && biome != Biome.getBiome(17) && !hasVillage
             && this.rand.nextInt(4) == 0
-            && TerrainGen.populate(chunkProvider, worldObj, rand, chunkX, chunkZ, hasVillage, LAKE)) {
+            && TerrainGen.populate(this, worldObj, rand, chunkX, chunkZ, hasVillage, LAKE)) {
             int lx = k + this.rand.nextInt(16) + 8;
             int ly = this.rand.nextInt(256);
             int lz = l + this.rand.nextInt(16) + 8;
-            (new WorldGenLakes(Blocks.water)).generate(this.worldObj, this.rand, new BlockPos(lx, ly, lz));
+            (new WorldGenLakes(Blocks.WATER)).generate(this.worldObj, this.rand, new BlockPos(lx, ly, lz));
         }
 
-        if (TerrainGen.populate(chunkProvider, worldObj, rand, chunkX, chunkZ, hasVillage, LAVA)
+        if (TerrainGen.populate(this, worldObj, rand, chunkX, chunkZ, hasVillage, LAVA)
             && !hasVillage && this.rand.nextInt(8) == 0) {
             int lx = k + this.rand.nextInt(16) + 8;
             int ly = this.rand.nextInt(this.rand.nextInt(248) + 8);
             int lz = l + this.rand.nextInt(16) + 8;
             if (ly < 63 || this.rand.nextInt(10) == 0) {
-                (new WorldGenLakes(Blocks.lava)).generate(this.worldObj, this.rand, new BlockPos(lx, ly, lz));
+                (new WorldGenLakes(Blocks.LAVA)).generate(this.worldObj, this.rand, new BlockPos(lx, ly, lz));
             }
         }
 
-        boolean doGen = TerrainGen.populate(chunkProvider, worldObj, rand, chunkX, chunkZ, hasVillage, DUNGEON);
+        boolean doGen = TerrainGen.populate(this, worldObj, rand, chunkX, chunkZ, hasVillage, DUNGEON);
         for (int d = 0; doGen && d < 8; ++d) {
             int dx = k + this.rand.nextInt(16) + 8;
             int dy = this.rand.nextInt(256);
@@ -428,74 +418,47 @@ public class BicChunkProvider implements IChunkProvider {
         }
 
         biome.decorate(this.worldObj, this.rand, chunkCorner);
-        if (TerrainGen.populate(chunkProvider, worldObj, rand, chunkX, chunkZ, hasVillage, ANIMALS)) {
-            SpawnerAnimals.performWorldGenSpawning(this.worldObj, biome, k + 8, l + 8, 16, 16, this.rand);
+        if (TerrainGen.populate(this, worldObj, rand, chunkX, chunkZ, hasVillage, ANIMALS)) {
+            WorldEntitySpawner.performWorldGenSpawning(this.worldObj, biome, k + 8, l + 8, 16, 16, this.rand);
         }
         k += 8;
         l += 8;
 
-        doGen = TerrainGen.populate(chunkProvider, worldObj, rand, chunkX, chunkZ, hasVillage, ICE);
+        doGen = TerrainGen.populate(this, worldObj, rand, chunkX, chunkZ, hasVillage, ICE);
         for (int ix = 0; doGen && ix < 16; ++ix) {
             for (int iz = 0; iz < 16; ++iz) {
                 BlockPos precipPos = this.worldObj.getPrecipitationHeight(new BlockPos(k + ix, 0, l + iz));
                 BlockPos icePos = precipPos.down();
                 if (this.worldObj.canBlockFreezeWater(icePos)) {
-                    this.worldObj.setBlockState(icePos, Blocks.ice.getDefaultState(), 2);
+                    this.worldObj.setBlockState(icePos, Blocks.ICE.getDefaultState(), 2);
                 }
                 if (this.worldObj.canSnowAt(precipPos, true)) {
-                    this.worldObj.setBlockState(precipPos, Blocks.snow_layer.getDefaultState(), 2);
+                    this.worldObj.setBlockState(precipPos, Blocks.SNOW_LAYER.getDefaultState(), 2);
                 }
             }
         }
 
-        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(chunkProvider, worldObj, rand, chunkX, chunkZ, hasVillage));
+        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(this, worldObj, rand, chunkX, chunkZ, hasVillage));
         BlockFalling.fallInstantly = false;
     }
 
     @Override
-    public boolean chunkExists(int x, int z) {
-        return true;
-    }
-
-    @Override
-    public boolean func_177460_a(IChunkProvider provider, Chunk chunk, int x, int z) {
+    public boolean generateStructures(Chunk chunkIn, int x, int z) {
         return false;
-    }
-
-    @Override
-    public boolean saveChunks(boolean flag, IProgressUpdate progress) {
-        return true;
-    }
-
-    @Override
-    public void saveExtraData() {}
-
-    @Override
-    public boolean unloadQueuedChunks() {
-        return false;
-    }
-
-    @Override
-    public boolean canSave() {
-        return true;
-    }
-
-    @Override
-    public String makeString() {
-        return "BicBiomeCraftLevelSource";
     }
 
     @Override
     @SuppressWarnings("rawtypes")
     public List getPossibleCreatures(EnumCreatureType creatureType, BlockPos pos) {
-        BiomeGenBase biome = this.worldObj.getBiomeGenForCoords(pos);
+        Biome biome = this.worldObj.getBiomeGenForCoords(pos);
         return creatureType == EnumCreatureType.MONSTER
-            && this.scatteredFeatureGenerator.func_175798_a(pos)
+            && this.scatteredFeatureGenerator.isInsideStructure(pos)
                 ? this.scatteredFeatureGenerator.getScatteredFeatureSpawnList()
                 : biome.getSpawnableList(creatureType);
     }
 
     @Override
+    @Nullable
     public BlockPos getStrongholdGen(World world, String structureName, BlockPos pos) {
         return "Stronghold".equals(structureName) && this.strongholdGenerator != null
             ? this.strongholdGenerator.getClosestStrongholdPos(world, pos)
@@ -503,22 +466,12 @@ public class BicChunkProvider implements IChunkProvider {
     }
 
     @Override
-    public int getLoadedChunkCount() {
-        return 0;
-    }
-
-    @Override
-    public void recreateStructures(Chunk chunk, int chunkX, int chunkZ) {
+    public void recreateStructures(Chunk chunkIn, int x, int z) {
         if (this.mapFeaturesEnabled) {
-            this.mineshaftGenerator.generate(this, this.worldObj, chunkX, chunkZ, (ChunkPrimer)null);
-            this.villageGenerator.generate(this, this.worldObj, chunkX, chunkZ, (ChunkPrimer)null);
-            this.strongholdGenerator.generate(this, this.worldObj, chunkX, chunkZ, (ChunkPrimer)null);
-            this.scatteredFeatureGenerator.generate(this, this.worldObj, chunkX, chunkZ, (ChunkPrimer)null);
+            this.mineshaftGenerator.generate(this.worldObj, x, z, (ChunkPrimer)null);
+            this.villageGenerator.generate(this.worldObj, x, z, (ChunkPrimer)null);
+            this.strongholdGenerator.generate(this.worldObj, x, z, (ChunkPrimer)null);
+            this.scatteredFeatureGenerator.generate(this.worldObj, x, z, (ChunkPrimer)null);
         }
-    }
-
-    @Override
-    public Chunk provideChunk(BlockPos pos) {
-        return this.provideChunk(pos.getX() >> 4, pos.getZ() >> 4);
     }
 }

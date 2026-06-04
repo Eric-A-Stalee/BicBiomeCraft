@@ -5,10 +5,17 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.*;
 import net.minecraft.entity.monster.EntityMob;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.MathHelper;
+import net.minecraft.network.datasync.DataParameter;
+import net.minecraft.network.datasync.DataSerializers;
+import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.world.BossInfo;
+import net.minecraft.world.BossInfoServer;
 import net.minecraft.world.World;
 
 /**
@@ -21,9 +28,13 @@ import net.minecraft.world.World;
  * Drops: Tung Sword, Tung Ingot, Diamond (rare).
  * Does NOT naturally spawn (registered without addSpawn).
  */
-public class EntityTungBoss extends EntityMob implements net.minecraft.entity.boss.IBossDisplayData {
+public class EntityTungBoss extends EntityMob {
 
-    private static final int DW_CHARGE = 17;
+    private static final DataParameter<Byte> DW_CHARGE =
+        EntityDataManager.createKey(EntityTungBoss.class, DataSerializers.BYTE);
+
+    private final BossInfoServer bossInfo =
+        new BossInfoServer(new TextComponentString("Tung Boss"), BossInfo.Color.RED, BossInfo.Overlay.PROGRESS);
 
     private int attackTimer = 0;
     private int attackCooldown = 0;
@@ -49,7 +60,7 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
     @Override
     protected void entityInit() {
         super.entityInit();
-        this.dataWatcher.addObject(DW_CHARGE, (byte) 0);
+        this.dataManager.register(DW_CHARGE, Byte.valueOf((byte) 0));
     }
 
     // -------------------------------------------------------------------------
@@ -59,11 +70,11 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
     @Override
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
-        this.getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(5000.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.8D);
-        this.getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(64.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(5000.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(0.8D);
+        this.getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE).setBaseValue(64.0D);
         // Boss has no melee; knockback resistance so it's not pushed around.
-        this.getEntityAttribute(SharedMonsterAttributes.knockbackResistance).setBaseValue(1.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0D);
     }
 
 
@@ -75,7 +86,7 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
     public void onLivingUpdate() {
         super.onLivingUpdate();
 
-        net.minecraft.entity.boss.BossStatus.setBossStatus(this, true);
+        this.bossInfo.setPercent(this.getHealth() / this.getMaxHealth());
 
         if (this.worldObj.isRemote) {
             return;
@@ -154,7 +165,7 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
         fireball.posY = this.posY + (double)(this.height / 2.0F) + 1.0D;
         fireball.posZ = this.posZ + (dz / speed);
         this.worldObj.spawnEntityInWorld(fireball);
-        this.playSound("mob.ghast.fireball", 10.0F, this.rand.nextFloat() * 0.2F + 0.85F);
+        this.playSound(net.minecraft.init.SoundEvents.ENTITY_GHAST_SHOOT, 10.0F, this.rand.nextFloat() * 0.2F + 0.85F);
     }
 
     // -------------------------------------------------------------------------
@@ -162,23 +173,27 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
     // -------------------------------------------------------------------------
 
     private void setChargeState(boolean charging) {
-        this.dataWatcher.updateObject(DW_CHARGE, (byte)(charging ? 1 : 0));
+        this.dataManager.set(DW_CHARGE, Byte.valueOf((byte)(charging ? 1 : 0)));
     }
 
     public boolean isCharging() {
-        return this.dataWatcher.getWatchableObjectByte(DW_CHARGE) == 1;
+        return this.dataManager.get(DW_CHARGE).byteValue() == 1;
     }
 
     // -------------------------------------------------------------------------
-    // IBossDisplayData
+    // Boss bar management
     // -------------------------------------------------------------------------
 
-    
-    public net.minecraft.util.IChatComponent getDisplayName() {
-        if (this.hasCustomName()) {
-            return new net.minecraft.util.ChatComponentText(this.getCustomNameTag());
-        }
-        return new net.minecraft.util.ChatComponentText("Tung Boss");
+    @Override
+    public void addTrackingPlayer(EntityPlayerMP player) {
+        super.addTrackingPlayer(player);
+        this.bossInfo.addPlayer(player);
+    }
+
+    @Override
+    public void removeTrackingPlayer(EntityPlayerMP player) {
+        super.removeTrackingPlayer(player);
+        this.bossInfo.removePlayer(player);
     }
 
     // -------------------------------------------------------------------------
@@ -199,14 +214,14 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
         }
         // Rare diamond drop
         if (recentlyHit && this.rand.nextInt(3) == 0) {
-            this.dropItem(Items.diamond, 1 + this.rand.nextInt(2));
+            this.dropItem(Items.DIAMOND, 1 + this.rand.nextInt(2));
         }
     }
 
     @Override
     protected net.minecraft.item.Item getDropItem() {
         net.minecraft.item.Item ingot = ModItems.get("tung_ingot");
-        return ingot != null ? ingot : Items.diamond;
+        return ingot != null ? ingot : Items.DIAMOND;
     }
 
     // -------------------------------------------------------------------------
@@ -214,18 +229,18 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
     // -------------------------------------------------------------------------
 
     @Override
-    protected String getLivingSound() {
-        return "mob.ghast.moan";
+    protected net.minecraft.util.SoundEvent getAmbientSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_GHAST_AMBIENT;
     }
 
     @Override
-    protected String getHurtSound() {
-        return "mob.ghast.scream";
+    protected net.minecraft.util.SoundEvent getHurtSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_GHAST_SCREAM;
     }
 
     @Override
-    protected String getDeathSound() {
-        return "mob.ghast.death";
+    protected net.minecraft.util.SoundEvent getDeathSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_GHAST_DEATH;
     }
 
     @Override

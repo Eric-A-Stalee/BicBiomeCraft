@@ -3,7 +3,7 @@ package com.bicbiomecraft.impl.v1_7_10;
 import com.bicbiomecraft.data.ZoneType;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.world.ChunkCoordIntPair;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.World;
 import net.minecraftforge.event.world.ChunkWatchEvent;
 
@@ -18,18 +18,18 @@ public class ZoneSyncEventHandler {
 
     @SubscribeEvent
     public void onChunkWatch(ChunkWatchEvent.Watch event) {
-        if (BicBiomeCraft.NETWORK == null || event.player == null) {
+        if (BicBiomeCraft.NETWORK == null || event.getPlayer() == null) {
             return;
         }
-        if (!(event.player instanceof EntityPlayerMP)) {
+        if (!(event.getPlayer() instanceof EntityPlayerMP)) {
             return;
         }
-        EntityPlayerMP player = (EntityPlayerMP) event.player;
+        EntityPlayerMP player = (EntityPlayerMP) event.getPlayer();
         World world = player.worldObj;
-        if (world == null || player.playerNetServerHandler == null) {
+        if (world == null || player.connection == null) {
             return;
         }
-        ChunkCoordIntPair coords = event.chunk;
+        ChunkPos coords = event.getChunk();
         ZoneStorage storage = ZoneStorage.get(world);
         ZoneType zone = storage.getZone(coords.chunkXPos, coords.chunkZPos);
         if (zone != null) {

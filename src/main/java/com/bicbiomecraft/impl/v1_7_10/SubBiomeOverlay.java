@@ -8,9 +8,9 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.MathHelper;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
-import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.biome.Biome;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 
 /**
@@ -40,7 +40,7 @@ public class SubBiomeOverlay {
             int y = MathHelper.floor_double(player.posY);
             int z = MathHelper.floor_double(player.posZ);
 
-            BiomeGenBase biome = world.getBiomeGenForCoords(new net.minecraft.util.BlockPos(x, 0, z));
+            Biome biome = world.getBiomeGenForCoords(new net.minecraft.util.math.BlockPos(x, 0, z));
 
             if (biome instanceof ParameterizedBiome) {
                 ParameterizedBiome paramBiome = (ParameterizedBiome) biome;
@@ -83,11 +83,11 @@ public class SubBiomeOverlay {
                     overlay.append(" [MOOSHROOMS]");
                 }
 
-                event.left.add(overlay.toString());
+                event.getLeft().add(overlay.toString());
 
                 float[] terrain = new float[2];
                 BicTerrainNoise.getTerrainValues(worldSeed, x, z, terrain);
-                event.left.add(String.format("Terrain: h=%.2f v=%.2f", terrain[0], terrain[1]));
+                event.getLeft().add(String.format("Terrain: h=%.2f v=%.2f", terrain[0], terrain[1]));
             }
         }
     }

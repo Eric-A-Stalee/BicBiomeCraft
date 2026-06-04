@@ -8,7 +8,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.BlockPos;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
@@ -29,29 +29,22 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     private int[] leafDecayCache;
 
     public ParameterizedLeafBlock(TreeDefinition tree) {
-        super(Material.leaves);
+        super(Material.LEAVES);
         this.tree = tree;
         String baseName = tree.id().replace("bicbiome:", "").replace("_tree", "");
         this.setUnlocalizedName(baseName + "_leaf");
-        this.setStepSound(soundTypeGrass);
+        this.setSoundType(net.minecraft.block.SoundType.PLANT);
     }
 
     // -------------------------------------------------------------------------
-    // Tint support
+    // Tint support (called by IBlockColor registration in ClientProxy)
     // -------------------------------------------------------------------------
 
-    @Override
-    @SideOnly(Side.CLIENT)
-    public int colorMultiplier(IBlockAccess world, BlockPos pos, int renderPass) {
-        if (tree.isTinted()) {
-            return tree.tintColor();
-        }
-        return 0xFFFFFF;
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
-    public int getRenderColor(IBlockState state) {
+    /**
+     * Returns the tint color for this leaf block.
+     * Called by IBlockColor registration in ClientProxy.
+     */
+    public int getTintColor() {
         if (tree.isTinted()) {
             return tree.tintColor();
         }
@@ -63,12 +56,12 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     // -------------------------------------------------------------------------
 
     @Override
-    public boolean isOpaqueCube() {
+    public boolean isOpaqueCube(IBlockState state) {
         return false;
     }
 
     @Override
-    public boolean isLeaves(IBlockAccess world, BlockPos pos) {
+    public boolean isLeaves(IBlockState state, IBlockAccess world, BlockPos pos) {
         return true;
     }
 
@@ -87,12 +80,11 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     // -------------------------------------------------------------------------
 
     @Override
-    public void beginLeavesDecay(World world, BlockPos pos) {
-        IBlockState state = world.getBlockState(pos);
+    public void beginLeavesDecay(IBlockState state, World world, BlockPos pos) {
         // In 1.8.9, leaf decay is handled differently via BlockLeaves.
         // Since we extend Block directly, we handle it manually.
         // Mark the block for update to trigger decay check.
-        world.markBlockForUpdate(pos);
+        world.notifyBlockUpdate(pos, world.getBlockState(pos), world.getBlockState(pos), 3);
     }
 
     @Override
@@ -126,10 +118,10 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
                     BlockPos checkPos = new BlockPos(x + dx, y + dy, z + dz);
                     Block b = world.getBlockState(checkPos).getBlock();
                     int idx = (dx + half) * area + (dy + half) * width + (dz + half);
-                    if (b.canSustainLeaves(world, checkPos)) {
+                    if (b.canSustainLeaves(world.getBlockState(checkPos), world, checkPos)) {
                         leafDecayCache[idx] = 0;
                         hasLog = true;
-                    } else if (b.isLeaves(world, checkPos)) {
+                    } else if (b.isLeaves(world.getBlockState(checkPos), world, checkPos)) {
                         leafDecayCache[idx] = -2;
                     } else {
                         leafDecayCache[idx] = -1;
@@ -193,12 +185,12 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
 
     @Override
     @SideOnly(Side.CLIENT)
-    public void randomDisplayTick(World world, BlockPos pos, IBlockState state, Random rand) {
+    public void randomDisplayTick(IBlockState state, World world, BlockPos pos, Random rand) {
         int x = pos.getX();
         int y = pos.getY();
         int z = pos.getZ();
         if (world.isRaining()
-                && !world.getBlockState(pos.down()).getBlock().getMaterial().isSolid()
+                && !world.getBlockState(pos.down()).getMaterial().isSolid()
                 && rand.nextInt(15) == 1) {
             world.spawnParticle(EnumParticleTypes.DRIP_WATER,
                     x + rand.nextFloat(), y - 0.05D, z + rand.nextFloat(),

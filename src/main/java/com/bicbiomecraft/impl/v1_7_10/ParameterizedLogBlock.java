@@ -1,19 +1,16 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.TreeDefinition;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.block.BlockLog;
 import net.minecraft.block.state.IBlockState;
-import net.minecraft.util.BlockPos;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockAccess;
 
 /**
  * One log block class for all tree color variants.
  *
- * In 1.8.9, textures are handled via JSON model files in
- * assets/bicbiomecraft/blockstates/ and models/block/.
- * Color tinting is handled via colorMultiplier.
+ * In 1.9.4, textures are handled via JSON model files.
+ * Color tinting is handled via IBlockColor registered in ClientProxy.
  */
 public class ParameterizedLogBlock extends BlockLog {
 
@@ -26,18 +23,11 @@ public class ParameterizedLogBlock extends BlockLog {
         this.setUnlocalizedName(baseName + "_log");
     }
 
-    @Override
-    @SideOnly(Side.CLIENT)
-    public int colorMultiplier(IBlockAccess world, BlockPos pos, int renderPass) {
-        if (tree.isTinted()) {
-            return tree.tintColor();
-        }
-        return 0xFFFFFF;
-    }
-
-    @Override
-    @SideOnly(Side.CLIENT)
-    public int getRenderColor(IBlockState state) {
+    /**
+     * Returns the tint color for this log block.
+     * Called by IBlockColor registration in ClientProxy.
+     */
+    public int getTintColor() {
         if (tree.isTinted()) {
             return tree.tintColor();
         }

@@ -29,10 +29,10 @@ public class EntityNinja extends EntityMob {
         // Avoid the player so it doesn't look threatening.
         this.tasks.addTask(1, new EntityAIAvoidEntity(this, EntityPlayer.class, 6.0F, 1.0D, 1.2D));
         // Attack specific hostile mobs on collide.
-        this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntityZombie.class, 1.0D, false));
-        this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntitySkeleton.class, 1.0D, false));
-        this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntityEnderman.class, 1.0D, false));
-        this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntityCreeper.class, 1.0D, false));
+        this.tasks.addTask(2, new EntityAIAttackMelee(this, 1.0D, false));
+        this.tasks.addTask(2, new EntityAIAttackMelee(this, 1.0D, false));
+        this.tasks.addTask(2, new EntityAIAttackMelee(this, 1.0D, false));
+        this.tasks.addTask(2, new EntityAIAttackMelee(this, 1.0D, false));
         // TODO: add EntityAITempt once NinjaEmblem item class exists:
         //   this.tasks.addTask(3, new EntityAITempt(this, 1.0D, NinjaEmblem.ninjaEmblem, false));
         this.tasks.addTask(4, new EntityAIWander(this, 1.0D));
@@ -48,7 +48,7 @@ public class EntityNinja extends EntityMob {
         // Equip Tung Sword
         net.minecraft.item.Item sword = ModItems.get("tung_sword");
         if (sword != null) {
-            this.setCurrentItemOrArmor(0, new ItemStack(sword));
+            this.setItemStackToSlot(net.minecraft.inventory.EntityEquipmentSlot.MAINHAND, new ItemStack(sword));
         }
     }
 
@@ -59,10 +59,10 @@ public class EntityNinja extends EntityMob {
     @Override
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
-        this.getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(50.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(1.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(8.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(30.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(50.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(1.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.ATTACK_DAMAGE).setBaseValue(8.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE).setBaseValue(30.0D);
     }
 
 
@@ -81,7 +81,7 @@ public class EntityNinja extends EntityMob {
     @Override
     protected net.minecraft.item.Item getDropItem() {
         net.minecraft.item.Item chops = ModItems.get("tung_chops");
-        return chops != null ? chops : net.minecraft.init.Items.rotten_flesh;
+        return chops != null ? chops : net.minecraft.init.Items.ROTTEN_FLESH;
     }
 
     // -------------------------------------------------------------------------
@@ -89,18 +89,18 @@ public class EntityNinja extends EntityMob {
     // -------------------------------------------------------------------------
 
     @Override
-    protected String getLivingSound() {
-        return "mob.ghast.moan";
+    protected net.minecraft.util.SoundEvent getAmbientSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_GHAST_AMBIENT;
     }
 
     @Override
-    protected String getHurtSound() {
-        return "mob.ghast.scream";
+    protected net.minecraft.util.SoundEvent getHurtSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_GHAST_SCREAM;
     }
 
     @Override
-    protected String getDeathSound() {
-        return "mob.zombiedeath";
+    protected net.minecraft.util.SoundEvent getDeathSound() {
+        return net.minecraft.init.SoundEvents.ENTITY_ZOMBIE_DEATH;
     }
 
     // -------------------------------------------------------------------------

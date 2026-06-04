@@ -22,8 +22,8 @@ import net.minecraft.entity.monster.EntityPigZombie;
 import net.minecraft.entity.passive.EntityMooshroom;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
-import net.minecraft.util.BlockPos;
-import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.biome.Biome;
 import net.minecraft.world.gen.feature.WorldGenAbstractTree;
 import net.minecraft.world.gen.feature.WorldGenBigMushroom;
 import net.minecraftforge.event.terraingen.TerrainGen;
@@ -53,7 +53,7 @@ import static net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.Ev
  *   distinctive color (red-orange in Nether, purple in Purple, cyan in Tung, etc.).
  *   A subtle per-position brightness jitter prevents flat appearance within a zone.
  */
-public class ParameterizedBiome extends BiomeGenBase {
+public class ParameterizedBiome extends Biome {
 
     private final BiomeDefinition definition;
     private final TerrainProfile profile;
@@ -93,10 +93,32 @@ public class ParameterizedBiome extends BiomeGenBase {
     private static Block cachedGlowstone;
     private static boolean zoneBlocksCached = false;
 
+    private static Biome.BiomeProperties buildProperties(BiomeDefinition definition, TerrainProfile profile) {
+        String name = definition.displayName();
+        if (!profile.displaySuffix().isEmpty() && !name.endsWith(profile.displaySuffix())) {
+            name = name + " " + profile.displaySuffix();
+        }
+        Biome.BiomeProperties props = new Biome.BiomeProperties(name)
+            .setBaseHeight(profile.baseHeight())
+            .setHeightVariation(profile.heightVariation())
+            .setTemperature(definition.temperature())
+            .setRainfall(definition.rainfall());
+        if (definition.enableSnow()) {
+            props.setSnowEnabled();
+        }
+        if (definition.disableRain()) {
+            props.setRainDisabled();
+        }
+        return props;
+    }
+
     public ParameterizedBiome(int biomeId, BiomeDefinition definition, TerrainProfile profile) {
-        super(biomeId);
+        super(buildProperties(definition, profile));
         this.definition = definition;
         this.profile = profile;
+
+        // Register this biome with the given ID
+        Biome.registerBiome(biomeId, "bicbiomecraft:" + definition.id().replace("bicbiome:", "") + "_" + profile.id(), this);
 
         // Enable zone variation for biomes that use CHROMATIC color scheme
         // or biomes flagged as supporting sub-biome zones (all by default).
@@ -113,23 +135,6 @@ public class ParameterizedBiome extends BiomeGenBase {
             if (top != null) this.topBlock = top.getDefaultState();
             if (filler != null) this.fillerBlock = filler.getDefaultState();
         }
-
-        // Set biome name from definition + profile suffix
-        String name = definition.displayName();
-        if (!profile.displaySuffix().isEmpty() && !name.endsWith(profile.displaySuffix())) {
-            name = name + " " + profile.displaySuffix();
-        }
-        this.setBiomeName(name);
-
-        // Terrain from profile
-        this.minHeight = profile.baseHeight();
-        this.maxHeight = profile.heightVariation();
-
-        // Climate from definition
-        this.temperature = definition.temperature();
-        this.rainfall = definition.rainfall();
-        this.enableSnow = definition.enableSnow();
-        this.enableRain = !definition.disableRain();
 
         // Decoration from definition
         this.theBiomeDecorator.treesPerChunk      = definition.treesPerChunk();
@@ -153,7 +158,7 @@ public class ParameterizedBiome extends BiomeGenBase {
             for (BiomeDefinition.SpawnEntry entry : definition.monsterSpawns()) {
                 Class entityClass = resolveEntityClass(entry.entityId());
                 if (entityClass != null) {
-                    this.spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(
+                    this.spawnableMonsterList.add(new Biome.SpawnListEntry(
                         entityClass, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
                 }
             }
@@ -163,11 +168,11 @@ public class ParameterizedBiome extends BiomeGenBase {
         // filters: pure NETHER gets all three, NETHER_HYBRID gets pigmen +
         // magma cubes only (no ghasts — too disruptive for a mixed zone).
         if (zoneVariationEnabled) {
-            this.spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(
+            this.spawnableMonsterList.add(new Biome.SpawnListEntry(
                 EntityPigZombie.class, 3, 1, 2));
-            this.spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(
+            this.spawnableMonsterList.add(new Biome.SpawnListEntry(
                 EntityMagmaCube.class, 1, 1, 1));
-            this.spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(
+            this.spawnableMonsterList.add(new Biome.SpawnListEntry(
                 EntityGhast.class, 2, 1, 1));
         }
 
@@ -175,7 +180,7 @@ public class ParameterizedBiome extends BiomeGenBase {
             for (BiomeDefinition.SpawnEntry entry : definition.creatureSpawns()) {
                 Class entityClass = resolveEntityClass(entry.entityId());
                 if (entityClass != null) {
-                    this.spawnableCreatureList.add(new BiomeGenBase.SpawnListEntry(
+                    this.spawnableCreatureList.add(new Biome.SpawnListEntry(
                         entityClass, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
                 }
             }
@@ -184,14 +189,14 @@ public class ParameterizedBiome extends BiomeGenBase {
         // Add mooshrooms for MUSHROOM and MUSHROOM_HYBRID zones
         // (filtered by SubBiomeSpawnHandler at spawn time).
         if (zoneVariationEnabled) {
-            this.spawnableCreatureList.add(new BiomeGenBase.SpawnListEntry(
+            this.spawnableCreatureList.add(new Biome.SpawnListEntry(
                 EntityMooshroom.class, 8, 4, 8));
         }
         if (definition.waterCreatureSpawns() != null) {
             for (BiomeDefinition.SpawnEntry entry : definition.waterCreatureSpawns()) {
                 Class entityClass = resolveEntityClass(entry.entityId());
                 if (entityClass != null) {
-                    this.spawnableWaterCreatureList.add(new BiomeGenBase.SpawnListEntry(
+                    this.spawnableWaterCreatureList.add(new Biome.SpawnListEntry(
                         entityClass, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
                 }
             }
@@ -328,22 +333,22 @@ public class ParameterizedBiome extends BiomeGenBase {
     private static void ensureZoneBlocksCached() {
         if (zoneBlocksCached) return;
 
-        cachedNetherrack = Blocks.netherrack;
-        cachedSoulSand = Blocks.soul_sand;
-        cachedGlass = Blocks.glass;
-        cachedQuartzBlock = Blocks.quartz_block;
-        cachedQuartzFiller = Blocks.quartz_block;
-        cachedMycelium = Blocks.mycelium;
-        cachedDirt = Blocks.dirt;
-        cachedIce = Blocks.ice;
-        cachedPackedIce = Blocks.packed_ice;
-        cachedGlowstone = Blocks.glowstone;
+        cachedNetherrack = Blocks.NETHERRACK;
+        cachedSoulSand = Blocks.SOUL_SAND;
+        cachedGlass = Blocks.GLASS;
+        cachedQuartzBlock = Blocks.QUARTZ_BLOCK;
+        cachedQuartzFiller = Blocks.QUARTZ_BLOCK;
+        cachedMycelium = Blocks.MYCELIUM;
+        cachedDirt = Blocks.DIRT;
+        cachedIce = Blocks.ICE;
+        cachedPackedIce = Blocks.PACKED_ICE;
+        cachedGlowstone = Blocks.GLOWSTONE;
 
         // Mod blocks: try ModBlocks registry first, fall back to vanilla dirt/grass
         Block tungGrass = ModBlocks.get("bicbiome:tung_grass");
         Block tungDirt = ModBlocks.get("bicbiome:tung_dirt");
-        cachedTungGrass = tungGrass != null ? tungGrass : Blocks.grass;
-        cachedTungDirt = tungDirt != null ? tungDirt : Blocks.dirt;
+        cachedTungGrass = tungGrass != null ? tungGrass : Blocks.GRASS;
+        cachedTungDirt = tungDirt != null ? tungDirt : Blocks.DIRT;
 
         zoneBlocksCached = true;
     }
@@ -390,8 +395,8 @@ public class ParameterizedBiome extends BiomeGenBase {
         if (mc.theWorld == null || mc.thePlayer == null) {
             return definition.skyColor();
         }
-        int x = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posX);
-        int z = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posZ);
+        int x = net.minecraft.util.math.MathHelper.floor_double(mc.thePlayer.posX);
+        int z = net.minecraft.util.math.MathHelper.floor_double(mc.thePlayer.posZ);
         ZoneType zone = resolveZone(mc.theWorld, mc.theWorld.getSeed(), x, z, definition.type());
         BiomeDefinition zoneDef = BiomeDefinitions.forZone(definition.type(), zone);
         if (zoneDef != null) {
@@ -757,9 +762,9 @@ public class ParameterizedBiome extends BiomeGenBase {
                 int x = chunkX + random.nextInt(16) + 8;
                 int z = chunkZ + random.nextInt(16) + 8;
                 int y = world.getHeight(new BlockPos(x, 0, z)).getY();
-                if (world.getBlockState(new BlockPos(x, y - 1, z)).getBlock() == Blocks.netherrack
-                        && world.getBlockState(new BlockPos(x, y, z)).getBlock() == Blocks.air) {
-                    world.setBlockState(new BlockPos(x, y, z), Blocks.fire.getDefaultState(), 2);
+                if (world.getBlockState(new BlockPos(x, y - 1, z)).getBlock() == Blocks.NETHERRACK
+                        && world.getBlockState(new BlockPos(x, y, z)).getBlock() == Blocks.AIR) {
+                    world.setBlockState(new BlockPos(x, y, z), Blocks.FIRE.getDefaultState(), 2);
                 }
             }
         }
@@ -884,10 +889,10 @@ public class ParameterizedBiome extends BiomeGenBase {
 
             // Verify the block below is netherrack
             Block blockBelow = world.getBlockState(new BlockPos(x, y - 1, z)).getBlock();
-            if (blockBelow == Blocks.netherrack) {
+            if (blockBelow == Blocks.NETHERRACK) {
                 Block blockAt = world.getBlockState(new BlockPos(x, y, z)).getBlock();
-                if (blockAt == Blocks.air) {
-                    world.setBlockState(new BlockPos(x, y, z), Blocks.fire.getDefaultState(), 2);
+                if (blockAt == Blocks.AIR) {
+                    world.setBlockState(new BlockPos(x, y, z), Blocks.FIRE.getDefaultState(), 2);
                 }
             }
         }
@@ -939,7 +944,7 @@ public class ParameterizedBiome extends BiomeGenBase {
             int y = world.getHeight(new BlockPos(x, 0, z)).getY();
 
             Block blockAt = world.getBlockState(new BlockPos(x, y, z)).getBlock();
-            if (blockAt == Blocks.air) {
+            if (blockAt == Blocks.AIR) {
                 // Weighted random: 40% ice, 35% packed_ice, 25% glowstone
                 int roll = random.nextInt(20);
                 Block decoration;
@@ -1016,9 +1021,9 @@ public class ParameterizedBiome extends BiomeGenBase {
 
             int y = world.getHeight(new BlockPos(x, 0, z)).getY();
             Block blockAt = world.getBlockState(new BlockPos(x, y, z)).getBlock();
-            if (blockAt == Blocks.air) {
+            if (blockAt == Blocks.AIR) {
                 // 50/50 red or brown mushroom
-                Block mushroom = random.nextBoolean() ? Blocks.red_mushroom : Blocks.brown_mushroom;
+                Block mushroom = random.nextBoolean() ? Blocks.RED_MUSHROOM : Blocks.BROWN_MUSHROOM;
                 world.setBlockState(new BlockPos(x, y, z), mushroom.getDefaultState(), 2);
             }
         }

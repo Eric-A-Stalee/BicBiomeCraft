@@ -18,12 +18,15 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.network.play.server.S2BPacketChangeGameState;
-import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.network.datasync.DataParameter;
+import net.minecraft.network.datasync.DataSerializers;
+import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.network.play.server.SPacketChangeGameState;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
-import net.minecraft.util.MathHelper;
-import net.minecraft.util.MovingObjectPosition;
-import net.minecraft.util.Vec3;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 /**
@@ -49,6 +52,12 @@ import net.minecraft.world.World;
  *   3.  In-ground tick → applyInGroundEffect() (delayed effects, e.g. EXPLOSION)
  */
 public class ParameterizedProjectile extends Entity implements IProjectile {
+
+    // DataParameters (replacing old DataWatcher slots)
+    private static final DataParameter<Byte> CRITICAL_FLAG =
+        EntityDataManager.createKey(ParameterizedProjectile.class, DataSerializers.BYTE);
+    private static final DataParameter<Integer> HEALTH_COUNTER =
+        EntityDataManager.createKey(ParameterizedProjectile.class, DataSerializers.VARINT);
 
     // -------------------------------------------------------------------------
     // Physics fields (matches reference arrow structure exactly)
@@ -100,7 +109,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
      */
     public ParameterizedProjectile(World world) {
         super(world);
-        this.renderDistanceWeight = 10.0D;
+        setRenderDistanceWeight(10.0D);
         this.setSize(0.5F, 0.5F);
         this.damage = 2.0D;
     }
@@ -112,7 +121,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
     public ParameterizedProjectile(World world, double x, double y, double z,
                                    ProjectileDefinition definition) {
         super(world);
-        this.renderDistanceWeight = 10.0D;
+        setRenderDistanceWeight(10.0D);
         this.setSize(0.5F, 0.5F);
         this.setPosition(x, y, z);
         
@@ -131,7 +140,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
                                    EntityLivingBase target, float velocity, float spread,
                                    ProjectileDefinition definition) {
         super(world);
-        this.renderDistanceWeight = 10.0D;
+        setRenderDistanceWeight(10.0D);
         this.shootingEntity = shooter;
         this.definition = definition;
         this.damage = definition != null ? definition.baseDamage() : 2.0D;
@@ -166,7 +175,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
     public ParameterizedProjectile(World world, EntityLivingBase shooter, float velocity,
                                    ProjectileDefinition definition) {
         super(world);
-        this.renderDistanceWeight = 10.0D;
+        setRenderDistanceWeight(10.0D);
         this.shootingEntity = shooter;
         this.definition = definition;
         this.damage = definition != null ? definition.baseDamage() : 2.0D;
@@ -201,10 +210,10 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
 
     @Override
     protected void entityInit() {
-        // Slot 16: critical-hit flag (bit 0)
-        this.dataWatcher.addObject(16, Byte.valueOf((byte) 0));
-        // Slot 8: health counter used by render
-        this.dataWatcher.addObject(8, Integer.valueOf(this.health));
+        // Critical-hit flag (bit 0)
+        this.dataManager.register(CRITICAL_FLAG, Byte.valueOf((byte) 0));
+        // Health counter used by render
+        this.dataManager.register(HEALTH_COUNTER, Integer.valueOf(this.health));
     }
 
     // -------------------------------------------------------------------------
@@ -294,7 +303,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         this.prevPosY = this.posY;
         this.prevPosZ = this.posZ;
         ++this.innerRotation;
-        this.dataWatcher.updateObject(8, Integer.valueOf(this.health));
+        this.dataManager.set(HEALTH_COUNTER, Integer.valueOf(this.health));
 
         // ---- Trail particles from definition ----
         if (definition != null && definition.particleType() != null
@@ -306,14 +315,13 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         }
 
         // ---- In-ground check: test if the lodged block is still solid ----
-        net.minecraft.util.BlockPos lodgedPos = new net.minecraft.util.BlockPos(this.lodgedX, this.lodgedY, this.lodgedZ);
+        net.minecraft.util.math.BlockPos lodgedPos = new net.minecraft.util.math.BlockPos(this.lodgedX, this.lodgedY, this.lodgedZ);
         Block lodgedNow = this.worldObj.getBlockState(lodgedPos).getBlock();
-        if (lodgedNow.getMaterial() != Material.air) {
-            lodgedNow.setBlockBoundsBasedOnState(this.worldObj, lodgedPos);
-            AxisAlignedBB bb = lodgedNow.getCollisionBoundingBox(this.worldObj, lodgedPos,
-                    this.worldObj.getBlockState(lodgedPos));
+        if (this.worldObj.getBlockState(lodgedPos).getMaterial() != Material.AIR) {
+            AxisAlignedBB bb = lodgedNow.getCollisionBoundingBox(
+                    this.worldObj.getBlockState(lodgedPos), this.worldObj, lodgedPos);
             if (bb != null && bb.isVecInside(
-                    new Vec3(this.posX, this.posY, this.posZ))) {
+                    new Vec3d(this.posX, this.posY, this.posZ))) {
                 this.inGround = true;
             }
         }
@@ -344,24 +352,24 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         // ---- Branch: arrow is in flight ----
         ++this.ticksInAir;
 
-        Vec3 posVec  = new Vec3(this.posX, this.posY, this.posZ);
-        Vec3 nextVec = new Vec3(
+        Vec3d posVec  = new Vec3d(this.posX, this.posY, this.posZ);
+        Vec3d nextVec = new Vec3d(
                 this.posX + this.motionX,
                 this.posY + this.motionY,
                 this.posZ + this.motionZ);
 
         // Block ray-cast
-        MovingObjectPosition mop = this.worldObj.rayTraceBlocks(
+        RayTraceResult mop = this.worldObj.rayTraceBlocks(
                 posVec, nextVec, false, true, false);
 
         // Re-compute next position for entity sweep (mop may have shortened it)
-        posVec  = new Vec3(this.posX, this.posY, this.posZ);
-        nextVec = new Vec3(
+        posVec  = new Vec3d(this.posX, this.posY, this.posZ);
+        nextVec = new Vec3d(
                 this.posX + this.motionX,
                 this.posY + this.motionY,
                 this.posZ + this.motionZ);
         if (mop != null) {
-            nextVec = new Vec3(
+            nextVec = new Vec3d(
                     mop.hitVec.xCoord, mop.hitVec.yCoord, mop.hitVec.zCoord);
         }
 
@@ -370,7 +378,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         List<?> nearbyEntities = this.worldObj.getEntitiesWithinAABBExcludingEntity(
                 this,
                 this.getEntityBoundingBox()
-                        .addCoord(this.motionX, this.motionY, this.motionZ)
+                        .expand(this.motionX, this.motionY, this.motionZ)
                         .expand(1.0D, 1.0D, 1.0D));
         double closestDist = 0.0D;
 
@@ -380,7 +388,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
             if (candidate == this.shootingEntity && this.ticksInAir < 5) continue;
 
             AxisAlignedBB expanded = candidate.getEntityBoundingBox().expand(0.3D, 0.3D, 0.3D);
-            MovingObjectPosition candidateMop = expanded.calculateIntercept(posVec, nextVec);
+            RayTraceResult candidateMop = expanded.calculateIntercept(posVec, nextVec);
             if (candidateMop != null) {
                 double dist = posVec.distanceTo(candidateMop.hitVec);
                 if (dist < closestDist || closestDist == 0.0D) {
@@ -391,7 +399,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         }
 
         if (hitEntity != null) {
-            mop = new MovingObjectPosition(hitEntity);
+            mop = new RayTraceResult(hitEntity);
         }
 
         // PVP guard: ignore hits on players who have damage disabled.
@@ -480,7 +488,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
      * Called when the projectile hits a living or non-living entity.
      * Applies base arrow damage then dispatches the definition's on-hit effect.
      */
-    private void handleEntityHit(MovingObjectPosition mop) {
+    private void handleEntityHit(RayTraceResult mop) {
         float speed = MathHelper.sqrt_double(
                 this.motionX * this.motionX
                         + this.motionY * this.motionY
@@ -533,12 +541,12 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
                 if (this.shootingEntity instanceof EntityPlayerMP
                         && mop.entityHit != this.shootingEntity
                         && mop.entityHit instanceof EntityPlayer) {
-                    ((EntityPlayerMP) this.shootingEntity).playerNetServerHandler
-                            .sendPacket(new S2BPacketChangeGameState(6, 0.0F));
+                    ((EntityPlayerMP) this.shootingEntity).connection
+                            .sendPacket(new SPacketChangeGameState(6, 0.0F));
                 }
             }
 
-            this.playSound("random.bowhit", 1.0F,
+            this.playSound(net.minecraft.init.SoundEvents.ENTITY_ARROW_HIT, 1.0F,
                     1.2F / (this.rand.nextFloat() * 0.2F + 0.9F));
 
             // Apply the definition's special entity-hit effect.
@@ -562,11 +570,11 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
      * Called when the projectile embeds in a block.
      * Records the lodged position and applies any immediate block-hit effects.
      */
-    private void handleBlockHit(MovingObjectPosition mop) {
+    private void handleBlockHit(RayTraceResult mop) {
         this.lodgedX = mop.getBlockPos().getX();
         this.lodgedY = mop.getBlockPos().getY();
         this.lodgedZ = mop.getBlockPos().getZ();
-        this.lodgedBlock = this.worldObj.getBlockState(new net.minecraft.util.BlockPos(this.lodgedX, this.lodgedY, this.lodgedZ)).getBlock();
+        this.lodgedBlock = this.worldObj.getBlockState(new net.minecraft.util.math.BlockPos(this.lodgedX, this.lodgedY, this.lodgedZ)).getBlock();
         this.lodgedBlockData = 0; // metadata handled via IBlockState in 1.8.9
 
         // Step back to the exact surface.
@@ -581,16 +589,17 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         this.posY -= this.motionY / (double) mag * 0.05D;
         this.posZ -= this.motionZ / (double) mag * 0.05D;
 
-        this.playSound("random.bowhit", 1.0F,
+        this.playSound(net.minecraft.init.SoundEvents.ENTITY_ARROW_HIT, 1.0F,
                 1.2F / (this.rand.nextFloat() * 0.2F + 0.9F));
         this.inGround = true;
         this.arrowShake = 7;
         this.setIsCritical(false);
 
         // Block collision callback.
-        if (this.lodgedBlock.getMaterial() != Material.air) {
+        if (this.worldObj.getBlockState(new net.minecraft.util.math.BlockPos(this.lodgedX, this.lodgedY, this.lodgedZ)).getMaterial() != Material.AIR) {
+            net.minecraft.util.math.BlockPos lodgePos = new net.minecraft.util.math.BlockPos(this.lodgedX, this.lodgedY, this.lodgedZ);
             this.lodgedBlock.onEntityCollidedWithBlock(
-                    this.worldObj, new net.minecraft.util.BlockPos(this.lodgedX, this.lodgedY, this.lodgedZ), this);
+                    this.worldObj, lodgePos, this.worldObj.getBlockState(lodgePos), this);
         }
 
         // PLACE_BLOCK: place a glass block at the impact surface on immediate lodge.
@@ -608,8 +617,8 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
                 case EAST: bx++; break;
                 default: break;
             }
-            if (this.worldObj.isAirBlock(new net.minecraft.util.BlockPos(bx, by, bz))) {
-                this.worldObj.setBlockState(new net.minecraft.util.BlockPos(bx, by, bz), Blocks.glass.getDefaultState());
+            if (this.worldObj.isAirBlock(new net.minecraft.util.math.BlockPos(bx, by, bz))) {
+                this.worldObj.setBlockState(new net.minecraft.util.math.BlockPos(bx, by, bz), Blocks.GLASS.getDefaultState());
             }
             this.setDead();
         }
@@ -626,7 +635,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
      * Effects that destroy or replace the target are intentionally deferred
      * until after Minecraft's own damage processing finishes.
      */
-    private void applyEntityHitEffect(MovingObjectPosition mop) {
+    private void applyEntityHitEffect(RayTraceResult mop) {
         if (definition == null) return;
 
         switch (definition.onHitEffect()) {
@@ -728,8 +737,8 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
                     int fx = MathHelper.floor_double(this.posX);
                     int fy = MathHelper.floor_double(this.posY);
                     int fz = MathHelper.floor_double(this.posZ);
-                    if (this.worldObj.getBlockState(new net.minecraft.util.BlockPos(fx, fy, fz)).getBlock() != Blocks.fire) {
-                        this.worldObj.setBlockState(new net.minecraft.util.BlockPos(fx, fy, fz), Blocks.fire.getDefaultState());
+                    if (this.worldObj.getBlockState(new net.minecraft.util.math.BlockPos(fx, fy, fz)).getBlock() != Blocks.FIRE) {
+                        this.worldObj.setBlockState(new net.minecraft.util.math.BlockPos(fx, fy, fz), Blocks.FIRE.getDefaultState());
                     }
                 }
                 if (this.ticksInGround >= 10) {
@@ -808,12 +817,12 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
 
             if (this.canBePickedUp == 1
                     && !player.inventory.addItemStackToInventory(
-                            new ItemStack(Items.arrow, 1))) {
+                            new ItemStack(Items.ARROW, 1))) {
                 canPickUp = false;
             }
 
             if (canPickUp) {
-                this.playSound("random.pop", 0.2F,
+                this.playSound(net.minecraft.init.SoundEvents.ENTITY_ITEM_PICKUP, 0.2F,
                         ((this.rand.nextFloat() - this.rand.nextFloat()) * 0.7F + 1.0F) * 2.0F);
                 player.onItemPickup(this, 1);
                 this.setDead();
@@ -887,7 +896,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
     }
 
     @Override
-    public boolean canAttackWithItem() {
+    public boolean canBeAttackedWithItem() {
         return false;
     }
 
@@ -898,13 +907,13 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
     // -------------------------------------------------------------------------
 
     public void setIsCritical(boolean critical) {
-        byte b = this.dataWatcher.getWatchableObjectByte(16);
-        this.dataWatcher.updateObject(16,
+        byte b = this.dataManager.get(CRITICAL_FLAG).byteValue();
+        this.dataManager.set(CRITICAL_FLAG,
                 Byte.valueOf(critical ? (byte) (b | 1) : (byte) (b & -2)));
     }
 
     public boolean getIsCritical() {
-        return (this.dataWatcher.getWatchableObjectByte(16) & 1) != 0;
+        return (this.dataManager.get(CRITICAL_FLAG).byteValue() & 1) != 0;
     }
 
     // -------------------------------------------------------------------------

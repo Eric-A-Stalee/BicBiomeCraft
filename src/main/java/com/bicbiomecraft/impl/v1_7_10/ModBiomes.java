@@ -4,7 +4,7 @@ import com.bicbiomecraft.data.BiomeDefinition;
 import com.bicbiomecraft.data.BiomeDefinitions;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.TerrainProfile;
-import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.biome.Biome;
 import net.minecraft.world.gen.structure.MapGenVillage;
 import net.minecraftforge.common.BiomeDictionary;
 import net.minecraftforge.common.BiomeDictionary.Type;
@@ -52,11 +52,11 @@ public class ModBiomes {
     /** First dynamic biome ID.  Must not overlap vanilla (0-38). */
     public static final int FIRST_BIOME_ID = 40;
 
-    private static final List<BiomeGenBase>    ALL_BIOMES = new ArrayList<BiomeGenBase>();
-    private static final Map<String, BiomeGenBase> REGISTRY = new HashMap<String, BiomeGenBase>();
+    private static final List<Biome>    ALL_BIOMES = new ArrayList<Biome>();
+    private static final Map<String, Biome> REGISTRY = new HashMap<String, Biome>();
 
     /** Registry keyed by "defId:profileId" for profile-specific lookup. */
-    private static final Map<String, BiomeGenBase> PROFILE_REGISTRY = new HashMap<String, BiomeGenBase>();
+    private static final Map<String, Biome> PROFILE_REGISTRY = new HashMap<String, Biome>();
 
     private static int nextId = FIRST_BIOME_ID;
 
@@ -187,7 +187,7 @@ public class ModBiomes {
      * Called at the end of registerAll() after all biomes are in ALL_BIOMES.
      */
     private static void tagBiomes() {
-        for (BiomeGenBase biome : ALL_BIOMES) {
+        for (Biome biome : ALL_BIOMES) {
             if (!(biome instanceof ParameterizedBiome)) continue;
             ParameterizedBiome pb = (ParameterizedBiome) biome;
             BiomeType type = pb.getDefinition().type();
@@ -272,10 +272,10 @@ public class ModBiomes {
      */
     @SuppressWarnings("unchecked")
     private static void registerStructureSpawns() {
-        List<BiomeGenBase> templeEligible = new ArrayList<BiomeGenBase>();
-        List<BiomeGenBase> villageEligible = new ArrayList<BiomeGenBase>();
+        List<Biome> templeEligible = new ArrayList<Biome>();
+        List<Biome> villageEligible = new ArrayList<Biome>();
 
-        for (BiomeGenBase biome : ALL_BIOMES) {
+        for (Biome biome : ALL_BIOMES) {
             if (!(biome instanceof ParameterizedBiome)) continue;
             ParameterizedBiome pb = (ParameterizedBiome) biome;
             BiomeType type = pb.getDefinition().type();
@@ -298,9 +298,9 @@ public class ModBiomes {
         BicScatteredFeature.addBiomesToList(templeEligible);
 
         // villageSpawnBiomes is public but backed by Arrays.asList (fixed-size)
-        ArrayList<BiomeGenBase> mutableVillages = new ArrayList<BiomeGenBase>(MapGenVillage.villageSpawnBiomes);
+        ArrayList<Biome> mutableVillages = new ArrayList<Biome>(MapGenVillage.VILLAGE_SPAWN_BIOMES);
         mutableVillages.addAll(villageEligible);
-        MapGenVillage.villageSpawnBiomes = mutableVillages;
+        MapGenVillage.VILLAGE_SPAWN_BIOMES = mutableVillages;
 
         System.out.println("[BicBiomeCraft] Structure spawns: " + templeEligible.size()
             + " temple biomes, " + villageEligible.size() + " village biomes.");
@@ -381,7 +381,7 @@ public class ModBiomes {
     // -------------------------------------------------------------------------
 
     /** All registered biome instances, in registration order. */
-    public static List<BiomeGenBase> getAllBiomes() {
+    public static List<Biome> getAllBiomes() {
         return ALL_BIOMES;
     }
 
@@ -389,7 +389,7 @@ public class ModBiomes {
      * Look up the base (SURFACE) biome for a definition id.
      * Returns {@code null} if the definition was not registered.
      */
-    public static BiomeGenBase get(String defId) {
+    public static Biome get(String defId) {
         return REGISTRY.get(defId);
     }
 
@@ -398,8 +398,8 @@ public class ModBiomes {
      * Example: get("bicbiome:tung_base", "hills") returns the hills variant.
      * Falls back to base variant if the requested profile was not registered.
      */
-    public static BiomeGenBase get(String defId, String profileId) {
-        BiomeGenBase profiled = PROFILE_REGISTRY.get(defId + ":" + profileId);
+    public static Biome get(String defId, String profileId) {
+        Biome profiled = PROFILE_REGISTRY.get(defId + ":" + profileId);
         return profiled != null ? profiled : REGISTRY.get(defId);
     }
 

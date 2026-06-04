@@ -21,14 +21,14 @@ public class ParameterizedOreBlock extends Block {
     private final Random dropRand = new Random();
 
     public ParameterizedOreBlock(MaterialDefinition material) {
-        super(Material.rock);
+        super(Material.ROCK);
         this.material = material;
         this.setHardness(3.0F);
         this.setResistance(5.0F);
-        this.setStepSound(soundTypeStone);
+        this.setSoundType(net.minecraft.block.SoundType.STONE);
         String baseName = material.id().replace("bicbiome:", "");
         this.setUnlocalizedName(baseName + "_ore");
-        this.setCreativeTab(CreativeTabs.tabBlock);
+        this.setCreativeTab(CreativeTabs.BUILDING_BLOCKS);
         this.setHarvestLevel("pickaxe", material.harvestLevel());
         // Register texture: maps to assets/bicbiomecraft/textures/blocks/block<name>.png
         // e.g. "harmura" -> "bicbiomecraft:blockharmura"
@@ -48,7 +48,7 @@ public class ParameterizedOreBlock extends Block {
     /**
      * Drops 1–5 XP when mined, mirroring BlockWakadewia.getExpDrop().
      */
-    public int getExpDrop(net.minecraft.world.IBlockAccess world, net.minecraft.util.BlockPos pos, int fortune) {
+    public int getExpDrop(net.minecraft.world.IBlockAccess world, net.minecraft.util.math.BlockPos pos, int fortune) {
         if (this.getItemDropped(this.getDefaultState(), dropRand, fortune) != Item.getItemFromBlock(this)) {
             return 1 + dropRand.nextInt(5);
         }
