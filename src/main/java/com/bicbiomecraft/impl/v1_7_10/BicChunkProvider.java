@@ -18,7 +18,7 @@ import net.minecraft.world.WorldType;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkPrimer;
-import net.minecraft.world.chunk.IChunkGenerator;
+import net.minecraft.world.gen.IChunkGenerator;
 import net.minecraft.world.gen.MapGenBase;
 import net.minecraft.world.gen.MapGenCaves;
 import net.minecraft.world.gen.MapGenRavine;
@@ -338,7 +338,7 @@ public class BicChunkProvider implements IChunkGenerator {
     // =========================================================================
 
     @Override
-    public Chunk provideChunk(int chunkX, int chunkZ) {
+    public Chunk generateChunk(int chunkX, int chunkZ) {
         this.rand.setSeed((long)chunkX * 341873128712L + (long)chunkZ * 132897987541L);
         ChunkPrimer primer = new ChunkPrimer();
 
@@ -429,7 +429,7 @@ public class BicChunkProvider implements IChunkGenerator {
             for (int iz = 0; iz < 16; ++iz) {
                 BlockPos precipPos = this.world.getPrecipitationHeight(new BlockPos(k + ix, 0, l + iz));
                 BlockPos icePos = precipPos.down();
-                if (this.world.canBlockFreezeWater(icePos)) {
+                if (this.world.canBlockFreeze(icePos, false)) {
                     this.world.setBlockState(icePos, Blocks.ICE.getDefaultState(), 2);
                 }
                 if (this.world.canSnowAt(precipPos, true)) {
@@ -453,16 +453,39 @@ public class BicChunkProvider implements IChunkGenerator {
         Biome biome = this.world.getBiome(pos);
         return creatureType == EnumCreatureType.MONSTER
             && this.scatteredFeatureGenerator.isInsideStructure(pos)
-                ? this.scatteredFeatureGenerator.getScatteredFeatureSpawnList()
+                ? this.scatteredFeatureGenerator.getMonsters()
                 : biome.getSpawnableList(creatureType);
     }
 
     @Override
     @Nullable
-    public BlockPos getStrongholdGen(World world, String structureName, BlockPos pos, boolean findUnexplored) {
+    public BlockPos getNearestStructurePos(World world, String structureName, BlockPos pos, boolean findUnexplored) {
         return "Stronghold".equals(structureName) && this.strongholdGenerator != null
-            ? this.strongholdGenerator.getClosestStrongholdPos(world, pos, findUnexplored)
+            ? this.strongholdGenerator.getNearestStructurePos(world, pos, findUnexplored)
             : null;
+    }
+
+    @Override
+    public boolean isInsideStructure(World world, String structureName, BlockPos pos) {
+        if ("Stronghold".equals(structureName) && this.strongholdGenerator != null) {
+            return this.strongholdGenerator.isInsideStructure(pos);
+        }
+        if ("Mansion".equals(structureName)) {
+            return false;
+        }
+        if ("Monument".equals(structureName)) {
+            return false;
+        }
+        if ("Village".equals(structureName) && this.villageGenerator != null) {
+            return this.villageGenerator.isInsideStructure(pos);
+        }
+        if ("Mineshaft".equals(structureName) && this.mineshaftGenerator != null) {
+            return this.mineshaftGenerator.isInsideStructure(pos);
+        }
+        if ("Temple".equals(structureName) && this.scatteredFeatureGenerator != null) {
+            return this.scatteredFeatureGenerator.isInsideStructure(pos);
+        }
+        return false;
     }
 
     @Override

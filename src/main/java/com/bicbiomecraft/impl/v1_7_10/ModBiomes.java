@@ -10,6 +10,7 @@ import net.minecraftforge.common.BiomeDictionary;
 import net.minecraftforge.common.BiomeDictionary.Type;
 import net.minecraftforge.common.BiomeManager;
 
+import net.minecraftforge.registries.IForgeRegistry;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -123,46 +124,30 @@ public class ModBiomes {
 
     // -------------------------------------------------------------------------
 
-    public static void registerAll() {
-        rebalanceVanillaBiomes();
-
+    /**
+     * Phase 1: Create biome instances and register them with the Forge registry.
+     * Called from RegistrationHandler during RegistryEvent.Register<Biome>.
+     */
+    public static void registerBiomes(IForgeRegistry<net.minecraft.world.biome.Biome> registry) {
         int baseCount = 0;
         int hillsCount = 0;
 
         for (BiomeDefinition def : ARCHETYPE_DEFINITIONS) {
-            if (nextId >= 256) {
-                System.err.println("[BicBiomeCraft] Biome ID limit reached (256). Skipping: "
-                    + def.id());
-                continue;
-            }
-
-            // --- Register base variant ---
+            // --- Create and register base variant ---
             ParameterizedBiome baseBiome = new ParameterizedBiome(nextId++, def, def.type().baseProfile());
+            registry.register(baseBiome);
             ALL_BIOMES.add(baseBiome);
-
-            BiomeManager.BiomeType managerType = mapToManagerType(def.type());
-            int baseWeight = def.type().generationWeight();
-            BiomeManager.addBiome(managerType, new BiomeManager.BiomeEntry(baseBiome, baseWeight));
 
             REGISTRY.put(def.id(), baseBiome);
             PROFILE_REGISTRY.put(def.id() + ":surface", baseBiome);
             baseCount++;
 
-            // --- Register hills variant if the definition supports it ---
+            // --- Create and register hills variant if supported ---
             if (supportsHillsVariant(def)) {
-                if (nextId >= 256) {
-                    System.err.println("[BicBiomeCraft] Biome ID limit reached (256). "
-                        + "Skipping hills variant for: " + def.id());
-                    continue;
-                }
-
                 TerrainProfile hillsProfile = def.type().hillsProfile();
                 ParameterizedBiome hillsBiome = new ParameterizedBiome(nextId++, def, hillsProfile);
+                registry.register(hillsBiome);
                 ALL_BIOMES.add(hillsBiome);
-
-                // Hills variant weight is proportional to its base, keeping the ratio consistent
-                int hillsWeight = Math.max(1, (int) (baseWeight * HILLS_WEIGHT_RATIO));
-                BiomeManager.addBiome(managerType, new BiomeManager.BiomeEntry(hillsBiome, hillsWeight));
 
                 PROFILE_REGISTRY.put(def.id() + ":hills", hillsBiome);
                 hillsCount++;
@@ -170,8 +155,38 @@ public class ModBiomes {
         }
 
         System.out.println("[BicBiomeCraft] Registered " + ALL_BIOMES.size()
-            + " biomes (" + baseCount + " base + " + hillsCount + " hills variants, "
-            + "IDs " + FIRST_BIOME_ID + "-" + (nextId - 1) + ")");
+            + " biomes (" + baseCount + " base + " + hillsCount + " hills variants) to Forge registry");
+    }
+
+    /**
+     * Phase 2: Add biomes to BiomeManager, BiomeDictionary, and structure spawns.
+     * Called from BicBiomeCraft.init() after all registries are frozen.
+     */
+    public static void registerAll() {
+        rebalanceVanillaBiomes();
+
+        int idx = 0;
+        for (BiomeDefinition def : ARCHETYPE_DEFINITIONS) {
+            // --- Base variant ---
+            Biome baseBiome = REGISTRY.get(def.id());
+            if (baseBiome == null) continue;
+
+            BiomeManager.BiomeType managerType = mapToManagerType(def.type());
+            int baseWeight = def.type().generationWeight();
+            BiomeManager.addBiome(managerType, new BiomeManager.BiomeEntry(baseBiome, baseWeight));
+
+            // --- Hills variant ---
+            if (supportsHillsVariant(def)) {
+                Biome hillsBiome = PROFILE_REGISTRY.get(def.id() + ":hills");
+                if (hillsBiome != null) {
+                    int hillsWeight = Math.max(1, (int) (baseWeight * HILLS_WEIGHT_RATIO));
+                    BiomeManager.addBiome(managerType, new BiomeManager.BiomeEntry(hillsBiome, hillsWeight));
+                }
+            }
+        }
+
+        System.out.println("[BicBiomeCraft] Added " + ALL_BIOMES.size()
+            + " biomes to BiomeManager (IDs " + FIRST_BIOME_ID + "-" + (nextId - 1) + ")");
 
         tagBiomes();
         registerStructureSpawns();

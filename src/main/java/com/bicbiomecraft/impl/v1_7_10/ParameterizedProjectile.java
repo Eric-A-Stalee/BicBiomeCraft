@@ -163,7 +163,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
             this.setLocationAndAngles(shooter.posX + nx, this.posY, shooter.posZ + nz, yaw, pitch);
             
             float arc = (float) hDist * 0.2F;
-            this.setThrowableHeading(dx, dy + (double) arc, dz, velocity, spread);
+            this.shoot(dx, dy + (double) arc, dz, velocity, spread);
         }
     }
 
@@ -201,7 +201,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         this.motionZ = (double) (MathHelper.cos(this.rotationYaw / 180.0F * (float) Math.PI)
                 * MathHelper.cos(this.rotationPitch / 180.0F * (float) Math.PI));
         this.motionY = (double) (-MathHelper.sin(this.rotationPitch / 180.0F * (float) Math.PI));
-        this.setThrowableHeading(this.motionX, this.motionY, this.motionZ, velocity * 1.5F, 1.0F);
+        this.shoot(this.motionX, this.motionY, this.motionZ, velocity * 1.5F, 1.0F);
     }
 
     // -------------------------------------------------------------------------
@@ -226,7 +226,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
      * in every reference class.
      */
     @Override
-    public void setThrowableHeading(double mx, double my, double mz,
+    public void shoot(double mx, double my, double mz,
                                     float velocity, float spread) {
         float mag = MathHelper.sqrt(mx * mx + my * my + mz * mz);
         mx /= (double) mag;
@@ -320,7 +320,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         if (this.world.getBlockState(lodgedPos).getMaterial() != Material.AIR) {
             AxisAlignedBB bb = lodgedNow.getCollisionBoundingBox(
                     this.world.getBlockState(lodgedPos), this.world, lodgedPos);
-            if (bb != null && bb.isVecInside(
+            if (bb != null && bb.contains(
                     new Vec3d(this.posX, this.posY, this.posZ))) {
                 this.inGround = true;
             }
@@ -370,7 +370,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
                 this.posZ + this.motionZ);
         if (mop != null) {
             nextVec = new Vec3d(
-                    mop.hitVec.xCoord, mop.hitVec.yCoord, mop.hitVec.zCoord);
+                    mop.hitVec.x, mop.hitVec.y, mop.hitVec.z);
         }
 
         // Entity sweep — find the closest collideable entity in the path.
@@ -578,9 +578,9 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         this.lodgedBlockData = 0; // metadata handled via IBlockState in 1.8.9
 
         // Step back to the exact surface.
-        this.motionX = (double) ((float) (mop.hitVec.xCoord - this.posX));
-        this.motionY = (double) ((float) (mop.hitVec.yCoord - this.posY));
-        this.motionZ = (double) ((float) (mop.hitVec.zCoord - this.posZ));
+        this.motionX = (double) ((float) (mop.hitVec.x - this.posX));
+        this.motionY = (double) ((float) (mop.hitVec.y - this.posY));
+        this.motionZ = (double) ((float) (mop.hitVec.z - this.posZ));
         float mag = MathHelper.sqrt(
                 this.motionX * this.motionX
                         + this.motionY * this.motionY

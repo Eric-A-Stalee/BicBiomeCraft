@@ -117,8 +117,8 @@ public class ParameterizedBiome extends Biome {
         this.definition = definition;
         this.profile = profile;
 
-        // Register this biome with the given ID
-        Biome.registerBiome(biomeId, "bicbiomecraft:" + definition.id().replace("bicbiome:", "") + "_" + profile.id(), this);
+        // Set registry name for 1.12.2 event-driven registration
+        this.setRegistryName(BicBiomeCraft.MODID, definition.id().replace("bicbiome:", "") + "_" + profile.id());
 
         // Enable zone variation for biomes that use CHROMATIC color scheme
         // or biomes flagged as supporting sub-biome zones (all by default).
@@ -137,15 +137,15 @@ public class ParameterizedBiome extends Biome {
         }
 
         // Decoration from definition
-        this.theBiomeDecorator.treesPerChunk      = definition.treesPerChunk();
-        this.theBiomeDecorator.flowersPerChunk     = definition.flowersPerChunk();
-        this.theBiomeDecorator.grassPerChunk       = definition.grassPerChunk();
-        this.theBiomeDecorator.deadBushPerChunk    = definition.deadBushPerChunk();
-        this.theBiomeDecorator.mushroomsPerChunk   = definition.mushroomsPerChunk();
-        this.theBiomeDecorator.reedsPerChunk       = definition.reedsPerChunk();
-        this.theBiomeDecorator.clayPerChunk        = definition.clayPerChunk();
-        this.theBiomeDecorator.waterlilyPerChunk   = definition.waterLilyPerChunk();
-        this.theBiomeDecorator.cactiPerChunk       = definition.cactiPerChunk();
+        this.decorator.treesPerChunk      = definition.treesPerChunk();
+        this.decorator.flowersPerChunk     = definition.flowersPerChunk();
+        this.decorator.grassPerChunk       = definition.grassPerChunk();
+        this.decorator.deadBushPerChunk    = definition.deadBushPerChunk();
+        this.decorator.mushroomsPerChunk   = definition.mushroomsPerChunk();
+        this.decorator.reedsPerChunk       = definition.reedsPerChunk();
+        this.decorator.clayPerChunk        = definition.clayPerChunk();
+        this.decorator.waterlilyPerChunk   = definition.waterLilyPerChunk();
+        this.decorator.cactiPerChunk       = definition.cactiPerChunk();
 
         // Spawn lists from definition — include both normal AND nether mobs
         // so the vanilla spawner considers them. The SubBiomeSpawnHandler
@@ -671,15 +671,15 @@ public class ParameterizedBiome extends Biome {
         // The original V7.0 had different rates per color variant (e.g., Nether Jungle was
         // sparse, Tung Jungle was lush). Save the archetype's rates, override with the
         // zone-specific values, let vanilla/Forge decorate, then restore.
-        int savedTrees     = this.theBiomeDecorator.treesPerChunk;
-        int savedGrass     = this.theBiomeDecorator.grassPerChunk;
-        int savedFlowers   = this.theBiomeDecorator.flowersPerChunk;
-        int savedDeadBush  = this.theBiomeDecorator.deadBushPerChunk;
-        int savedMushrooms = this.theBiomeDecorator.mushroomsPerChunk;
-        int savedReeds     = this.theBiomeDecorator.reedsPerChunk;
-        int savedClay      = this.theBiomeDecorator.clayPerChunk;
-        int savedWaterLily = this.theBiomeDecorator.waterlilyPerChunk;
-        int savedCacti     = this.theBiomeDecorator.cactiPerChunk;
+        int savedTrees     = this.decorator.treesPerChunk;
+        int savedGrass     = this.decorator.grassPerChunk;
+        int savedFlowers   = this.decorator.flowersPerChunk;
+        int savedDeadBush  = this.decorator.deadBushPerChunk;
+        int savedMushrooms = this.decorator.mushroomsPerChunk;
+        int savedReeds     = this.decorator.reedsPerChunk;
+        int savedClay      = this.decorator.clayPerChunk;
+        int savedWaterLily = this.decorator.waterlilyPerChunk;
+        int savedCacti     = this.decorator.cactiPerChunk;
 
         int zoneTrees = savedTrees;
         if (zoneVariationEnabled) {
@@ -687,31 +687,31 @@ public class ParameterizedBiome extends Biome {
             BiomeDefinition zoneDef = BiomeDefinitions.forZone(archetype, chunkZone);
             if (zoneDef != null && zoneDef != definition) {
                 zoneTrees = zoneDef.treesPerChunk();
-                this.theBiomeDecorator.grassPerChunk     = zoneDef.grassPerChunk();
-                this.theBiomeDecorator.flowersPerChunk   = zoneDef.flowersPerChunk();
-                this.theBiomeDecorator.deadBushPerChunk  = zoneDef.deadBushPerChunk();
-                this.theBiomeDecorator.mushroomsPerChunk = zoneDef.mushroomsPerChunk();
-                this.theBiomeDecorator.reedsPerChunk     = zoneDef.reedsPerChunk();
-                this.theBiomeDecorator.clayPerChunk      = zoneDef.clayPerChunk();
-                this.theBiomeDecorator.waterlilyPerChunk = zoneDef.waterLilyPerChunk();
-                this.theBiomeDecorator.cactiPerChunk     = zoneDef.cactiPerChunk();
+                this.decorator.grassPerChunk     = zoneDef.grassPerChunk();
+                this.decorator.flowersPerChunk   = zoneDef.flowersPerChunk();
+                this.decorator.deadBushPerChunk  = zoneDef.deadBushPerChunk();
+                this.decorator.mushroomsPerChunk = zoneDef.mushroomsPerChunk();
+                this.decorator.reedsPerChunk     = zoneDef.reedsPerChunk();
+                this.decorator.clayPerChunk      = zoneDef.clayPerChunk();
+                this.decorator.waterlilyPerChunk = zoneDef.waterLilyPerChunk();
+                this.decorator.cactiPerChunk     = zoneDef.cactiPerChunk();
             }
         }
 
         // Suppress vanilla tree generation — we handle it ourselves below
-        this.theBiomeDecorator.treesPerChunk = 0;
+        this.decorator.treesPerChunk = 0;
         super.decorate(world, random, pos);
 
         // Restore all decorator fields
-        this.theBiomeDecorator.treesPerChunk     = savedTrees;
-        this.theBiomeDecorator.grassPerChunk     = savedGrass;
-        this.theBiomeDecorator.flowersPerChunk   = savedFlowers;
-        this.theBiomeDecorator.deadBushPerChunk  = savedDeadBush;
-        this.theBiomeDecorator.mushroomsPerChunk = savedMushrooms;
-        this.theBiomeDecorator.reedsPerChunk     = savedReeds;
-        this.theBiomeDecorator.clayPerChunk      = savedClay;
-        this.theBiomeDecorator.waterlilyPerChunk = savedWaterLily;
-        this.theBiomeDecorator.cactiPerChunk     = savedCacti;
+        this.decorator.treesPerChunk     = savedTrees;
+        this.decorator.grassPerChunk     = savedGrass;
+        this.decorator.flowersPerChunk   = savedFlowers;
+        this.decorator.deadBushPerChunk  = savedDeadBush;
+        this.decorator.mushroomsPerChunk = savedMushrooms;
+        this.decorator.reedsPerChunk     = savedReeds;
+        this.decorator.clayPerChunk      = savedClay;
+        this.decorator.waterlilyPerChunk = savedWaterLily;
+        this.decorator.cactiPerChunk     = savedCacti;
 
         // --- Tree generation with zone-aware variant selection ---
         // Per-chunk density jitter: ±25% of base count (min ±2) so vegetation

@@ -31,10 +31,10 @@ public class ZoneSyncEventHandler {
         }
         ChunkPos coords = event.getChunk();
         ZoneStorage storage = ZoneStorage.get(world);
-        ZoneType zone = storage.getZone(coords.chunkXPos, coords.chunkZPos);
+        ZoneType zone = storage.getZone(coords.x, coords.z);
         if (zone != null) {
             BicBiomeCraft.NETWORK.sendTo(
-                new ZoneSyncMessage(coords.chunkXPos, coords.chunkZPos, zone.ordinal()),
+                new ZoneSyncMessage(coords.x, coords.z, zone.ordinal()),
                 player);
         }
     }

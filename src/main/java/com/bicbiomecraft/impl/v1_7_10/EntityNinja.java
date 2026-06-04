@@ -94,7 +94,7 @@ public class EntityNinja extends EntityMob {
     }
 
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound() {
+    protected net.minecraft.util.SoundEvent getHurtSound(net.minecraft.util.DamageSource damageSourceIn) {
         return net.minecraft.init.SoundEvents.ENTITY_GHAST_SCREAM;
     }
 

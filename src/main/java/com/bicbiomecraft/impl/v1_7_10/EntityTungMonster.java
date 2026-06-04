@@ -62,7 +62,7 @@ public class EntityTungMonster extends EntityMob {
         super.onLivingUpdate();
 
         if (!this.world.isRemote && this.world.isDaytime()) {
-            float brightness = this.getBrightness(1.0F);
+            float brightness = this.getBrightness();
             // Check sky exposure — same pattern used by zombies/skeletons.
             if (brightness > 0.5F
                     && this.rand.nextFloat() * 30.0F < (brightness - 0.4F) * 2.0F
@@ -110,7 +110,7 @@ public class EntityTungMonster extends EntityMob {
     }
 
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound() {
+    protected net.minecraft.util.SoundEvent getHurtSound(net.minecraft.util.DamageSource damageSourceIn) {
         return net.minecraft.init.SoundEvents.ENTITY_GHAST_SCREAM;
     }
 

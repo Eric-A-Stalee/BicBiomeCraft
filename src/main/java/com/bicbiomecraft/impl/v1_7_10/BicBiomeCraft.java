@@ -13,12 +13,16 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.common.MinecraftForge;
 
 /**
- * Main mod entry point for BicBiomeCraft on Forge 1.7.10.
+ * Main mod entry point for BicBiomeCraft on Forge 1.12.2.
  *
- * FML lifecycle:
- *   preInit  — blocks and items must be registered before biomes/entities
- *   init     — biomes, entities, recipes, event bus listeners
+ * FML lifecycle (1.12.2):
+ *   RegistryEvent.Register<Block/Item/Biome/EntityEntry> — event-driven registration
+ *   preInit  — network, world type, structure IO
+ *   init     — recipes, event bus listeners, client renderers
  *   postInit — world gen registration, cross-mod compat
+ *
+ * Block/item/biome/entity registration is handled by RegistrationHandler
+ * via @SubscribeEvent on RegistryEvent.Register<T> events.
  *
  * Original reference: com.tung.bicbiomecraft.Bicbiome (PoisenFox-1.7.10)
  */
@@ -27,7 +31,7 @@ public class BicBiomeCraft {
 
     public static final String MODID   = "bicbiomecraft";
     public static final String NAME    = "BicBiomeCraft";
-    public static final String VERSION = "8.0.0-1.7.10";
+    public static final String VERSION = "8.0.0-1.12.2";
 
     /** FML-injected singleton — used by EntityRegistry.registerModEntity. */
     @Instance(MODID)
@@ -49,30 +53,29 @@ public class BicBiomeCraft {
         net.minecraft.world.gen.structure.MapGenStructureIO.registerStructure(
             BicScatteredFeature.BicStart.class, "BicTemple");
 
-        ModBlocks.registerAll();
-        ModItems.registerAll();
+        // Register the event-driven registration handler for blocks, items, biomes, entities
+        MinecraftForge.EVENT_BUS.register(new RegistrationHandler());
     }
 
     @EventHandler
     public void init(FMLInitializationEvent event) {
+        // Biome registration happens in RegistryEvent.Register<Biome>, but
+        // BiomeManager.addBiome and BiomeDictionary.addTypes happen here
+        // after biomes are registered.
         ModBiomes.registerAll();
         ModEntities.registerAll();
         ModRecipes.registerAll();
         ModDictionaries.registerOreDictionary();
 
         // Register the sub-biome spawn handler on the Forge event bus.
-        // This filters nether mob spawns to only occur in NETHER zone positions
-        // within our biomes, enabling position-dependent mob variation.
         MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
 
         // Register zone sync handler — pushes server zone data to clients
-        // when chunks are sent, so the F3 overlay shows correct zone names.
         MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
         // Register entity renderers and debug overlay on the client side only.
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
             ClientProxy.registerRenderers();
-            // The SubBiomeOverlay is registered in ClientProxy along with renderers
         }
     }
 

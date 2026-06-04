@@ -4,8 +4,8 @@ import com.bicbiomecraft.data.MaterialDefinition;
 import com.bicbiomecraft.data.MaterialDefinitions;
 import com.bicbiomecraft.data.StaffDefinition;
 import com.bicbiomecraft.data.StaffDefinitions;
-import net.minecraftforge.fml.common.registry.GameRegistry;
 import net.minecraft.item.Item;
+import net.minecraftforge.registries.IForgeRegistry;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -13,53 +13,45 @@ import java.util.Map;
 /**
  * Registers all mod items driven by data definitions.
  *
+ * In 1.12.2, item registration is event-driven via RegistryEvent.Register<Item>.
+ * The IForgeRegistry is passed in from RegistrationHandler.
+ *
  * Consolidated from: 113 individual Item* classes in the original
  * PoisenFox-1.7.10 source (SkinkiumSword, TungPick, ItemTungArmor, etc.).
- *
- * Item name convention mirrors the original mod so that existing inventory NBT
- * continues to resolve correctly:
- *   tools  → <materialId>_sword / _pickaxe / _axe / _spade / _hoe
- *   armor  → <materialId>_helmet / _chestplate / _leggings / _boots
- *   ingots → <materialId>_ingot
- *   staffs → <staffId>  (namespace stripped)
- *
- * Parameterized item classes are stubs that will be fleshed out as full Item
- * subclasses in subsequent commits.  Tool/armor materials are constructed
- * inside the parameterized classes from MaterialDefinition data fields.
- *
- * Armor slot indices (matching ItemArmor convention):
- *   0 = helmet, 1 = chestplate, 2 = leggings, 3 = boots
  */
 public class ModItems {
 
-    // Flat registry: plain name (no namespace) → Item instance
+    // Flat registry: plain name (no namespace) -> Item instance
     private static final Map<String, Item> REGISTRY = new HashMap<String, Item>();
 
     // -------------------------------------------------------------------------
 
-    public static void registerAll() {
-        registerMaterialItems();
-        registerStaffs();
+    /**
+     * Called from RegistrationHandler during RegistryEvent.Register<Item>.
+     */
+    public static void registerAll(IForgeRegistry<Item> registry) {
+        registerMaterialItems(registry);
+        registerStaffs(registry);
     }
 
     // -------------------------------------------------------------------------
     // Per-material tools, armor and ingots
     // -------------------------------------------------------------------------
 
-    private static void registerMaterialItems() {
+    private static void registerMaterialItems(IForgeRegistry<Item> registry) {
         for (MaterialDefinition mat : MaterialDefinitions.ALL) {
             String base = stripNamespace(mat.id());
 
-            register(new ParameterizedSword(mat),      base + "_sword");
-            register(new ParameterizedPickaxe(mat),    base + "_pickaxe");
-            register(new ParameterizedAxe(mat),        base + "_axe");
-            register(new ParameterizedSpade(mat),      base + "_spade");
-            register(new ParameterizedHoe(mat),        base + "_hoe");
-            register(new ParameterizedArmor(mat, 0),   base + "_helmet");
-            register(new ParameterizedArmor(mat, 1),   base + "_chestplate");
-            register(new ParameterizedArmor(mat, 2),   base + "_leggings");
-            register(new ParameterizedArmor(mat, 3),   base + "_boots");
-            register(new ParameterizedIngot(mat),      base + "_ingot");
+            register(registry, new ParameterizedSword(mat),      base + "_sword");
+            register(registry, new ParameterizedPickaxe(mat),    base + "_pickaxe");
+            register(registry, new ParameterizedAxe(mat),        base + "_axe");
+            register(registry, new ParameterizedSpade(mat),      base + "_spade");
+            register(registry, new ParameterizedHoe(mat),        base + "_hoe");
+            register(registry, new ParameterizedArmor(mat, 0),   base + "_helmet");
+            register(registry, new ParameterizedArmor(mat, 1),   base + "_chestplate");
+            register(registry, new ParameterizedArmor(mat, 2),   base + "_leggings");
+            register(registry, new ParameterizedArmor(mat, 3),   base + "_boots");
+            register(registry, new ParameterizedIngot(mat),      base + "_ingot");
         }
     }
 
@@ -67,10 +59,10 @@ public class ModItems {
     // Staffs
     // -------------------------------------------------------------------------
 
-    private static void registerStaffs() {
+    private static void registerStaffs(IForgeRegistry<Item> registry) {
         for (StaffDefinition staff : StaffDefinitions.ALL) {
             String name = stripNamespace(staff.id());
-            register(new ParameterizedStaff(staff), name);
+            register(registry, new ParameterizedStaff(staff), name);
         }
     }
 
@@ -78,25 +70,17 @@ public class ModItems {
     // Helpers
     // -------------------------------------------------------------------------
 
-    private static void register(Item item, String name) {
-        item.setRegistryName(name);
-        GameRegistry.register(item);
+    private static void register(IForgeRegistry<Item> registry, Item item, String name) {
+        item.setRegistryName(BicBiomeCraft.MODID, name);
+        registry.register(item);
         REGISTRY.put(name, item);
     }
 
-    /**
-     * Returns the part of a namespaced id after the colon, or the full string
-     * if no colon is present.
-     */
     private static String stripNamespace(String id) {
         int colon = id.indexOf(':');
         return colon >= 0 ? id.substring(colon + 1) : id;
     }
 
-    /**
-     * Look up a registered item by its plain registry name (no namespace),
-     * e.g. {@code "skinkium_sword"}.
-     */
     public static Item get(String name) {
         Item item = REGISTRY.get(name);
         if (item == null && name != null) {

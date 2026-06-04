@@ -122,7 +122,7 @@ public class EntityTungSoulEater extends EntityMob {
             return;
         }
 
-        if (target != null && this.getDistanceSqToEntity(target) <= 64.0D * 64.0D) {
+        if (target != null && this.getDistanceSq(target) <= 64.0D * 64.0D) {
             attackTimer++;
 
             if (attackTimer >= 10) {
@@ -143,7 +143,7 @@ public class EntityTungSoulEater extends EntityMob {
     }
 
     @Override
-    public void moveEntityWithHeading(float strafe, float forward) {
+    public void travel(float strafe, float vertical, float forward) {
         // Flying mob — no gravity, no ground friction.
         // Movement is handled by motionX/Y/Z set in onLivingUpdate.
         this.fallDistance = 0.0F;
@@ -210,7 +210,7 @@ public class EntityTungSoulEater extends EntityMob {
     }
 
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound() {
+    protected net.minecraft.util.SoundEvent getHurtSound(net.minecraft.util.DamageSource damageSourceIn) {
         return net.minecraft.init.SoundEvents.ENTITY_GHAST_SCREAM;
     }
 

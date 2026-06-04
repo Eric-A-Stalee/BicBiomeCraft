@@ -2,7 +2,7 @@ package com.bicbiomecraft.impl.v1_7_10;
 
 import net.minecraft.world.World;
 import net.minecraft.world.WorldType;
-import net.minecraft.world.chunk.IChunkGenerator;
+import net.minecraft.world.gen.IChunkGenerator;
 
 /**
  * Custom WorldType for BicBiomeCraft.
@@ -52,7 +52,7 @@ public class BicWorldType extends WorldType {
         if (INSTANCE == null) {
             INSTANCE = new BicWorldType();
             System.out.println("[BicBiomeCraft] Registered custom WorldType 'BicBiomeCraft' "
-                + "(ID " + INSTANCE.getWorldTypeID() + ")");
+                + "(ID " + INSTANCE.getId() + ")");
         }
     }
 }

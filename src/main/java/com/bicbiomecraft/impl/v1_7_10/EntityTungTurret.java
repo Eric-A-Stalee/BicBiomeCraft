@@ -140,7 +140,7 @@ public class EntityTungTurret extends EntityMob {
             // Require line-of-sight.
             if (!this.getEntitySenses().canSee(entity)) continue;
 
-            double dist = this.getDistanceSqToEntity(entity);
+            double dist = this.getDistanceSq(entity);
             if (dist < nearestDist) {
                 nearestDist = dist;
                 nearest = entity;
@@ -191,7 +191,7 @@ public class EntityTungTurret extends EntityMob {
     protected net.minecraft.util.SoundEvent getAmbientSound() { return null; }
 
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound() { return net.minecraft.init.SoundEvents.UI_BUTTON_CLICK; }
+    protected net.minecraft.util.SoundEvent getHurtSound(net.minecraft.util.DamageSource damageSourceIn) { return net.minecraft.init.SoundEvents.UI_BUTTON_CLICK; }
 
     @Override
     protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.init.SoundEvents.ENTITY_ITEM_BREAK; }
