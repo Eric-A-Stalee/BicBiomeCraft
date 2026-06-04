@@ -230,7 +230,7 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
 
     @Override
     protected String getDeathSound() {
-        return "mob.zombiedeath";
+        return "mob.ghast.death";
     }
 
     @Override

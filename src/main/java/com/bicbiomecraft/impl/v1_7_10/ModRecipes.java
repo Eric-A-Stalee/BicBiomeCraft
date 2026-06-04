@@ -50,7 +50,10 @@ public class ModRecipes {
         for (MaterialDefinition mat : MaterialDefinitions.ALL) {
             String prefix = mat.id().replace("bicbiome:", "");
             Item ingot = ModItems.get(prefix + "_ingot");
-            if (ingot == null) continue;
+            if (ingot == null) {
+                System.err.println("[BicBiomeCraft] WARNING: Skipping tool recipes for " + mat.id() + " — missing ingot");
+                continue;
+            }
 
             Item sword   = ModItems.get(prefix + "_sword");
             Item pickaxe = ModItems.get(prefix + "_pickaxe");
@@ -94,7 +97,10 @@ public class ModRecipes {
         for (MaterialDefinition mat : MaterialDefinitions.ALL) {
             String prefix = mat.id().replace("bicbiome:", "");
             Item ingot = ModItems.get(prefix + "_ingot");
-            if (ingot == null) continue;
+            if (ingot == null) {
+                System.err.println("[BicBiomeCraft] WARNING: Skipping armor recipes for " + mat.id() + " — missing ingot");
+                continue;
+            }
 
             Item helmet     = ModItems.get(prefix + "_helmet");
             Item chestplate = ModItems.get(prefix + "_chestplate");
@@ -135,6 +141,8 @@ public class ModRecipes {
             Item  ingot = ModItems.get(prefix + "_ingot");
             if (ore != null && ingot != null) {
                 GameRegistry.addSmelting(ore, new ItemStack(ingot), 1.0f);
+            } else {
+                System.err.println("[BicBiomeCraft] WARNING: Skipping smelting recipe for " + mat.id() + " — missing " + (ore == null ? "ore block" : "ingot item"));
             }
         }
     }
@@ -147,7 +155,10 @@ public class ModRecipes {
 
     private static void registerStaffRecipes() {
         Item tungIngot = ModItems.get("tung_ingot");
-        if (tungIngot == null) return;
+        if (tungIngot == null) {
+            System.err.println("[BicBiomeCraft] WARNING: Skipping all staff upgrade recipes — tung_ingot not found");
+            return;
+        }
 
         for (StaffDefinition staff : StaffDefinitions.ALL) {
             if (staff.tier() == StaffDefinition.StaffTier.BASE) continue;
@@ -155,10 +166,17 @@ public class ModRecipes {
             String staffName = staff.id().replace("bicbiome:", "");
             Item staffItem = ModItems.get(staffName);
             String craftFromId = staff.craftFrom();
-            if (craftFromId == null || staffItem == null) continue;
+            if (craftFromId == null || staffItem == null) {
+                System.err.println("[BicBiomeCraft] WARNING: Skipping staff recipe for " + staff.id() + " — missing " + (staffItem == null ? "staff item" : "craftFrom definition"));
+                continue;
+            }
 
-            Item baseStaff = ModItems.get(craftFromId.replace("bicbiome:", ""));
-            if (baseStaff == null) continue;
+            String baseStaffName = craftFromId.replace("bicbiome:", "");
+            Item baseStaff = ModItems.get(baseStaffName);
+            if (baseStaff == null) {
+                System.err.println("[BicBiomeCraft] WARNING: Skipping staff recipe for " + staff.id() + " — base staff not found: " + baseStaffName);
+                continue;
+            }
 
             // Cross pattern: TungIngot on 4 cardinal sides, base staff in centre
             GameRegistry.addRecipe(new ItemStack(staffItem),

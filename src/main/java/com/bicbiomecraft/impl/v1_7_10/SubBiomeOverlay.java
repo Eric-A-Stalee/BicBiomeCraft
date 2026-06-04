@@ -1,6 +1,7 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.BiomeType;
+import com.bicbiomecraft.data.ColorScheme;
 import com.bicbiomecraft.data.ZoneType;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
@@ -52,11 +53,22 @@ public class SubBiomeOverlay {
                 ZoneStorage storage = ZoneStorage.get(world);
                 ZoneType effectiveZone = storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
 
-                String effectiveName = effectiveZone.displayName();
-                String subBiomeName = buildSubBiomeName(displayName, effectiveName);
+                // For the display name, use the zone name — UNLESS the zone is
+                // TUNG, in which case the biome's own ColorScheme drives the visuals.
+                // A WHITE-schemed forest in a TUNG zone should say "White Forest",
+                // not "Tung Forest", because the player sees white everything.
+                String visualName;
+                if (effectiveZone == ZoneType.TUNG) {
+                    ColorScheme scheme = paramBiome.getDefinition().colorScheme();
+                    visualName = (scheme != null) ? scheme.displayName() : "Tung";
+                } else {
+                    visualName = effectiveZone.displayName();
+                }
+                String subBiomeName = buildSubBiomeName(displayName, visualName);
 
                 StringBuilder overlay = new StringBuilder();
                 overlay.append("Sub-biome: ").append(subBiomeName);
+                overlay.append(" [").append(effectiveZone.displayName()).append("]");
 
                 if (effectiveZone.generatesFire()) {
                     overlay.append(" [FIRE]");

@@ -97,6 +97,10 @@ public class ModItems {
      * e.g. {@code "skinkium_sword"}.
      */
     public static Item get(String name) {
-        return REGISTRY.get(name);
+        Item item = REGISTRY.get(name);
+        if (item == null && name != null) {
+            System.err.println("[BicBiomeCraft] WARNING: Item not found: " + name);
+        }
+        return item;
     }
 }

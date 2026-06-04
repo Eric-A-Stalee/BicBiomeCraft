@@ -460,30 +460,13 @@ public class ParameterizedBiome extends BiomeGenBase {
      * a different sub-biome region.
      */
     private static int getColorForZone(ZoneType zone, BiomeDefinition def) {
-        switch (zone) {
-            case TUNG:
-                ColorScheme scheme = def.colorScheme();
-                if (scheme != null && !scheme.isDynamic() && scheme.baseColor() != -1) {
-                    return scheme.baseColor();
-                }
-                return 0x99FFFF;
-            case NETHER:
-            case NETHER_HYBRID:   return 0xFF4400;
-            case GLASS:
-            case GLASS_HYBRID:    return 0xCCFFFF;
-            case PURPLE:          return 0xAA00FF;
-            case WHITE:           return 0xEEEEFF;
-            case YELLOW:          return 0xFFFF00;
-            case CRYSTAL:
-            case CRYSTAL_HYBRID:  return 0xDDFFFF;
-            case MUSHROOM:
-            case MUSHROOM_HYBRID: return 0x8844AA;
-            case BLUE:            return 0x0000FF;
-            case GREEN:           return 0x66CC00;
-            case ORANGE:          return 0xFF6600;
-            case RED:             return 0x993300;
-            default:              return 0x99FFFF;
+        if (zone == ZoneType.TUNG) {
+            ColorScheme scheme = def.colorScheme();
+            if (scheme != null && !scheme.isDynamic() && scheme.baseColor() != -1) {
+                return scheme.baseColor();
+            }
         }
+        return zone.grassColor();
     }
 
     /**
@@ -691,11 +674,12 @@ public class ParameterizedBiome extends BiomeGenBase {
         int savedWaterLily = this.theBiomeDecorator.waterlilyPerChunk;
         int savedCacti     = this.theBiomeDecorator.cactiPerChunk;
 
+        int zoneTrees = savedTrees;
         if (zoneVariationEnabled) {
             ZoneType chunkZone = resolveZone(world, worldSeed, chunkX + 8, chunkZ + 8, archetype);
             BiomeDefinition zoneDef = BiomeDefinitions.forZone(archetype, chunkZone);
             if (zoneDef != null && zoneDef != definition) {
-                savedTrees = zoneDef.treesPerChunk();
+                zoneTrees = zoneDef.treesPerChunk();
                 this.theBiomeDecorator.grassPerChunk     = zoneDef.grassPerChunk();
                 this.theBiomeDecorator.flowersPerChunk   = zoneDef.flowersPerChunk();
                 this.theBiomeDecorator.deadBushPerChunk  = zoneDef.deadBushPerChunk();
@@ -725,10 +709,10 @@ public class ParameterizedBiome extends BiomeGenBase {
         // --- Tree generation with zone-aware variant selection ---
         // Per-chunk density jitter: ±25% of base count (min ±2) so vegetation
         // varies naturally across the landscape instead of uniform density.
-        int treeCount = savedTrees;
-        if (savedTrees > 0) {
-            int jitter = Math.max(2, savedTrees / 4);
-            treeCount = savedTrees - jitter + random.nextInt(jitter * 2 + 1);
+        int treeCount = zoneTrees;
+        if (zoneTrees > 0) {
+            int jitter = Math.max(2, zoneTrees / 4);
+            treeCount = zoneTrees - jitter + random.nextInt(jitter * 2 + 1);
             if (treeCount < 0) treeCount = 0;
         }
         if (treeCount > 0) {

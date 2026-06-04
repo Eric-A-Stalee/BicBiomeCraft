@@ -183,7 +183,7 @@ public enum ZoneType {
 - Terrain decorator — fire placement (only in NETHER zones)
 - Surface builder — block type (netherrack in NETHER, glass in GLASS, etc.)
 
-This means the original mod's ~54 color × biome-type cross-product is replaced by 18 base biomes with full sub-biome variation falling out of position noise.
+This means the original mod's ~54 color × biome-type cross-product is replaced by 19 base biomes with full sub-biome variation falling out of position noise.
 
 ### Custom World Type and Terrain (IMPLEMENTED)
 
@@ -229,7 +229,7 @@ Sub-biome: Nether Jungle [FIRE] [NETHER MOBS]
 Terrain: h=0.20 v=1.70
 ```
 
-The display name is built by replacing the "Tung" prefix in the archetype name with the current zone type name. The terrain line shows live `BicTerrainNoise` values at the player's position.
+The display name is built by replacing the "Tung" prefix in the archetype name with the current zone type name. For TUNG zones, the definition's `ColorScheme` display name is used instead of "Tung", so the label matches what the player actually sees (e.g., "Purple Forest" when the definition has ColorScheme.PURPLE). A zone tag like `[Tung]` or `[Nether]` is always appended after the sub-biome name. The terrain line shows live `BicTerrainNoise` values at the player's position.
 
 Sky color also varies by zone — `getSkyColorByTemp()` resolves the player's current zone via `resolveZone()` and returns the zone-specific `BiomeDefinition`'s `skyColor()` via `forZone()` lookup, with an `FMLCommonHandler` side check to avoid touching `Minecraft.getMinecraft()` on the server. This recovers the original V7.0 behavior where each color variant had its own sky color.
 
@@ -857,7 +857,19 @@ public record TreeDefinition(
 > - ColorSchemes mapped to zones: **10** (TUNG, NETHER, GLASS, PURPLE, WHITE, YELLOW, BLUE, GREEN, ORANGE, RED)
 > - Unmapped ColorSchemes: DEAD, CHROMATIC (special-purpose, intentionally not zone types)
 >
-> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate with correct surfaces; 16 zone types active with correct trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Tiered nether mob spawns. Data-driven biome configuration. Tinted tree block system for new cosmetic zones. Mod is close to original V7.0 author's intent with targeted corrections.
+> **Code review + rebalancing (2026-06-04, later session):**
+> - `treesPerChunk` save-restore bug fixed in `decorate()`: separated `savedTrees` (original for restore) from `zoneTrees` (zone-specific for tree loop) to prevent decorator field drift between chunks
+> - `ZoneType.grassColor` field added (8th constructor parameter): grass rendering color distinct from `ColorScheme.baseColor()`, enabling simplified `getColorForZone()` — 5-line method replaces 14-case switch
+> - Exotic zone weights halved across all weight tables: nether averages 5% (was ~12%), glass averages 3.4% (was ~10%). Glass consistently rarer than nether. DEATH and GLACIER unchanged (dedicated exotic biomes)
+> - DEATH biome generation weight reduced from 6 to 1: now 2.8% of DESERT pool (was 11.5%). Hellscape is a rare discovery, not a common encounter
+> - Snowlands snow fix: SWINTER temperature 0.8→0.0, enableSnow false→true (V7.0 bug — "Snowlands" in ICY category had no snow)
+> - F3 overlay shows zone tag `[ZoneName]` after sub-biome name; TUNG zones show definition's ColorScheme name instead of "Tung" so label matches visual reality
+> - Entity fixes: Ninja targets specific mob classes (not all EntityMob), Turret checks isDead + line-of-sight, Boss/SoulEater use ghast death sound, TungMonster no longer falsely documented as flying
+> - Null-return warnings added to ModBlocks.get(), ModItems.get(), ModRecipes (6 sites), ModWorldGen (2 sites)
+> - Stale comments fixed in ModBiomes.java (pool totals, DEATH weight, biome ID counts)
+> - Part 13 added: Deferred Work Items (projectiles, zone decoration gaps, Penium Portal, staff effects)
+>
+> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate with correct surfaces; 16 zone types active with correct trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Tiered nether mob spawns. Data-driven biome configuration. Tinted tree block system for new cosmetic zones. 252 unique biome x zone combinations from 36 registered IDs. Mod is close to original V7.0 author's intent with targeted corrections.
 
 **Goals:**
 - Implement all factories for 1.7.10
@@ -961,7 +973,7 @@ bicbiomecraft/
 │   ├── impl/                           # IMPLEMENTATION LAYER
 │   │   ├── v1_7_10/                    # Key files (Phase 4 COMPLETE)
 │   │   │   ├── ParameterizedBiome.java
-│   │   │   ├── ModBiomes.java          # 18 base + 16 hills = 34 registered IDs
+│   │   │   ├── ModBiomes.java          # 19 base + 17 hills = 36 registered IDs
 │   │   │   ├── ModBlocks.java
 │   │   │   ├── ModItems.java
 │   │   │   ├── ModEntities.java
@@ -1245,6 +1257,46 @@ The `forZone()` lookup is the designated extension point: adding a new `BiomeDef
 Note: HILLS and SWAMP have ColorSchemes that don't correspond to any ZoneType's `colorScheme()` field, so their base definitions are never matched by `forZone()`. This is correct — their base rates are set directly in the constructor, and `forZone()` is purely additive for zone-specific overrides.
 
 **3 BiomeDefinition ColorScheme remaps (2026-06-04):** TUNG_SLAND remapped TUNG→NETHER (barren grassland in nether zones, `trees=-999`); TUNG_FHILLS remapped PURPLE→TUNG (default forest variant for tung zones); SBIG_JUNGLE remapped TUNG→GREEN (vanilla-style jungle in green zones). These corrections recover lost V7.0 data mappings.
+
+---
+
+## Part 13: Deferred Work Items (as of 2026-06-04)
+
+These items were identified during the Phase 4 code review and intentionally deferred. They are real gaps, not forgotten — each has a reason for waiting.
+
+### Projectile System (14 types)
+
+V7.0 had 14 projectile types (fireballs, ice shards, explosive rounds, etc.) used by turrets and staves. Currently only `EntityTungFireball` is implemented; all turret types fire `EntityArrow` as a placeholder.
+
+**Why deferred:** The projectile system touches entities, rendering, and item interactions across multiple systems. It's self-contained enough to implement as a focused sprint but not blocking any other feature. Turrets work mechanically — they target, aim, and fire. The projectile variety is cosmetic/gameplay polish, not structural. Better to ship correct turret targeting (line-of-sight, dead-entity checks — done) before diversifying ammunition.
+
+**When to do it:** Before Phase 5 parity testing. The turret experience is incomplete without it.
+
+### Zone-Specific Decoration Coverage Gaps
+
+Only MEGA_JUNGLE and GEOMETRIC archetypes have full zone-specific decoration rates via `BiomeDefinitions.forZone()`. Most archetypes (JUNGLE, FOREST, GRASSLAND, etc.) use their base archetype rates for all zones. This means a NETHER zone in a JUNGLE biome has netherrack surface and nether trees, but still places 80 trees, 20 grass, and 70 reeds — lush vegetation on hellscape terrain.
+
+**Why deferred:** The zone system and `forZone()` lookup are the correct architecture — adding coverage is purely a data authoring task. Each missing `(BiomeType, ColorScheme)` pair needs a `BiomeDefinition` with appropriate vegetation rates. The rates should be informed by playtesting (how sparse should a Nether Jungle feel?) rather than guessed upfront. The infrastructure is done; the tuning is not.
+
+**Priority targets:** JUNGLE/NETHER (lush reeds on netherrack), FOREST/NETHER (flowers on netherrack), WASTELAND/NETHER (the contrast is less jarring since wasteland is already sparse). See the Zone-Specific Decoration Rate Coverage table in Part 12 for the full gap matrix.
+
+**When to do it:** During Phase 5 playtesting, iteratively. Play each archetype, observe which zone combinations look wrong, author definitions to fix them.
+
+### Penium Portal / Custom Dimension
+
+V7.0 included a Penium Portal that transported players to a custom dimension. The portal blocks, dimension registration, and world provider are not implemented in the rebuild.
+
+**Why deferred:** Custom dimensions in 1.7.10 require a `WorldProvider`, dimension ID registration, portal block mechanics, and teleportation handling — a significant subsystem that is completely independent of the biome/zone work. The dimension was also the least-documented part of the original mod (no decompiled source for the dimension's world gen was recovered). Implementing it without clear reference material risks inventing behavior rather than consolidating it.
+
+**When to do it:** After Phase 5 parity verification confirms the overworld experience is correct. May require additional decompilation work on the original V7.0 dimension classes.
+
+### Staff Special Effects
+
+`StaffDefinitions` (12 staff definitions) exist in the data layer with effect types (Teleporium, Bongika, Firerar, etc.), but the implementation-layer `ParameterizedStaff` class's actual effect logic has not been verified for completeness. Recipes are registered and staves are craftable.
+
+**Why deferred:** Staves are usable items, not world-gen features. They don't interact with the biome/zone system and can be polished independently. The data layer captures the original mod's staff hierarchy (each staff crafts from the previous tier), so the structure is preserved even if individual effects need work.
+
+**When to do it:** Phase 5, alongside projectile system (some staves fire projectiles).
 
 ---
 

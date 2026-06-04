@@ -145,6 +145,10 @@ public class ModBlocks {
      * (e.g. {@code "bicbiome:skinkium_ore"}).
      */
     public static Block get(String id) {
-        return REGISTRY.get(id);
+        Block block = REGISTRY.get(id);
+        if (block == null && id != null) {
+            System.err.println("[BicBiomeCraft] WARNING: Block not found: " + id);
+        }
+        return block;
     }
 }

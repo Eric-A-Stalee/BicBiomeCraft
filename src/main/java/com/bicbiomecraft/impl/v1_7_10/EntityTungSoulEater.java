@@ -217,7 +217,7 @@ public class EntityTungSoulEater extends EntityMob {
 
     @Override
     protected String getDeathSound() {
-        return "mob.zombiedeath";
+        return "mob.ghast.death";
     }
 
     @Override

@@ -10,7 +10,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
 /**
- * Tung Monster — flying hostile mob.
+ * Tung Monster — ground hostile mob.
  *
  * Consolidated from: EntityTungMonster (V7.0)
  * Stats: 50 HP, 6 attack, burns in sunlight, drops TungChops + arrows.
@@ -22,9 +22,6 @@ public class EntityTungMonster extends EntityMob {
     public EntityTungMonster(World world) {
         super(world);
         this.setSize(0.6F, 1.8F);
-        // Flying mobs don't use standard ground navigation.
-        // NoClip lets the entity move freely through the air.
-        this.noClip = false;
         this.isImmuneToFire = false;
 
         // AI tasks (registered in constructor per 1.7.10 pattern)

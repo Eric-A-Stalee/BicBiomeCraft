@@ -140,6 +140,10 @@ public class EntityTungTurret extends EntityMob {
             if (entity instanceof EntityTungTurret) continue;
             if (entity instanceof EntityNinja) continue;
             if (!(entity instanceof net.minecraft.entity.monster.EntityMob)) continue;
+            // Skip dead entities.
+            if (entity.isDead) continue;
+            // Require line-of-sight.
+            if (!this.getEntitySenses().canSee(entity)) continue;
 
             double dist = this.getDistanceSqToEntity(entity);
             if (dist < nearestDist) {
@@ -234,15 +238,16 @@ public class EntityTungTurret extends EntityMob {
 
         // Re-apply definition-driven attributes — applyEntityAttributes()
         // already ran with the default definition before NBT was read.
+        // super.readEntityFromNBT() already restored health from NBT based on
+        // the OLD max health.  We must capture that value before changing max.
+        float savedHealth = this.getHealth();
         this.getEntityAttribute(SharedMonsterAttributes.maxHealth)
                 .setBaseValue(definition.health());
         this.getEntityAttribute(SharedMonsterAttributes.followRange)
                 .setBaseValue(definition.targetRange());
-        // Heal to new max if current health exceeds it (shouldn't happen,
-        // but guards against data mismatch).
-        if (this.getHealth() > this.getMaxHealth()) {
-            this.setHealth(this.getMaxHealth());
-        }
+        // Restore the saved health so damage state is preserved.
+        // Clamp to new max in case saved health exceeds it.
+        this.setHealth(Math.min(savedHealth, this.getMaxHealth()));
     }
 
     // -------------------------------------------------------------------------

@@ -27,41 +27,41 @@ public enum ZoneType {
 
     // --- Cosmetic zones: tung grass surface, color via grass/foliage rendering ---
 
-    TUNG("Tung", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, false, ColorScheme.TUNG),
+    TUNG("Tung", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, false, ColorScheme.TUNG, 0x99FFFF),
 
-    PURPLE("Purple", "bicbiome:tung_grass", "bicbiome:tung_dirt", "purple", false, false, ColorScheme.PURPLE),
+    PURPLE("Purple", "bicbiome:tung_grass", "bicbiome:tung_dirt", "purple", false, false, ColorScheme.PURPLE, 0xAA00FF),
 
-    WHITE("White", "bicbiome:tung_grass", "bicbiome:tung_dirt", "white", false, false, ColorScheme.WHITE),
+    WHITE("White", "bicbiome:tung_grass", "bicbiome:tung_dirt", "white", false, false, ColorScheme.WHITE, 0xEEEEFF),
 
-    YELLOW("Yellow", "bicbiome:tung_grass", "bicbiome:tung_dirt", "yellow", false, false, ColorScheme.YELLOW),
+    YELLOW("Yellow", "bicbiome:tung_grass", "bicbiome:tung_dirt", "yellow", false, false, ColorScheme.YELLOW, 0xFFFF00),
 
-    BLUE("Blue", "bicbiome:tung_grass", "bicbiome:tung_dirt", "blue", false, false, ColorScheme.BLUE),
+    BLUE("Blue", "bicbiome:tung_grass", "bicbiome:tung_dirt", "blue", false, false, ColorScheme.BLUE, 0x0000FF),
 
-    GREEN("Green", "bicbiome:tung_grass", "bicbiome:tung_dirt", "green", false, false, ColorScheme.GREEN),
+    GREEN("Green", "bicbiome:tung_grass", "bicbiome:tung_dirt", "green", false, false, ColorScheme.GREEN, 0x66CC00),
 
-    ORANGE("Orange", "bicbiome:tung_grass", "bicbiome:tung_dirt", "orange", false, false, ColorScheme.ORANGE),
+    ORANGE("Orange", "bicbiome:tung_grass", "bicbiome:tung_dirt", "orange", false, false, ColorScheme.ORANGE, 0xFF6600),
 
-    RED("Red", "bicbiome:tung_grass", "bicbiome:tung_dirt", "red", false, false, ColorScheme.RED),
+    RED("Red", "bicbiome:tung_grass", "bicbiome:tung_dirt", "red", false, false, ColorScheme.RED, 0x993300),
 
     // --- Exotic surface zones: non-tung ground blocks ---
 
-    NETHER("Nether", "minecraft:netherrack", "minecraft:soul_sand", "nether", true, false, ColorScheme.NETHER),
+    NETHER("Nether", "minecraft:netherrack", "minecraft:soul_sand", "nether", true, false, ColorScheme.NETHER, 0xFF4400),
 
-    GLASS("Glass", "minecraft:glass", "minecraft:ice", "glass", false, false, ColorScheme.GLASS),
+    GLASS("Glass", "minecraft:glass", "minecraft:ice", "glass", false, false, ColorScheme.GLASS, 0xCCFFFF),
 
-    CRYSTAL("Crystal", "minecraft:quartz_block", "minecraft:quartz_block", "glass", false, false, null),
+    CRYSTAL("Crystal", "minecraft:quartz_block", "minecraft:quartz_block", "glass", false, false, null, 0xDDFFFF),
 
-    MUSHROOM("Mushroom", "minecraft:mycelium", "minecraft:dirt", "purple", false, false, null),
+    MUSHROOM("Mushroom", "minecraft:mycelium", "minecraft:dirt", "purple", false, false, null, 0x8844AA),
 
     // --- Hybrid zones: mixed tung + exotic surface ---
 
-    NETHER_HYBRID("Hybrid Nether", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, ColorScheme.NETHER),
+    NETHER_HYBRID("Hybrid Nether", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, ColorScheme.NETHER, 0xFF4400),
 
-    GLASS_HYBRID("Hybrid Glass", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, ColorScheme.GLASS),
+    GLASS_HYBRID("Hybrid Glass", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, ColorScheme.GLASS, 0xCCFFFF),
 
-    CRYSTAL_HYBRID("Hybrid Crystal", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, null),
+    CRYSTAL_HYBRID("Hybrid Crystal", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, null, 0xDDFFFF),
 
-    MUSHROOM_HYBRID("Hybrid Mushroom", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, null);
+    MUSHROOM_HYBRID("Hybrid Mushroom", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, null, 0x8844AA);
 
     private final String displayNameStr;
     private final String surfaceBlock;
@@ -70,9 +70,11 @@ public enum ZoneType {
     private final boolean pureFireGen;
     private final boolean hybrid;
     private final ColorScheme colorScheme;
+    private final int grassColor;
 
     ZoneType(String displayNameStr, String surfaceBlock, String fillerBlock,
-             String treeFamily, boolean pureFireGen, boolean hybrid, ColorScheme colorScheme) {
+             String treeFamily, boolean pureFireGen, boolean hybrid,
+             ColorScheme colorScheme, int grassColor) {
         this.displayNameStr = displayNameStr;
         this.surfaceBlock = surfaceBlock;
         this.fillerBlock = fillerBlock;
@@ -80,6 +82,7 @@ public enum ZoneType {
         this.pureFireGen = pureFireGen;
         this.hybrid = hybrid;
         this.colorScheme = colorScheme;
+        this.grassColor = grassColor;
     }
 
     public String surfaceBlock() { return surfaceBlock; }
@@ -201,4 +204,7 @@ public enum ZoneType {
     public String displayName() { return displayNameStr; }
 
     public ColorScheme colorScheme() { return colorScheme; }
+
+    /** Grass rendering color for this zone. Distinct from ColorScheme.baseColor(). */
+    public int grassColor() { return grassColor; }
 }

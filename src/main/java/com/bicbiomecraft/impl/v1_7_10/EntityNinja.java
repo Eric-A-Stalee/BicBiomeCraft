@@ -28,8 +28,11 @@ public class EntityNinja extends EntityMob {
         this.tasks.addTask(0, new EntityAISwimming(this));
         // Avoid the player so it doesn't look threatening.
         this.tasks.addTask(1, new EntityAIAvoidEntity(this, EntityPlayer.class, 6.0F, 1.0D, 1.2D));
-        // Attack hostile mobs on collide.
-        this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntityMob.class, 1.0D, false));
+        // Attack specific hostile mobs on collide.
+        this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntityZombie.class, 1.0D, false));
+        this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntitySkeleton.class, 1.0D, false));
+        this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntityEnderman.class, 1.0D, false));
+        this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntityCreeper.class, 1.0D, false));
         // TODO: add EntityAITempt once NinjaEmblem item class exists:
         //   this.tasks.addTask(3, new EntityAITempt(this, 1.0D, NinjaEmblem.ninjaEmblem, false));
         this.tasks.addTask(4, new EntityAIWander(this, 1.0D));

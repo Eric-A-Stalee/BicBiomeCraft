@@ -63,7 +63,10 @@ public class ModWorldGen implements IWorldGenerator {
             }
 
             Block oreBlock = ModBlocks.get(mat.id() + "_ore");
-            if (oreBlock == null) continue;
+            if (oreBlock == null) {
+                System.err.println("[BicBiomeCraft] WARNING: Skipping overworld ore gen for " + mat.id() + " — ore block not found");
+                continue;
+            }
 
             int veinsPerChunk = oreGen.veinsPerChunk();
             int veinSize      = oreGen.veinSize();
@@ -90,7 +93,10 @@ public class ModWorldGen implements IWorldGenerator {
             if (oreGen == null || !oreGen.spawnsInNether()) continue;
 
             Block oreBlock = ModBlocks.get(mat.id() + "_ore");
-            if (oreBlock == null) continue;
+            if (oreBlock == null) {
+                System.err.println("[BicBiomeCraft] WARNING: Skipping nether ore gen for " + mat.id() + " — ore block not found");
+                continue;
+            }
 
             int veinsPerChunk = oreGen.veinsPerChunk();
             int veinSize      = oreGen.veinSize();

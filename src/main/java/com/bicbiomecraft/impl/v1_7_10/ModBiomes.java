@@ -33,15 +33,15 @@ import java.util.Map;
  *   that our total ≈ the reduced vanilla total in each climate category.
  *
  *   Post-rebalance pool sizes (vanilla reduced by 40%, ours tuned to match):
- *     WARM:   Vanilla=36  Our=35  Total=71  Our≈49%
- *     COOL:   Vanilla=24  Our=26  Total=50  Our≈52%
+ *     WARM:   Vanilla=36  Our=29  Total=65  Our≈45%
+ *     COOL:   Vanilla=24  Our=21  Total=45  Our≈47%
  *     ICY:    Vanilla=24  Our=24  Total=48  Our≈50%
- *     DESERT: Vanilla=36  Our=36  Total=72  Our≈50%
+ *     DESERT: Vanilla=36  Our=35  Total=71  Our≈49%
  *
  * Archetypes whose definition only lists "surface" in terrainProfileIds (Geometric Pillar,
  * Geometric Triangle) are intentionally kept flat — no hills variant is registered for them.
  *
- * Total IDs: 18 base + 16 hills = 34 biome IDs (well under the 256 limit).
+ * Total IDs: 19 base + 17 hills = 36 biome IDs (well under the 256 limit).
  *
  * Color variation is handled at render time via ChromaticColorProvider in
  * ParameterizedBiome.getBiomeGrassColor() / getBiomeFoliageColor(), NOT via
@@ -82,9 +82,9 @@ public class ModBiomes {
     //           + SWAMP(4+2) + ISLAND(3+1) = 29  ≈45%
     //           (jungle-family now 28% of WARM, down from 49%)
     //   COOL:   GRASSLAND(2+1) + FOREST(3+1) + HILLS(2+1) + MOUNTAIN(2+1)
-    //           + MEADOW(3+1) + GEOMETRIC×2(2) = 20  ≈45%
+    //           + MEADOW(3+1) + GEOMETRIC_PILLAR(2) + GEOMETRIC_TRIANGLE(2) = 21  ≈47%
     //   ICY:    GLACIER(8+4) + WINTER(8+4) = 24  ≈50%
-    //   DESERT: SAVANNA(8+4) + WASTELAND(10+5) + DEATH(6+3) = 36  ≈50%
+    //   DESERT: DESERT_MOUNTAIN(4+2) + SAVANNA(8+4) + WASTELAND(10+5) + DEATH(1+1) = 35  ≈49%
     // -------------------------------------------------------------------------
 
     /** Hills variant weight multiplier — hills are less common than flat terrain. */
