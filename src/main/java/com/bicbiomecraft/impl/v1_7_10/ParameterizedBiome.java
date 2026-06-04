@@ -57,6 +57,13 @@ public class ParameterizedBiome extends BiomeGenBase {
     /** Whether this biome uses position-based zone variation for surface/spawns/fire. */
     private final boolean zoneVariationEnabled;
 
+    /** Definition's native surface blocks, resolved lazily. Used as the TUNG-zone
+     *  surface so biomes with custom ground (wasteland, desert mountain) keep their
+     *  identity when in a tung-surface zone. Null = use default tung_grass/tung_dirt. */
+    private Block nativeSurfaceTop;
+    private Block nativeSurfaceFiller;
+    private boolean nativeSurfaceResolved = false;
+
     private static final ChromaticColorProvider CHROMATIC_PROVIDER = new ChromaticColorProvider(0.007);
 
     // =========================================================================
@@ -66,7 +73,6 @@ public class ParameterizedBiome extends BiomeGenBase {
     private static Block cachedNetherrack;
     private static Block cachedSoulSand;
     private static Block cachedGlass;
-    private static Block cachedBookshelf;
     private static Block cachedTungGrass;
     private static Block cachedTungDirt;
     private static Block cachedQuartzBlock;
@@ -249,6 +255,17 @@ public class ParameterizedBiome extends BiomeGenBase {
             // Deep inside region or phantom Voronoi boundary — use the stored zone
             zoneBlocks = getBlocksForPosition(chunkZone, seed, x, z);
         }
+        // Substitute the biome's native surface when the zone uses tung_grass.
+        // This preserves biome identity — wasteland keeps wland_block, desert
+        // mountain keeps desert_block — while exotic zones still override.
+        ensureNativeSurface();
+        if (zoneBlocks[0] == cachedTungGrass && nativeSurfaceTop != null) {
+            zoneBlocks[0] = nativeSurfaceTop;
+        }
+        if (zoneBlocks[1] == cachedTungDirt && nativeSurfaceFiller != null) {
+            zoneBlocks[1] = nativeSurfaceFiller;
+        }
+
         this.topBlock = zoneBlocks[0];
         this.fillerBlock = zoneBlocks[1];
 
@@ -288,7 +305,7 @@ public class ParameterizedBiome extends BiomeGenBase {
             case NETHER:
                 return new Block[]{ cachedNetherrack, cachedSoulSand };
             case GLASS:
-                return new Block[]{ cachedGlass, cachedBookshelf };
+                return new Block[]{ cachedGlass, cachedIce };
             case CRYSTAL:
                 return new Block[]{ cachedQuartzBlock, cachedQuartzFiller };
             case MUSHROOM:
@@ -317,7 +334,6 @@ public class ParameterizedBiome extends BiomeGenBase {
         cachedNetherrack = Blocks.netherrack;
         cachedSoulSand = Blocks.soul_sand;
         cachedGlass = Blocks.glass;
-        cachedBookshelf = Blocks.bookshelf;
         cachedQuartzBlock = Blocks.quartz_block;
         cachedQuartzFiller = Blocks.quartz_block;
         cachedMycelium = Blocks.mycelium;
@@ -333,6 +349,21 @@ public class ParameterizedBiome extends BiomeGenBase {
         cachedTungDirt = tungDirt != null ? tungDirt : Blocks.dirt;
 
         zoneBlocksCached = true;
+    }
+
+    private void ensureNativeSurface() {
+        if (nativeSurfaceResolved) return;
+        nativeSurfaceResolved = true;
+        ensureZoneBlocksCached();
+        Block top = resolveBlock(definition.surfaceBlockA());
+        Block filler = resolveBlock(definition.surfaceBlockB());
+        // Only store if different from the generic tung_grass/tung_dirt defaults
+        if (top != null && top != cachedTungGrass) {
+            nativeSurfaceTop = top;
+        }
+        if (filler != null && filler != cachedTungDirt) {
+            nativeSurfaceFiller = filler;
+        }
     }
 
     // =========================================================================
@@ -529,6 +560,7 @@ public class ParameterizedBiome extends BiomeGenBase {
             case SWAMP:
                 return TreeDefinitions.TUNG_SWAMP;
             case MOUNTAIN:
+            case DESERT_MOUNTAIN:
             case HILLS:
                 return TreeDefinitions.TUNG_ALPINE;
             case JUNGLE:
@@ -1015,6 +1047,7 @@ public class ParameterizedBiome extends BiomeGenBase {
                 return 15;  // 1 in 15 trees is huge
             case SWAMP:
             case MOUNTAIN:
+            case DESERT_MOUNTAIN:
             case HILLS:
             case GRASSLAND:
             case MEADOW:

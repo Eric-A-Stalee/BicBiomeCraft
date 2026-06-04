@@ -53,6 +53,7 @@ public class ModBlocks {
     public static void registerAll() {
         registerOreBlocks();
         registerTreeBlocks();
+        registerSurfaceBlocks();
     }
 
     // -------------------------------------------------------------------------
@@ -123,6 +124,29 @@ public class ModBlocks {
             leafBlocks[idx] = leaf;
             idx++;
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Surface blocks — biome-specific ground materials
+    // -------------------------------------------------------------------------
+
+    private static void registerSurfaceBlocks() {
+        registerSurface("tung_grass", net.minecraft.block.material.Material.grass,
+                Block.soundTypeGrass, "bicbiomecraft:tung_grass");
+        registerSurface("tung_dirt", net.minecraft.block.material.Material.ground,
+                Block.soundTypeGravel, "bicbiomecraft:tung_dirt");
+    }
+
+    private static void registerSurface(String name, net.minecraft.block.material.Material mat,
+                                         Block.SoundType sound, String texture) {
+        Block block = new Block(mat) {};
+        block.setBlockName(name);
+        block.setStepSound(sound);
+        block.setBlockTextureName(texture);
+        block.setHardness(0.6F);
+        block.setCreativeTab(net.minecraft.creativetab.CreativeTabs.tabBlock);
+        GameRegistry.registerBlock(block, name);
+        REGISTRY.put("bicbiome:" + name, block);
     }
 
     // -------------------------------------------------------------------------

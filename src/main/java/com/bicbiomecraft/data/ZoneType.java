@@ -24,7 +24,7 @@ public enum ZoneType {
 
     NETHER("Nether", "minecraft:netherrack", "minecraft:soul_sand", "nether", true, false, ColorScheme.NETHER),
 
-    GLASS("Glass", "minecraft:glass", "minecraft:bookshelf", "glass", false, false, ColorScheme.GLASS),
+    GLASS("Glass", "minecraft:glass", "minecraft:ice", "glass", false, false, ColorScheme.GLASS),
 
     PURPLE("Purple", "bicbiome:tung_grass", "bicbiome:tung_dirt", "purple", false, false, ColorScheme.PURPLE),
 
@@ -118,7 +118,7 @@ public enum ZoneType {
     public String secondaryFiller() {
         switch (this) {
             case NETHER_HYBRID:   return "minecraft:soul_sand";
-            case GLASS_HYBRID:    return "minecraft:bookshelf";
+            case GLASS_HYBRID:    return "minecraft:ice";
             case CRYSTAL_HYBRID:  return "minecraft:quartz_block";
             case MUSHROOM_HYBRID: return "minecraft:dirt";
             default:              return null;

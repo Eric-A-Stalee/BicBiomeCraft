@@ -13,6 +13,7 @@ public enum BiomeType {
     SWAMP,
     HILLS,
     MOUNTAIN,
+    DESERT_MOUNTAIN,
     GEOMETRIC_PILLAR,
     GEOMETRIC_TRIANGLE,
     DEATH,

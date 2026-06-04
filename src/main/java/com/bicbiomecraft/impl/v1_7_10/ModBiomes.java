@@ -107,6 +107,7 @@ public class ModBiomes {
         BiomeDefinitions.TUNG_GSWAMP,        // SWAMP
         BiomeDefinitions.TUNG_GHILLS,        // HILLS
         BiomeDefinitions.TUNG_TMOUNTAIN,     // MOUNTAIN
+        BiomeDefinitions.TUNG_DMOUNTAIN,     // DESERT_MOUNTAIN
         BiomeDefinitions.TUNG_PILLAR,        // GEOMETRIC_PILLAR
         BiomeDefinitions.TUNG_TRIANGLE,      // GEOMETRIC_TRIANGLE
         BiomeDefinitions.TUNG_DEATH,         // DEATH
@@ -213,6 +214,9 @@ public class ModBiomes {
                 case MOUNTAIN:
                     BiomeDictionary.registerBiomeType(biome, Type.MOUNTAIN);
                     break;
+                case DESERT_MOUNTAIN:
+                    BiomeDictionary.registerBiomeType(biome, Type.MOUNTAIN, Type.HOT, Type.DRY);
+                    break;
                 case DEATH:
                     BiomeDictionary.registerBiomeType(biome, Type.HOT, Type.DRY, Type.WASTELAND, Type.SPOOKY);
                     break;
@@ -317,6 +321,7 @@ public class ModBiomes {
                 // Swamps and islands need gentle rolling — no cliffs
                 return TerrainProfile.HILLS_GENTLE;
             case MOUNTAIN:
+            case DESERT_MOUNTAIN:
             case DEATH:
                 // Mountains and death biomes get dramatic terrain
                 return TerrainProfile.HILLS_DRAMATIC;
@@ -387,6 +392,7 @@ public class ModBiomes {
             case SAVANNA:
             case WASTELAND:
             case DEATH:
+            case DESERT_MOUNTAIN:
                 return BiomeManager.BiomeType.DESERT;
             default:
                 // COOL: grassland, forest, hills, mountain,
@@ -435,6 +441,7 @@ public class ModBiomes {
             case SAVANNA:       return 8;   // overlaps vanilla Savanna
             case WASTELAND:     return 10;  // unique signature barren content
             case DEATH:         return 6;   // unique nether-surface, rare
+            case DESERT_MOUNTAIN: return 4; // desert variant of mountain
 
             default:            return 3;
         }

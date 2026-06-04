@@ -84,13 +84,7 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
 
         // Soil check at base
         Block soil = world.getBlock(x, y - 1, z);
-        boolean isSoil = soil == Blocks.grass || soil == Blocks.dirt
-                || soil == Blocks.netherrack || soil == Blocks.soul_sand
-                || soil == Blocks.mycelium
-                || soil == Blocks.quartz_block || soil == Blocks.ice || soil == Blocks.packed_ice
-                || soil == Blocks.glass || soil == Blocks.bookshelf
-                || soil.canSustainPlant(world, x, y - 1, z, net.minecraftforge.common.util.ForgeDirection.UP, (net.minecraft.block.BlockSapling) Blocks.sapling);
-        if (!isSoil || y >= 256 - height - 1) {
+        if (!isSoilBlock(world, x, y - 1, z) || y >= 256 - height - 1) {
             return false;
         }
 
@@ -147,12 +141,21 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
         int height = definition.minHeight() + rand.nextInt(
                 Math.max(1, definition.maxHeight() - definition.minHeight() + 1));
 
-        if (y + height > 255) return false;
+        if (y < 1 || y + height > 255) return false;
 
-        for (int i = 0; i < height; i++) {
-            if (isReplaceable(world, x, y + i, z)) {
-                this.setBlockAndNotifyAdequately(world, x, y + i, z, log, 0);
-            }
+        // Pillars root downward through water to the lake/ocean floor.
+        // Only scan through water — air gaps (caves, cliffs) stop the scan.
+        int baseY = y - 1;
+        while (baseY >= 1
+                && world.getBlock(x, baseY, z).getMaterial()
+                    == net.minecraft.block.material.Material.water) {
+            baseY--;
+        }
+        if (baseY < 1) return false;
+
+        // Build trunk from foundation up through water to full height above surface
+        for (int ty = baseY + 1; ty < y + height; ty++) {
+            this.setBlockAndNotifyAdequately(world, x, ty, z, log, 0);
         }
 
         // Small cross cap at top
@@ -176,7 +179,8 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
         int height = definition.minHeight() + rand.nextInt(
                 Math.max(1, definition.maxHeight() - definition.minHeight() + 1));
 
-        if (y + height > 255) return false;
+        if (y < 1 || y + height > 255) return false;
+        if (!isSoilBlock(world, x, y - 1, z)) return false;
 
         for (int i = 0; i < height; i++) {
             if (isReplaceable(world, x, y + i, z)) {
@@ -208,7 +212,8 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
 
     private boolean generateShrub(World world, Random rand, int x, int y, int z,
                                    Block log, Block leaf) {
-        if (!isReplaceable(world, x, y, z)) return false;
+        if (y < 1 || !isReplaceable(world, x, y, z)) return false;
+        if (!isSoilBlock(world, x, y - 1, z)) return false;
 
         this.setBlockAndNotifyAdequately(world, x, y, z, log, 0);
 
@@ -284,8 +289,28 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
     protected boolean isReplaceable(World world, int x, int y, int z) {
         Block block = world.getBlock(x, y, z);
         return super.isReplaceable(world, x, y, z)
-                || block == Blocks.glass || block == Blocks.bookshelf
-                || block == Blocks.ice || block == Blocks.packed_ice;
+                || block == Blocks.glass || block == Blocks.ice;
+    }
+
+    private static boolean isSoilBlock(World world, int x, int y, int z) {
+        Block soil = world.getBlock(x, y, z);
+        if (soil == Blocks.grass || soil == Blocks.dirt
+                || soil == Blocks.netherrack || soil == Blocks.soul_sand
+                || soil == Blocks.mycelium
+                || soil == Blocks.quartz_block
+                || soil == Blocks.glass || soil == Blocks.bookshelf) {
+            return true;
+        }
+        if (soil == Blocks.sand || soil == Blocks.sandstone) {
+            return true;
+        }
+        Block tungGrass = ModBlocks.get("bicbiome:tung_grass");
+        if (tungGrass != null && soil == tungGrass) {
+            return true;
+        }
+        return soil.canSustainPlant(world, x, y, z,
+                net.minecraftforge.common.util.ForgeDirection.UP,
+                (net.minecraft.block.BlockSapling) Blocks.sapling);
     }
 
     private void setLeafIfClear(World world, int x, int y, int z, Block leaf) {
@@ -332,9 +357,7 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
             int[][] footprint = {{x, z}, {x + 1, z}, {x, z + 1}, {x + 1, z + 1}};
             for (int i = 0; i < 4; i++) {
                 Block b = world.getBlock(footprint[i][0], y - 1, footprint[i][1]);
-                if (b == Blocks.netherrack || b == Blocks.soul_sand || b == Blocks.mycelium
-                        || b == Blocks.quartz_block || b == Blocks.ice || b == Blocks.packed_ice
-                        || b == Blocks.glass || b == Blocks.bookshelf) {
+                if (b != Blocks.grass && b != Blocks.dirt && isSoilBlock(world, footprint[i][0], y - 1, footprint[i][1])) {
                     origSoil[i] = b;
                     world.setBlock(footprint[i][0], y - 1, footprint[i][1], Blocks.dirt, 0, 0);
                 }
