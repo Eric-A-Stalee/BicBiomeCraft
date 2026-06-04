@@ -62,6 +62,12 @@ public final class BiomeDefinitions {
         new BiomeDefinition.SpawnEntry("bicbiome:tung_monster", 2, 4, 4)
     ));
 
+    /** Standard creature spawns — Wonderer (disguised hostile) and Ninja (friendly) */
+    private static final List<BiomeDefinition.SpawnEntry> TUNG_CREATURES = Collections.unmodifiableList(Arrays.asList(
+        new BiomeDefinition.SpawnEntry("bicbiome:wonderer", 8, 1, 3),
+        new BiomeDefinition.SpawnEntry("bicbiome:ninja", 6, 1, 2)
+    ));
+
     /** Empty spawn lists — used when biome clears a category */
     private static final List<BiomeDefinition.SpawnEntry> NO_SPAWNS = Collections.<BiomeDefinition.SpawnEntry>emptyList();
 
@@ -101,7 +107,7 @@ public final class BiomeDefinitions {
         null,                   // treeGeneratorId (default/vanilla)
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,              // creatureSpawns (cleared)
+        TUNG_CREATURES,         // creatureSpawns
         NO_SPAWNS,              // waterCreatureSpawns (cleared)
         ColorScheme.TUNG
     );
@@ -133,7 +139,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG
     );
@@ -165,7 +171,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG
     );
@@ -197,7 +203,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG
     );
@@ -229,7 +235,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.ORANGE
     );
@@ -266,7 +272,7 @@ public final class BiomeDefinitions {
         "bicbiome:white_tree",  // treeGeneratorId — always white trees
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.WHITE
     );
@@ -298,7 +304,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId (default)
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.PURPLE
     );
@@ -330,7 +336,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.GREEN
     );
@@ -362,7 +368,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.PURPLE
     );
@@ -394,7 +400,7 @@ public final class BiomeDefinitions {
         "bicbiome:glass_tree",  // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.GLASS
     );
@@ -426,7 +432,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId (default)
         FIRST_2_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.YELLOW
     );
@@ -458,7 +464,7 @@ public final class BiomeDefinitions {
         "bicbiome:white_tree",  // treeGeneratorId
         FIRST_2_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.WHITE
     );
@@ -495,7 +501,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG
     );
@@ -527,7 +533,7 @@ public final class BiomeDefinitions {
         "bicbiome:purple_tree",     // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.PURPLE
     );
@@ -564,7 +570,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.GREEN
     );
@@ -601,7 +607,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG
     );
@@ -633,7 +639,7 @@ public final class BiomeDefinitions {
         "bicbiome:tung_huge_tree",  // treeGeneratorId
         FIRST_5_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG
     );
@@ -665,7 +671,7 @@ public final class BiomeDefinitions {
         "bicbiome:nether_huge_tree", // treeGeneratorId
         FIRST_2_PROFILES,
         DEATH_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.NETHER
     );
@@ -697,7 +703,7 @@ public final class BiomeDefinitions {
         "bicbiome:glass_huge_tree", // treeGeneratorId
         FIRST_2_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.GLASS
     );
@@ -729,7 +735,7 @@ public final class BiomeDefinitions {
         "bicbiome:purple_huge_tree", // treeGeneratorId
         FIRST_2_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.PURPLE
     );
@@ -761,7 +767,7 @@ public final class BiomeDefinitions {
         "bicbiome:white_huge_tree",  // treeGeneratorId
         FIRST_2_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.WHITE
     );
@@ -793,7 +799,7 @@ public final class BiomeDefinitions {
         "bicbiome:yellow_huge_tree", // treeGeneratorId
         FIRST_2_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.YELLOW
     );
@@ -825,7 +831,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId (vanilla huge jungle trees)
         FIRST_2_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG
     );
@@ -857,7 +863,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId (vanilla huge jungle trees)
         FIRST_2_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.WHITE
     );
@@ -889,7 +895,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId (uses all 8 tree types via decorator)
         FIRST_5_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.CHROMATIC
     );
@@ -926,7 +932,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.PURPLE
     );
@@ -960,7 +966,7 @@ public final class BiomeDefinitions {
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.GREEN
     );
@@ -997,7 +1003,7 @@ public final class BiomeDefinitions {
         "bicbiome:yellow_tree",     // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        NO_SPAWNS,              // creatureSpawns (cleared)
+        TUNG_CREATURES,         // creatureSpawns
         NO_SPAWNS,
         ColorScheme.YELLOW
     );
@@ -1039,7 +1045,7 @@ public final class BiomeDefinitions {
         "bicbiome:nether_tree",     // treeGeneratorId (alternates with fire generation)
         DEATH_4_PROFILES,
         DEATH_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.DEAD
     );
@@ -1081,7 +1087,7 @@ public final class BiomeDefinitions {
         "bicbiome:tung_pillar_tree",    // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG
     );
@@ -1111,7 +1117,7 @@ public final class BiomeDefinitions {
         "bicbiome:nether_pillar_tree",  // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         DEATH_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.NETHER
     );
@@ -1141,7 +1147,7 @@ public final class BiomeDefinitions {
         "bicbiome:glass_pillar_tree",   // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.GLASS
     );
@@ -1171,7 +1177,7 @@ public final class BiomeDefinitions {
         "bicbiome:purple_pillar_tree",  // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.PURPLE
     );
@@ -1201,7 +1207,7 @@ public final class BiomeDefinitions {
         "bicbiome:white_pillar_tree",   // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.WHITE
     );
@@ -1231,7 +1237,7 @@ public final class BiomeDefinitions {
         "bicbiome:yellow_pillar_tree",  // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.YELLOW
     );
@@ -1269,7 +1275,7 @@ public final class BiomeDefinitions {
         "bicbiome:tung_triangle_tree",  // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG
     );
@@ -1299,7 +1305,7 @@ public final class BiomeDefinitions {
         "bicbiome:nether_triangle_tree", // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         DEATH_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.NETHER
     );
@@ -1329,7 +1335,7 @@ public final class BiomeDefinitions {
         "bicbiome:glass_triangle_tree", // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.GLASS
     );
@@ -1359,7 +1365,7 @@ public final class BiomeDefinitions {
         "bicbiome:purple_triangle_tree", // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.PURPLE
     );
@@ -1389,7 +1395,7 @@ public final class BiomeDefinitions {
         "bicbiome:white_triangle_tree", // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.WHITE
     );
@@ -1419,7 +1425,7 @@ public final class BiomeDefinitions {
         "bicbiome:yellow_triangle_tree", // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
-        NO_SPAWNS,
+        TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.YELLOW
     );

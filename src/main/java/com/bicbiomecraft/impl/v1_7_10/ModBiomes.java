@@ -5,6 +5,7 @@ import com.bicbiomecraft.data.BiomeDefinitions;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.TerrainProfile;
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.gen.structure.MapGenVillage;
 import net.minecraftforge.common.BiomeDictionary;
 import net.minecraftforge.common.BiomeDictionary.Type;
 import net.minecraftforge.common.BiomeManager;
@@ -77,8 +78,11 @@ public class ModBiomes {
     //           (original 60 * 0.6 = 36)
     //
     // OUR WEIGHTS (base + hills @ 50% of base) — tuned to match reduced vanilla totals:
-    //   WARM:   JUNGLE(8+4) + MEGA_JUNGLE(8+4) + RAINFOREST(5+2) + ALL_TREES(3+1) = 35  ≈49%
-    //   COOL:   6×(2+1) + MEADOW(3+1) + GEOMETRIC×2(2) = 26  ≈52%
+    //   WARM:   JUNGLE(4+2) + MEGA_JUNGLE(4+2) + RAINFOREST(2+1) + ALL_TREES(3+1)
+    //           + SWAMP(4+2) + ISLAND(3+1) = 29  ≈45%
+    //           (jungle-family now 28% of WARM, down from 49%)
+    //   COOL:   GRASSLAND(2+1) + FOREST(3+1) + HILLS(2+1) + MOUNTAIN(2+1)
+    //           + MEADOW(3+1) + GEOMETRIC×2(2) = 20  ≈45%
     //   ICY:    GLACIER(8+4) + WINTER(8+4) = 24  ≈50%
     //   DESERT: SAVANNA(8+4) + WASTELAND(10+5) + DEATH(6+3) = 36  ≈50%
     // -------------------------------------------------------------------------
@@ -169,6 +173,7 @@ public class ModBiomes {
             + "IDs " + FIRST_BIOME_ID + "-" + (nextId - 1) + ")");
 
         tagBiomes();
+        registerStructureSpawns();
     }
 
     // -------------------------------------------------------------------------
@@ -247,6 +252,57 @@ public class ModBiomes {
     }
 
     // -------------------------------------------------------------------------
+    // Temple / scattered feature support
+    // -------------------------------------------------------------------------
+
+    /**
+     * Registers our biomes with vanilla structure generators so that temples,
+     * pyramids, witch huts, and villages can spawn in BicBiomeCraft biomes.
+     *
+     * Temples (MapGenScatteredFeature): biomelist is private static, accessed
+     * via reflection in BicScatteredFeature. BicScatteredFeature overrides
+     * getStructureStart() to pick the right structure type based on BiomeType.
+     *
+     * Villages (MapGenVillage): villageSpawnBiomes is public static. Villages
+     * spawn in open/flat archetypes matching vanilla's Plains/Desert/Savanna.
+     */
+    @SuppressWarnings("unchecked")
+    private static void registerStructureSpawns() {
+        List<BiomeGenBase> templeEligible = new ArrayList<BiomeGenBase>();
+        List<BiomeGenBase> villageEligible = new ArrayList<BiomeGenBase>();
+
+        for (BiomeGenBase biome : ALL_BIOMES) {
+            if (!(biome instanceof ParameterizedBiome)) continue;
+            ParameterizedBiome pb = (ParameterizedBiome) biome;
+            BiomeType type = pb.getDefinition().type();
+
+            // Temples: jungle temples in dense biomes, witch huts in swamps.
+            // No desert pyramids — mod has no sandy desert biome.
+            if (type == BiomeType.JUNGLE || type == BiomeType.MEGA_JUNGLE
+                    || type == BiomeType.RAINFOREST || type == BiomeType.ALL_TREES
+                    || type == BiomeType.SWAMP) {
+                templeEligible.add(biome);
+            }
+
+            // Villages: open/flat biomes (vanilla uses Plains, Desert, Savanna)
+            if (type == BiomeType.GRASSLAND || type == BiomeType.MEADOW
+                    || type == BiomeType.SAVANNA || type == BiomeType.HILLS) {
+                villageEligible.add(biome);
+            }
+        }
+
+        BicScatteredFeature.addBiomesToList(templeEligible);
+
+        // villageSpawnBiomes is public but backed by Arrays.asList (fixed-size)
+        ArrayList<BiomeGenBase> mutableVillages = new ArrayList<BiomeGenBase>(MapGenVillage.villageSpawnBiomes);
+        mutableVillages.addAll(villageEligible);
+        MapGenVillage.villageSpawnBiomes = mutableVillages;
+
+        System.out.println("[BicBiomeCraft] Structure spawns: " + templeEligible.size()
+            + " temple biomes, " + villageEligible.size() + " village biomes.");
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
@@ -309,16 +365,12 @@ public class ModBiomes {
      * for world generation placement.
      *
      * Climate zone assignments:
-     *   WARM:   Jungle, MegaJungle, Rainforest, AllTrees (tropical dense vegetation)
-     *   COOL:   Grassland, Forest, Swamp, Hills, Mountain, Island, Meadow,
-     *           GeometricPillar, GeometricTriangle (temperate — matches vanilla's
-     *           ExtremeHills, Forest, Plains, Taiga placement in COOL)
+     *   WARM:   Jungle, MegaJungle, Rainforest, AllTrees, Swamp, Island
+     *           (tropical/warm biomes — vanilla Swampland is in WARM)
+     *   COOL:   Grassland, Forest, Hills, Mountain, Meadow,
+     *           GeometricPillar, GeometricTriangle (temperate)
      *   ICY:    Glacier, Winter (cold/snowy)
      *   DESERT: Savanna, Wasteland, Death (hot/dry/barren)
-     *
-     * Mountain stays in COOL because vanilla ExtremeHills is in both WARM and COOL.
-     * Island stays in COOL as a temperate island archetype.
-     * Geometric biomes are placed in COOL as neutral/magical terrain.
      */
     private static BiomeManager.BiomeType mapToManagerType(BiomeType type) {
         switch (type) {
@@ -326,6 +378,8 @@ public class ModBiomes {
             case MEGA_JUNGLE:
             case RAINFOREST:
             case ALL_TREES:
+            case SWAMP:
+            case ISLAND:
                 return BiomeManager.BiomeType.WARM;
             case GLACIER:
             case WINTER:
@@ -335,7 +389,7 @@ public class ModBiomes {
             case DEATH:
                 return BiomeManager.BiomeType.DESERT;
             default:
-                // COOL: grassland, forest, swamp, hills, mountain, island,
+                // COOL: grassland, forest, hills, mountain,
                 //       meadow, geometric_pillar, geometric_triangle
                 return BiomeManager.BiomeType.COOL;
         }
@@ -354,19 +408,21 @@ public class ModBiomes {
     private static int getBaseWeight(BiomeType type) {
         switch (type) {
             // --- WARM pool (vanilla reduced to 36) — our target: ~35 ---
-            case JUNGLE:        return 8;   // prominent tropical biome
-            case MEGA_JUNGLE:   return 8;   // prominent tropical biome
-            case RAINFOREST:    return 5;   // dense tropical, somewhat rare
+            // Jungle-family reduced from 8 each to avoid jungle domination.
+            // Swamp and Island moved here from COOL (vanilla Swampland is WARM).
+            case JUNGLE:        return 4;   // tropical, reduced from 8
+            case MEGA_JUNGLE:   return 4;   // tropical, reduced from 8
+            case RAINFOREST:    return 2;   // similar to jungle, rare
             case ALL_TREES:     return 3;   // extremely dense wilds, rare
+            case SWAMP:         return 4;   // warm/wet (vanilla Swampland is WARM)
+            case ISLAND:        return 3;   // tropical island
 
-            // --- COOL pool (vanilla reduced to 24) — our target: ~26 ---
+            // --- COOL pool (vanilla reduced to 24) — our target: ~20 ---
             case GRASSLAND:     return 2;   // overlaps Plains
-            case FOREST:        return 2;   // overlaps Forest/BirchForest/RoofedForest
-            case SWAMP:         return 2;   // overlaps Swampland
+            case FOREST:        return 3;   // overlaps Forest/BirchForest/RoofedForest
             case HILLS:         return 2;   // overlaps ExtremeHills
             case MOUNTAIN:      return 2;   // overlaps ExtremeHills
-            case ISLAND:        return 2;   // temperate island archetype
-            case MEADOW:        return 3;   // unique lush variety, slightly more common
+            case MEADOW:        return 3;   // unique lush variety
             // Geometric: rare exotic, no hills variant
             case GEOMETRIC_PILLAR:   return 2;
             case GEOMETRIC_TRIANGLE: return 2;

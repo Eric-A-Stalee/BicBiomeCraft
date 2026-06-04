@@ -137,6 +137,8 @@ The architecture we build in 1.7.10 should anticipate the three cliffs:
 
 ## Part 3: Architectural Decomposition
 
+> **Implementation note:** Code examples in this document use modern Java syntax (records, lambdas) for readability. The actual implementation targets Java 6 source level — no records, lambdas, `var`, `List.of()`, or underscores in numeric literals.
+
 ### The Core Insight: Three Axes of Variation
 
 The implemented architecture separates three independent axes of variation, each handled by its own system:
@@ -155,16 +157,24 @@ Within every registered biome ID, the `ZoneType` enum determines what actually e
 
 ```java
 public enum ZoneType {
-    TUNG,    // tung dirt/grass surface, standard Tung mobs, Tung trees
-    NETHER,  // netherrack/soul_sand surface, nether mobs, fire generation, Nether trees
-    GLASS,   // glass/bookshelf surface, Glass trees
-    PURPLE,  // tung surface, Purple trees
-    WHITE,   // tung surface, White trees
-    YELLOW;  // tung surface, Yellow trees
+    // Pure zones
+    TUNG,           // tung grass surface, standard mobs, Tung trees
+    NETHER,         // netherrack/soul_sand surface, nether mobs, fire, Nether trees
+    GLASS,          // glass/bookshelf surface, Glass trees
+    PURPLE,         // tung surface, Purple trees
+    WHITE,          // tung surface, White trees
+    YELLOW,         // tung surface, Yellow trees
+    CRYSTAL,        // quartz surface, peaceful (no hostile mobs)
+    MUSHROOM,       // mycelium surface, mooshrooms, peaceful
+    // Hybrid zones — mixed tung + exotic surface
+    NETHER_HYBRID,  // 65% tung, 35% netherrack; reduced fire; both mob types
+    GLASS_HYBRID,   // 70% tung, 30% glass
+    CRYSTAL_HYBRID, // 65% tung, 35% quartz; NOT peaceful (hybrids allow hostiles)
+    MUSHROOM_HYBRID // 60% tung, 40% mycelium; mooshrooms but NOT peaceful
 }
 ```
 
-`ZoneResolver` maps chromatic palette indices (0–9) from `ChromaticColorProvider` to these six zone types. The same noise is read by:
+`ZoneResolver` maps chromatic palette indices (0–9) from `ChromaticColorProvider` to these twelve zone types. The same noise is read by:
 - `ParameterizedBiome.getBiomeGrassColor()` — grass color
 - `ParameterizedBiome.getBiomeFoliageColor()` — foliage color  
 - `ParameterizedBiome.decorate()` — tree family selection (trees match surrounding color)
@@ -220,7 +230,21 @@ Terrain: h=0.20 v=1.70
 
 The display name is built by replacing the "Tung" prefix in the archetype name with the current zone type name. The terrain line shows live `BicTerrainNoise` values at the player's position.
 
+Sky color also varies by zone — `getSkyColorByTemp()` resolves the player's current zone via `resolveZone()` and returns the zone-specific `BiomeDefinition`'s `skyColor()` via `forZone()` lookup, with an `FMLCommonHandler` side check to avoid touching `Minecraft.getMinecraft()` on the server. This recovers the original V7.0 behavior where each color variant had its own sky color.
+
 `SubBiomeOverlay` reads `ZoneStorage.getOrAssignZone()` directly — it does not scan blocks or use grass-color tiebreaking. Zone assignments are pushed from server to client via a one-way packet system: `ZoneSyncEventHandler` listens for `ChunkWatchEvent.Watch` on the server and sends a `ZoneSyncMessage` to the watching player; `ZoneSyncHandler` on the client writes the received zone into the client's `ZoneStorage`. The F3 display therefore reflects the server's authoritative zone decision.
+
+### Structure Spawning Integration (IMPLEMENTED)
+
+Vanilla structures spawn in BicBiomeCraft biomes via biome list injection:
+
+- **Jungle temples** spawn in JUNGLE, MEGA_JUNGLE, RAINFOREST, and ALL_TREES biomes. `BicScatteredFeature` extends `MapGenScatteredFeature` and overrides `getStructureStart()` to select the correct structure type (jungle pyramid, desert pyramid, or witch hut) based on `BiomeType` rather than vanilla biome instance checks.
+- **Witch huts** spawn in SWAMP biomes.
+- **Villages** spawn in GRASSLAND, MEADOW, SAVANNA, and HILLS biomes. Added to `MapGenVillage.villageSpawnBiomes` during registration.
+
+Biomes excluded from structures: DEATH, GLACIER, WINTER, ISLAND, MOUNTAIN, FOREST, WASTELAND, GEOMETRIC_PILLAR, GEOMETRIC_TRIANGLE — these are either too exotic, too dense, or not flat enough for vanilla structures.
+
+`BicScatteredFeature.addBiomesToList()` uses reflection to access `MapGenScatteredFeature`'s private `biomelist` field. `BicScatteredFeature.BicStart` is registered with `MapGenStructureIO.registerStructure()` for NBT serialization.
 
 ### BiomeDictionary and OreDictionary Integration (IMPLEMENTED)
 
@@ -316,17 +340,17 @@ The behavior classes contain the actual gameplay logic:
 
 ```java
 public enum ColorScheme {
-    // Fixed single color
-    TUNG(0x88AA44, 0x669933),      // Single fixed grass/foliage color
-    NETHER(0xFF4400, 0xCC3300),
+    TUNG(0x99FFFF, "Tung"),
+    NETHER(0xFF0000, "Nether"),
+    GLASS(0x0033FF, "Glass"),
+    PURPLE(0xCC33FF, "Purple"),
+    WHITE(0xFFFFFF, "White"),
+    YELLOW(0xFFFF00, "Yellow"),
+    DEAD(0xFF0000, "Death"),
+    CHROMATIC(-1, "Chromatic");  // isDynamic() == true; color from ChromaticColorProvider
     
-    // Dynamic multi-color (derived from position)
-    CHROMATIC(ChromaticColorProvider::new),  // Full rainbow palette
-    WARM(WarmColorProvider::new),            // Reds, oranges, yellows
-    COOL(CoolColorProvider::new),            // Blues, greens, purples
-    
-    // Special
-    DEAD(0x555555, 0x444444);      // Grayscale for death biome
+    // baseColor: fixed hex color for this scheme (-1 = dynamic/position-based)
+    // displayName: human-readable name for debug display
 }
 ```
 
@@ -721,6 +745,11 @@ public record TreeDefinition(
 
 ### Phase 3: Abstraction Layer (Week 3-4)
 
+> **STATUS: COMPLETE**
+>
+> - 8 interface files in `com.bicbiomecraft.api`
+> - IColorProvider, IBiomeFactory, IBlockFactory, IItemFactory, IEntityFactory, ITreeGenerator, IBiomeBehavior, IModRegistry
+
 **Goals:**
 - Define factory interfaces (IBiomeFactory, IBlockFactory, IItemFactory, etc.)
 - Define behavior interfaces (IBiomeBehavior, ITreeGenerator, etc.)
@@ -747,6 +776,7 @@ public record TreeDefinition(
 > - `BiomeDefinitions.forZone(BiomeType, ZoneType)` — zone-specific decoration rates (data layer lookup)
 > - `ModDictionaries` — BiomeDictionary and OreDictionary registration
 > - `ModBiomes` — 18 base + 16 hills variants = 34 registered biome IDs; BiomeDictionary tagging
+> - `BicScatteredFeature` — jungle temples, witch huts in our biomes; villages in open biomes via `MapGenVillage.villageSpawnBiomes` injection
 > - Full parameterized item/tool/armor/projectile/staff suite
 > - 6 entity classes (Ninja, TungBoss 5000 HP, TungMonster, TungSoulEater, TungTurret, Wonderer)
 > - Turret model (`ModelTurret`) and renderers
@@ -823,6 +853,9 @@ bicbiomecraft/
 │   │   ├── BiomeDefinitions.java       # 54 biomes (41 active + 13 dead code)
 │   │   ├── BiomeType.java
 │   │   ├── ColorScheme.java
+│   │   ├── ZoneType.java               # 12 zone types with colorScheme constructor field
+│   │   ├── ZoneBlendResult.java        # Zone boundary blend compatibility result
+│   │   ├── ZoneResolver.java           # Maps palette indices to ZoneType
 │   │   ├── TreeShape.java
 │   │   ├── SpecialEffect.java
 │   │   ├── MaterialDefinition.java
@@ -839,48 +872,42 @@ bicbiomecraft/
 │   │   ├── ProjectileDefinition.java
 │   │   └── ProjectileDefinitions.java  # 14 projectile definitions
 │   │
-│   ├── api/                            # ABSTRACTION LAYER
+│   ├── api/                            # ABSTRACTION LAYER (Phase 3 COMPLETE)
+│   │   ├── IColorProvider.java
 │   │   ├── IBiomeFactory.java
 │   │   ├── IBlockFactory.java
 │   │   ├── IItemFactory.java
+│   │   ├── IEntityFactory.java
 │   │   ├── ITreeGenerator.java
 │   │   ├── IBiomeBehavior.java
-│   │   ├── IColorProvider.java
 │   │   └── IModRegistry.java
 │   │
 │   ├── impl/                           # IMPLEMENTATION LAYER
-│   │   ├── v1_7_10/
-│   │   │   ├── BiomeFactory_1_7_10.java
-│   │   │   ├── BlockFactory_1_7_10.java
-│   │   │   ├── ItemFactory_1_7_10.java
-│   │   │   ├── TreeGenerator_1_7_10.java
+│   │   ├── v1_7_10/                    # Key files (Phase 4 COMPLETE)
 │   │   │   ├── ParameterizedBiome.java
-│   │   │   ├── ParameterizedSword.java
-│   │   │   ├── ParameterizedPickaxe.java
-│   │   │   ├── ParameterizedArmor.java
+│   │   │   ├── ModBiomes.java          # 18 base + 16 hills = 34 registered IDs
 │   │   │   ├── ModBlocks.java
 │   │   │   ├── ModItems.java
-│   │   │   └── RegistryHandler.java
+│   │   │   ├── ModEntities.java
+│   │   │   ├── ModRecipes.java
+│   │   │   ├── BicBiomeCraft.java      # Main mod class
+│   │   │   ├── ZoneStorage.java        # WorldSavedData; chunk→zone persistence
+│   │   │   ├── ZoneSyncMessage.java
+│   │   │   ├── ZoneSyncHandler.java
+│   │   │   ├── ZoneSyncEventHandler.java
+│   │   │   ├── SubBiomeOverlay.java    # F3 debug overlay
+│   │   │   ├── SubBiomeSpawnHandler.java
+│   │   │   ├── BicChunkProvider.java
+│   │   │   ├── BicTerrainNoise.java
+│   │   │   └── BicWorldType.java
 │   │   │
-│   │   ├── v1_8_9/                     # Created during migration
-│   │   ├── v1_12_2/
-│   │   └── v1_18_2/
+│   │   └── v1_8_9/ ... v1_18_2/       # Created during migration
 │   │
-│   ├── behavior/                       # Biome behaviors (shared across versions if possible)
-│   │   ├── GrasslandBehavior.java
-│   │   ├── JungleBehavior.java
-│   │   ├── ForestBehavior.java
-│   │   ├── SwampBehavior.java
-│   │   ├── GeometricBehavior.java
-│   │   └── DeathBiomeBehavior.java
-│   │
-│   ├── color/                          # Color providers
-│   │   ├── ChromaticColorProvider.java
-│   │   ├── WarmColorProvider.java
-│   │   ├── CoolColorProvider.java
-│   │   └── FixedColorProvider.java
-│   │
-│   └── BicBiomeCraft.java             # Main mod class
+│   └── color/                          # Color providers
+│       ├── ChromaticColorProvider.java
+│       ├── WarmColorProvider.java
+│       ├── CoolColorProvider.java
+│       └── FixedColorProvider.java
 │
 ├── src/main/resources/
 │   ├── assets/bicbiomecraft/
@@ -1073,6 +1100,8 @@ Rather than assigning arbitrary weights to each zone type, the weights were deri
 
 Vanilla biome weights were reduced 40% to achieve an approximate 50/50 split between BicBiomeCraft and vanilla biomes during world generation, replacing the earlier 33%/67% split.
 
+**Jungle weight rebalance (2026-06-04):** JUNGLE and MEGA_JUNGLE weights reduced from 8 to 4; RAINFOREST from 5 to 2. This reduces the jungle family from ~49% to ~28% of WARM biome placements, preventing jungle-dominated worlds. SWAMP and ISLAND were also moved from the COOL pool to the WARM pool to better reflect their climate affinity.
+
 ### F3 Debug Overlay Reads ZoneStorage via Server Sync (Implemented)
 
 `SubBiomeOverlay` (the F3 debug overlay) reads `ZoneStorage.getOrAssignZone()` directly. Zone assignments are pushed from the server to the client via a one-way packet system (`ZoneSyncMessage`, `ZoneSyncHandler`, `ZoneSyncEventHandler`) triggered on `ChunkWatchEvent.Watch`. The F3 display shows the server's authoritative decision, not an inference from rendered blocks. `SubBiomeOverlay` itself contains no block-scanning logic.
@@ -1089,6 +1118,8 @@ Vanilla biome weights were reduced 40% to achieve an approximate 50/50 split bet
 ### Zone System Refinements (Implemented — 2026-06-04)
 
 Several improvements were made after the initial flood-fill implementation reached stability:
+
+**Zone-aware sky color.** `getSkyColorByTemp()` resolves the player's current zone via `resolveZone()` and returns the zone-specific `BiomeDefinition`'s `skyColor()` via `forZone()` lookup, with an `FMLCommonHandler` side check to avoid touching `Minecraft.getMinecraft()` on the server. This recovers the original V7.0 behavior where each color variant had its own sky color.
 
 **Zone-specific decoration rates.** `BiomeDefinitions.forZone(BiomeType, ZoneType)` is a data-layer lookup that returns a `BiomeDefinition` tailored to a specific zone within a biome. `ParameterizedBiome.decorate()` reads the current zone, fetches the zone-specific definition, saves the current definition fields, applies the zone values for vegetation density, runs decoration, then restores the original values. Example: Nether Mega Jungle uses grass=1, reeds=0; Tung Mega Jungle uses grass=20, reeds=70. The lookup is entirely in the data layer and requires no version-specific changes.
 
@@ -1174,6 +1205,7 @@ should not change.
 ## Appendix C: Recent Git History (as of 2026-06-04)
 
 ```
+XXXXXXX Code review fixes: race condition, dead code, sky color, structures, weight rebalance
 6b8a989 Update all docs and memory for session state preservation
 8daf54c Fix zone storage race conditions + F3 reads actual blocks
 3d6440d Add zone blend compatibility — no more nether in glass zones

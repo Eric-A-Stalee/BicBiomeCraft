@@ -1,5 +1,6 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
+import com.bicbiomecraft.color.ChromaticColorProvider;
 import com.bicbiomecraft.data.BiomeDefinition;
 import com.bicbiomecraft.data.BiomeDefinitions;
 import com.bicbiomecraft.data.BiomeType;
@@ -55,6 +56,8 @@ public class ParameterizedBiome extends BiomeGenBase {
 
     /** Whether this biome uses position-based zone variation for surface/spawns/fire. */
     private final boolean zoneVariationEnabled;
+
+    private static final ChromaticColorProvider CHROMATIC_PROVIDER = new ChromaticColorProvider(0.007);
 
     // =========================================================================
     // Cached zone block references (resolved lazily on first use)
@@ -337,11 +340,35 @@ public class ParameterizedBiome extends BiomeGenBase {
     // =========================================================================
 
     /**
-     * Returns the sky color for this biome.
-     * Overrides the default temperature-based calculation with a fixed definition color.
+     * Returns the sky color for this biome, varying by zone when possible.
+     *
+     * On the client side, resolves the player's current zone and looks up the
+     * zone-specific BiomeDefinition's sky color — recovering the original V7.0
+     * behavior where each color variant had its own sky color (red for nether,
+     * purple for certain forests, cyan for pillars, etc.).
+     *
+     * Falls back to the archetype definition's fixed sky color on the server
+     * side or when zone lookup is unavailable.
      */
     @Override
     public int getSkyColorByTemp(float temp) {
+        if (!zoneVariationEnabled) {
+            return definition.skyColor();
+        }
+        if (cpw.mods.fml.common.FMLCommonHandler.instance().getEffectiveSide() != Side.CLIENT) {
+            return definition.skyColor();
+        }
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        if (mc.theWorld == null || mc.thePlayer == null) {
+            return definition.skyColor();
+        }
+        int x = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posX);
+        int z = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posZ);
+        ZoneType zone = resolveZone(mc.theWorld, mc.theWorld.getSeed(), x, z, definition.type());
+        BiomeDefinition zoneDef = BiomeDefinitions.forZone(definition.type(), zone);
+        if (zoneDef != null) {
+            return zoneDef.skyColor();
+        }
         return definition.skyColor();
     }
 
@@ -358,6 +385,11 @@ public class ParameterizedBiome extends BiomeGenBase {
         if (world == null) return 0x99FFFF;
 
         ZoneType zone = resolveZone(world, world.getSeed(), x, z, definition.type());
+
+        if (definition.colorScheme() == ColorScheme.CHROMATIC && zone == ZoneType.TUNG) {
+            return CHROMATIC_PROVIDER.getGrassColor(world.getSeed(), x, z);
+        }
+
         int baseColor = getColorForZone(zone, definition);
         return applyBrightnessJitter(baseColor, x, z);
     }
@@ -373,6 +405,11 @@ public class ParameterizedBiome extends BiomeGenBase {
         if (world == null) return 0x88DDDD;
 
         ZoneType zone = resolveZone(world, world.getSeed(), x, z, definition.type());
+
+        if (definition.colorScheme() == ColorScheme.CHROMATIC && zone == ZoneType.TUNG) {
+            return CHROMATIC_PROVIDER.getFoliageColor(world.getSeed(), x, z);
+        }
+
         int baseColor = getColorForZone(zone, definition);
         baseColor = scaleColor(baseColor, 0.90);
         return applyBrightnessJitter(baseColor, x, z);
@@ -1146,9 +1183,12 @@ public class ParameterizedBiome extends BiomeGenBase {
         if ("minecraft:ghast".equals(entityId))         return EntityGhast.class;
         if ("minecraft:blaze".equals(entityId))         return EntityBlaze.class;
         if ("minecraft:magma_cube".equals(entityId))    return EntityMagmaCube.class;
-        // Mod entities — resolved via ModEntities in a later pass
+        // Mod entities
         if ("bicbiome:tung_monster".equals(entityId))     return EntityTungMonster.class;
         if ("bicbiome:tung_soul_eater".equals(entityId))  return EntityTungSoulEater.class;
+        if ("bicbiome:wonderer".equals(entityId))          return EntityWonderer.class;
+        if ("bicbiome:ninja".equals(entityId))             return EntityNinja.class;
+        if ("bicbiome:tung_boss".equals(entityId))         return EntityTungBoss.class;
         return null;
     }
 

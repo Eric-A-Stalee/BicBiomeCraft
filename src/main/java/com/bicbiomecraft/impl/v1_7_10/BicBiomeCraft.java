@@ -45,6 +45,10 @@ public class BicBiomeCraft {
         NETWORK = NetworkRegistry.INSTANCE.newSimpleChannel(MODID);
         NETWORK.registerMessage(ZoneSyncHandler.class, ZoneSyncMessage.class, 0, Side.CLIENT);
 
+        // Register custom StructureStart class for NBT serialization
+        net.minecraft.world.gen.structure.MapGenStructureIO.registerStructure(
+            BicScatteredFeature.BicStart.class, "BicTemple");
+
         ModBlocks.registerAll();
         ModItems.registerAll();
     }

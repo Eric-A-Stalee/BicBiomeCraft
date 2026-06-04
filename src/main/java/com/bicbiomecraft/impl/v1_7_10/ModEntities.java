@@ -3,8 +3,6 @@ package com.bicbiomecraft.impl.v1_7_10;
 import com.bicbiomecraft.data.TurretDefinition;
 import com.bicbiomecraft.data.TurretDefinitions;
 import cpw.mods.fml.common.registry.EntityRegistry;
-import net.minecraft.entity.EnumCreatureType;
-import net.minecraft.world.biome.BiomeGenBase;
 
 /**
  * Registers all mod entities for Forge 1.7.10.
@@ -18,10 +16,10 @@ import net.minecraft.world.biome.BiomeGenBase;
  * Registration pattern (Forge 1.7.10):
  *   EntityRegistry.registerModEntity — registers the class with FML's
  *     entity network system (trackingRange, updateFreq, sendVelocityUpdates).
- *   EntityRegistry.addSpawn — adds the entity to biome spawn lists so it
- *     can appear during natural world generation.
  *
- * Spawn weights follow vanilla conventions:
+ * Natural spawn weights are declared in BiomeDefinitions (monsterSpawns /
+ * creatureSpawns lists) and applied by ParameterizedBiome at biome
+ * registration time.  Spawn weights follow vanilla conventions:
  *   100 = very common (cow), 10 = uncommon (wolf), 1 = very rare.
  *   min/maxGroupCount controls pack size.
  */
@@ -39,7 +37,6 @@ public class ModEntities {
         registerMobs();
         registerTurrets();
         registerProjectiles();
-        addSpawns();
     }
 
     // -------------------------------------------------------------------------
@@ -135,57 +132,4 @@ public class ModEntities {
         //       BicBiomeCraft.instance, 64, 3, true);
     }
 
-    // -------------------------------------------------------------------------
-    // Natural spawn registration
-    // -------------------------------------------------------------------------
-
-    /**
-     * Adds TungMonster and TungSoulEater as hostile spawns and
-     * Wonderer and Ninja as creature spawns across all registered mod biomes.
-     *
-     * The biome list comes from ModBiomes so the spawn entries are added
-     * after all biomes are known.  addSpawn must be called after
-     * registerModEntity (which happens first in registerAll).
-     */
-    private static void addSpawns() {
-        BiomeGenBase[] modBiomes = getModBiomesArray();
-
-        for (BiomeGenBase biome : modBiomes) {
-            // Hostile spawns
-            EntityRegistry.addSpawn(EntityTungMonster.class,
-                    10,   // weight (uncommon)
-                    1, 3, // min/max group size
-                    EnumCreatureType.monster,
-                    biome);
-
-            EntityRegistry.addSpawn(EntityTungSoulEater.class,
-                    5,    // rarer than TungMonster
-                    1, 2,
-                    EnumCreatureType.monster,
-                    biome);
-
-            // Creature spawns (Wonderer appears passive — registered as creature
-            // so it spawns during daylight alongside passive mobs)
-            EntityRegistry.addSpawn(EntityWonderer.class,
-                    8,
-                    1, 3,
-                    EnumCreatureType.creature,
-                    biome);
-
-            EntityRegistry.addSpawn(EntityNinja.class,
-                    6,
-                    1, 2,
-                    EnumCreatureType.creature,
-                    biome);
-        }
-    }
-
-    /**
-     * Returns the array of registered mod biomes for use in addSpawn.
-     * Falls back to an empty array if ModBiomes hasn't been initialised yet.
-     */
-    private static BiomeGenBase[] getModBiomesArray() {
-        java.util.List<BiomeGenBase> list = ModBiomes.getAllBiomes();
-        return list.toArray(new BiomeGenBase[0]);
-    }
 }

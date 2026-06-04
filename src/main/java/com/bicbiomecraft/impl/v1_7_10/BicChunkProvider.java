@@ -76,7 +76,7 @@ public class BicChunkProvider implements IChunkProvider {
     private MapGenStronghold strongholdGenerator = new MapGenStronghold();
     private MapGenVillage villageGenerator = new MapGenVillage();
     private MapGenMineshaft mineshaftGenerator = new MapGenMineshaft();
-    private MapGenScatteredFeature scatteredFeatureGenerator = new MapGenScatteredFeature();
+    private MapGenScatteredFeature scatteredFeatureGenerator = new BicScatteredFeature();
     private MapGenBase ravineGenerator = new MapGenRavine();
 
     private BiomeGenBase[] biomesForGeneration;

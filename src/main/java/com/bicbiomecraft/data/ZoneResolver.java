@@ -275,12 +275,12 @@ public final class ZoneResolver {
     // trees. This rainbow identity means zone variety should be HIGH — every zone
     // type is plausible. Roughly even distribution with TUNG as anchor.
     private static final ZoneWeight[] ALL_TREES_WEIGHTS = {
-        new ZoneWeight(ZoneType.TUNG,              0.20),   // anchor zone
-        new ZoneWeight(ZoneType.NETHER,            0.10),   // nether trees were in the mix
-        new ZoneWeight(ZoneType.GLASS,             0.10),   // glass trees were in the mix
-        new ZoneWeight(ZoneType.PURPLE,            0.12),   // purple trees were in the mix
-        new ZoneWeight(ZoneType.WHITE,             0.10),   // white trees were in the mix
-        new ZoneWeight(ZoneType.YELLOW,            0.10),   // yellow trees were in the mix
+        new ZoneWeight(ZoneType.TUNG,              0.15),   // anchor zone — chromatic grass in this zone
+        new ZoneWeight(ZoneType.NETHER,            0.11),   // nether trees were in the mix
+        new ZoneWeight(ZoneType.GLASS,             0.11),   // glass trees were in the mix
+        new ZoneWeight(ZoneType.PURPLE,            0.13),   // purple trees were in the mix
+        new ZoneWeight(ZoneType.WHITE,             0.11),   // white trees were in the mix
+        new ZoneWeight(ZoneType.YELLOW,            0.11),   // yellow trees were in the mix
         new ZoneWeight(ZoneType.NETHER_HYBRID,     0.06),   // transition variety
         new ZoneWeight(ZoneType.GLASS_HYBRID,      0.06),   // transition variety
         new ZoneWeight(ZoneType.CRYSTAL,           0.05),   // innovation: crystal fits rainbow

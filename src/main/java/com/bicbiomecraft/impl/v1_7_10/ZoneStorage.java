@@ -256,19 +256,21 @@ public class ZoneStorage extends WorldSavedData {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public void writeToNBT(NBTTagCompound nbt) {
-        int size = chunkZones.size();
+        // Snapshot to array first — ConcurrentHashMap can grow between size()
+        // and iteration, which would cause ArrayIndexOutOfBoundsException.
+        Map.Entry<Long, ZoneType>[] entries = chunkZones.entrySet().toArray(new Map.Entry[0]);
+        int size = entries.length;
         int[] xs = new int[size];
         int[] zs = new int[size];
         int[] zones = new int[size];
 
-        int i = 0;
-        for (Map.Entry<Long, ZoneType> entry : chunkZones.entrySet()) {
-            long k = entry.getKey();
+        for (int i = 0; i < size; i++) {
+            long k = entries[i].getKey();
             xs[i] = keyX(k);
             zs[i] = keyZ(k);
-            zones[i] = entry.getValue().ordinal();
-            i++;
+            zones[i] = entries[i].getValue().ordinal();
         }
 
         nbt.setIntArray("chunkX", xs);
