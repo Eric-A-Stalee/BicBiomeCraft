@@ -289,6 +289,25 @@ public final class ZoneResolver {
         new ZoneWeight(ZoneType.MUSHROOM_HYBRID,   0.03),   // transition variety
     };
 
+    // -------------------------------------------------------------------------
+    // DESERT_MOUNTAIN — chromatic desert, high variety but warm-biased
+    // -------------------------------------------------------------------------
+    // Original V7.0 only had one variant (purple trees on sand — copy-paste bug).
+    // As a CHROMATIC biome, every zone is plausible. Distribution skews warm/dry:
+    // YELLOW and NETHER zones are more likely than CRYSTAL or MUSHROOM.
+    private static final ZoneWeight[] DESERT_MOUNTAIN_WEIGHTS = {
+        new ZoneWeight(ZoneType.TUNG,              0.10),   // chromatic grass on sand
+        new ZoneWeight(ZoneType.YELLOW,            0.22),   // golden desert — natural fit
+        new ZoneWeight(ZoneType.NETHER,            0.15),   // scorched desert peaks
+        new ZoneWeight(ZoneType.NETHER_HYBRID,     0.10),   // partly scorched
+        new ZoneWeight(ZoneType.PURPLE,            0.12),   // mystical desert
+        new ZoneWeight(ZoneType.WHITE,             0.12),   // bleached/salt flat desert
+        new ZoneWeight(ZoneType.GLASS,             0.08),   // crystallized desert
+        new ZoneWeight(ZoneType.GLASS_HYBRID,      0.05),   // partly crystallized
+        new ZoneWeight(ZoneType.CRYSTAL_HYBRID,    0.03),   // rare frozen peaks
+        new ZoneWeight(ZoneType.MUSHROOM_HYBRID,   0.03),   // rare fungal desert
+    };
+
     // =========================================================================
     // Public API
     // =========================================================================
@@ -524,6 +543,9 @@ public final class ZoneResolver {
                 return ALL_TREES_WEIGHTS;
 
             // --- Tung-only archetypes (only Tung variant existed in V7.0) ---
+            case DESERT_MOUNTAIN:
+                return DESERT_MOUNTAIN_WEIGHTS;
+
             case GRASSLAND:
             case JUNGLE:
             case HILLS:

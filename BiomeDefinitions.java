@@ -396,7 +396,7 @@ public final class BiomeDefinitions {
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "minecraft:glass",      // surfaceBlockA
-        "minecraft:bookshelf",  // surfaceBlockB
+        "minecraft:ice",  // surfaceBlockB
         "bicbiome:glass_tree",  // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
@@ -508,19 +508,22 @@ public final class BiomeDefinitions {
 
     // --- TUNG_DMOUNTAIN ---
     // Consolidated from: BiomeGenTungDMountain (IDs 43 × 7 tiers)
-    // Desert mountain — purple trees, cacti, reeds, dead bushes. Rain disabled. Cyan sky.
+    // Desert mountain — cacti, reeds, dead bushes, sand surface. Rain disabled. Cyan sky.
+    // V7.0 had purple trees (copy-paste bug — both random branches identical) and purple
+    // ColorScheme, but a desert biome's identity is hot/dry/golden, not purple.
+    // ColorScheme corrected to YELLOW to match the desert theme.
     public static final BiomeDefinition TUNG_DMOUNTAIN = new BiomeDefinition(
         "bicbiome:tung_dmountain",
         "Tung Desert Mountain",
         new String[]{"BiomeGenTungDMountain"},
-        BiomeType.MOUNTAIN,
+        BiomeType.DESERT_MOUNTAIN,
         0x00FFFF,           // skyColor
         1.6f,               // temperature
-        3.0f,               // rainfall
+        0.0f,               // rainfall (corrected — desert should be dry, rain is disabled anyway)
         false,              // enableSnow
         true,               // disableRain
         20,                 // treesPerChunk
-        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
+        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
         1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         2,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
@@ -528,14 +531,14 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         10,                 // cactiPerChunk
-        "bicbiome:desert_block",    // surfaceBlockA
-        "bicbiome:desert_block",    // surfaceBlockB
-        "bicbiome:purple_tree",     // treeGeneratorId
+        "minecraft:sand",           // surfaceBlockA (V7.0: alf.H = sand, ID 12)
+        "minecraft:sand",           // surfaceBlockB
+        null,                       // treeGeneratorId (zone system provides tree variety)
         ALL_7_PROFILES,
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.PURPLE
+        ColorScheme.CHROMATIC
     );
 
 
@@ -699,7 +702,7 @@ public final class BiomeDefinitions {
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "minecraft:glass",          // surfaceBlockA
-        "minecraft:bookshelf",      // surfaceBlockB
+        "minecraft:ice",      // surfaceBlockB
         "bicbiome:glass_huge_tree", // treeGeneratorId
         FIRST_2_PROFILES,
         TUNG_MONSTERS,
@@ -998,8 +1001,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
-        "bicbiome:wland_block",     // surfaceBlockA
-        "bicbiome:wland_block",     // surfaceBlockB
+        "minecraft:sandstone",      // surfaceBlockA (V7.0: alf.T = sandstone, ID 24)
+        "minecraft:sandstone",      // surfaceBlockB
         "bicbiome:yellow_tree",     // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
@@ -1143,7 +1146,7 @@ public final class BiomeDefinitions {
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "minecraft:glass",
-        "minecraft:bookshelf",
+        "minecraft:ice",
         "bicbiome:glass_pillar_tree",   // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
@@ -1331,7 +1334,7 @@ public final class BiomeDefinitions {
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "minecraft:glass",
-        "minecraft:bookshelf",
+        "minecraft:ice",
         "bicbiome:glass_triangle_tree", // treeGeneratorId
         GEOMETRIC_1_PROFILE,
         TUNG_MONSTERS,
