@@ -29,6 +29,7 @@ public final class BiomeDefinition {
     private final List<SpawnEntry> creatureSpawns;
     private final List<SpawnEntry> waterCreatureSpawns;
     private final ColorScheme colorScheme;
+    private final int grassColor;
 
     public BiomeDefinition(
             String id,
@@ -56,7 +57,8 @@ public final class BiomeDefinition {
             List<SpawnEntry> monsterSpawns,
             List<SpawnEntry> creatureSpawns,
             List<SpawnEntry> waterCreatureSpawns,
-            ColorScheme colorScheme) {
+            ColorScheme colorScheme,
+            int grassColor) {
         this.id = id;
         this.displayName = displayName;
         this.consolidatedFrom = consolidatedFrom;
@@ -83,6 +85,7 @@ public final class BiomeDefinition {
         this.creatureSpawns = creatureSpawns;
         this.waterCreatureSpawns = waterCreatureSpawns;
         this.colorScheme = colorScheme;
+        this.grassColor = grassColor;
     }
 
     public String id() { return id; }
@@ -111,6 +114,7 @@ public final class BiomeDefinition {
     public List<SpawnEntry> creatureSpawns() { return creatureSpawns; }
     public List<SpawnEntry> waterCreatureSpawns() { return waterCreatureSpawns; }
     public ColorScheme colorScheme() { return colorScheme; }
+    public int grassColor() { return grassColor; }
 
     public static final class SpawnEntry {
         private final String entityId;
