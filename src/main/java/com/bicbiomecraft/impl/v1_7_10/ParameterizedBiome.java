@@ -150,17 +150,6 @@ public class ParameterizedBiome extends BiomeGenBase {
             }
         }
 
-        // If zone variation is enabled and the definition doesn't already include nether mobs,
-        // add them so they can spawn in NETHER and NETHER_HYBRID zones
-        // (filtered by SubBiomeSpawnHandler)
-        if (zoneVariationEnabled && !hasNetherMobsInDefinition(definition)) {
-            this.spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(
-                EntityPigZombie.class, 5, 4, 4));
-            this.spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(
-                EntityGhast.class, 5, 4, 4));
-            this.spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(
-                EntityMagmaCube.class, 2, 4, 4));
-        }
 
         if (definition.creatureSpawns() != null) {
             for (BiomeDefinition.SpawnEntry entry : definition.creatureSpawns()) {
@@ -1148,20 +1137,6 @@ public class ParameterizedBiome extends BiomeGenBase {
         return true;
     }
 
-    /**
-     * Checks if the definition's monster spawn list already includes nether mob types.
-     */
-    private static boolean hasNetherMobsInDefinition(BiomeDefinition def) {
-        if (def.monsterSpawns() == null) return false;
-        for (BiomeDefinition.SpawnEntry entry : def.monsterSpawns()) {
-            String id = entry.entityId();
-            if ("minecraft:zombie_pigman".equals(id) || "minecraft:ghast".equals(id)
-                || "minecraft:blaze".equals(id) || "minecraft:magma_cube".equals(id)) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     /**
      * Resolves an entity class from its string identifier.

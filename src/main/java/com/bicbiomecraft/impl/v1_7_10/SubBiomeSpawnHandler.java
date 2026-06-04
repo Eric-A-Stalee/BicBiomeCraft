@@ -3,12 +3,9 @@ package com.bicbiomecraft.impl.v1_7_10;
 import com.bicbiomecraft.data.ZoneType;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import net.minecraft.entity.monster.EntityBlaze;
 import net.minecraft.entity.monster.EntityGhast;
 import net.minecraft.entity.monster.EntityMagmaCube;
-import net.minecraft.entity.monster.EntityPigZombie;
 import net.minecraft.entity.passive.EntityMooshroom;
-import net.minecraft.entity.EntityLiving;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
@@ -62,24 +59,6 @@ public class SubBiomeSpawnHandler {
             return;
         }
 
-        // Nether mobs: only allowed in zones that spawn nether mobs
-        // (pure NETHER and NETHER_HYBRID)
-        if (isNetherMob(event.entity)) {
-            if (!zone.spawnsNetherMobs()) {
-                event.setResult(Event.Result.DENY);
-            }
-            // In NETHER_HYBRID, nether mobs are allowed alongside overworld mobs
-            return;
-        }
-
-        // Normal overworld hostile mobs in pure NETHER zones: deny
-        // (pure NETHER should feel like the nether — no overworld hostiles)
-        // NETHER_HYBRID allows both populations
-        if (zone == ZoneType.NETHER && isHostileMob(event.entity) && !isBicBiomeMob(event.entity)) {
-            event.setResult(Event.Result.DENY);
-            return;
-        }
-
         // Mooshrooms: only allowed in MUSHROOM and MUSHROOM_HYBRID zones
         // (they are added to the creature spawn list for all zone-variation biomes,
         // but must be filtered here so they don't appear in non-mushroom zones)
@@ -97,16 +76,6 @@ public class SubBiomeSpawnHandler {
     }
 
     /**
-     * Returns true if the entity is a nether-type mob that should only spawn in nether zones.
-     */
-    private static boolean isNetherMob(net.minecraft.entity.Entity entity) {
-        return entity instanceof EntityGhast
-            || entity instanceof EntityBlaze
-            || entity instanceof EntityPigZombie
-            || entity instanceof EntityMagmaCube;
-    }
-
-    /**
      * Returns true if the entity is any hostile mob (monsters).
      * Used to suppress all hostile spawns in peaceful zones (pure CRYSTAL, MUSHROOM).
      */
@@ -115,15 +84,6 @@ public class SubBiomeSpawnHandler {
             || entity instanceof EntityGhast
             || entity instanceof EntityMagmaCube
             || entity instanceof net.minecraft.entity.monster.EntitySlime;
-    }
-
-    /**
-     * Returns true if the entity is a BicBiomeCraft mod mob.
-     * These always spawn regardless of zone (except in pure peaceful zones).
-     */
-    private static boolean isBicBiomeMob(net.minecraft.entity.Entity entity) {
-        return entity instanceof EntityTungMonster
-            || entity instanceof EntityTungSoulEater;
     }
 
     /**
@@ -146,9 +106,7 @@ public class SubBiomeSpawnHandler {
             return;
         }
 
-        boolean isMooshroom = event.entity instanceof EntityMooshroom;
-        boolean isNether = isNetherMob(event.entity);
-        if (!isMooshroom && !isNether) {
+        if (!(event.entity instanceof EntityMooshroom)) {
             return;
         }
 
@@ -170,10 +128,7 @@ public class SubBiomeSpawnHandler {
         ZoneStorage storage = ZoneStorage.get(event.world);
         ZoneType zone = storage.getOrAssignZone(event.world, chunkX, chunkZ, pb.getDefinition().type());
 
-        if (isMooshroom && !zone.spawnsMooshrooms()) {
-            event.setCanceled(true);
-        }
-        if (isNether && !zone.spawnsNetherMobs()) {
+        if (!zone.spawnsMooshrooms()) {
             event.setCanceled(true);
         }
     }
