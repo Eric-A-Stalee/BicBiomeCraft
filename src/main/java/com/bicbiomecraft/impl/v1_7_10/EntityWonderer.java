@@ -42,8 +42,8 @@ public class EntityWonderer extends EntityMob {
         // Retaliate when hit from any range — this is the primary aggro trigger.
         this.targetTasks.addTask(0, new EntityAIHurtByTarget(this, false));
         // Only notice players/villagers within followRange (5 blocks) — the surprise.
-        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, 0, true));
-        this.targetTasks.addTask(2, new EntityAINearestAttackableTarget(this, EntityVillager.class, 0, false));
+        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, true));
+        this.targetTasks.addTask(2, new EntityAINearestAttackableTarget(this, EntityVillager.class, false));
     }
 
     // -------------------------------------------------------------------------
@@ -61,11 +61,6 @@ public class EntityWonderer extends EntityMob {
         this.getEntityAttribute(SharedMonsterAttributes.knockbackResistance).setBaseValue(0.0D);
     }
 
-    // Required in 1.7.10 to enable the EntityAI task system
-    @Override
-    protected boolean isAIEnabled() {
-        return true;
-    }
 
     // -------------------------------------------------------------------------
     // Custom attack: 7–21 damage + knockback

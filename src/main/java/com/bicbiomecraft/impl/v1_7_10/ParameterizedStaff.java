@@ -36,7 +36,6 @@ public class ParameterizedStaff extends Item {
         // Texture: strip underscores to match file naming convention
         // e.g. "bongika_staff" -> "bicbiomecraft:bongikastaff"
         // e.g. "firerar_staff" -> "bicbiomecraft:firerarstaff"
-        this.setTextureName("bicbiomecraft:" + name.replace("_", ""));
     }
 
     // -------------------------------------------------------------------------
@@ -50,7 +49,7 @@ public class ParameterizedStaff extends Item {
 
     @Override
     public EnumAction getItemUseAction(ItemStack stack) {
-        return EnumAction.bow;
+        return EnumAction.BOW;
     }
 
     /**
@@ -65,7 +64,7 @@ public class ParameterizedStaff extends Item {
             return event.result;
         }
 
-        if (player.capabilities.isCreativeMode || player.inventory.hasItem(Items.coal)) {
+        if (player.capabilities.isCreativeMode || player.inventory.hasItemStack(new net.minecraft.item.ItemStack(Items.coal))) {
             player.setItemInUse(stack, this.getMaxItemUseDuration(stack));
         }
 
@@ -90,7 +89,7 @@ public class ParameterizedStaff extends Item {
         boolean infiniteAmmo = player.capabilities.isCreativeMode
                 || EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, stack) > 0;
 
-        if (!infiniteAmmo && !player.inventory.hasItem(Items.coal)) {
+        if (!infiniteAmmo && !player.inventory.hasItemStack(new net.minecraft.item.ItemStack(Items.coal))) {
             return;
         }
 
@@ -140,7 +139,7 @@ public class ParameterizedStaff extends Item {
                 1.0F / (itemRand.nextFloat() * 0.4F + 1.2F) + charge * 0.5F);
 
         if (!infiniteAmmo) {
-            player.inventory.consumeInventoryItem(Items.coal);
+            player.inventory.clearMatchingItems(Items.coal, -1, 1, null);
         }
     }
 

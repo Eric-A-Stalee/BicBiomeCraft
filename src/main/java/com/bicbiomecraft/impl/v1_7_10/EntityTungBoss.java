@@ -39,7 +39,7 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
         // Note: isImmuneToExplosions does not exist in 1.7.10
 
         // Target tasks — movement handled manually in onLivingUpdate
-        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, 0, true));
+        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, true));
     }
 
     // -------------------------------------------------------------------------
@@ -66,11 +66,6 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
         this.getEntityAttribute(SharedMonsterAttributes.knockbackResistance).setBaseValue(1.0D);
     }
 
-    // Required in 1.7.10 to enable the EntityAI task system
-    @Override
-    protected boolean isAIEnabled() {
-        return true;
-    }
 
     // -------------------------------------------------------------------------
     // Flying movement + attack logic (same as SoulEater)
@@ -147,7 +142,7 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
 
     private void fireAtTarget(EntityLivingBase target) {
         double dx = target.posX - this.posX;
-        double dy = target.boundingBox.minY + (double)(target.height / 2.0F)
+        double dy = target.getEntityBoundingBox().minY + (double)(target.height / 2.0F)
                     - (this.posY + (double)(this.height / 2.0F));
         double dz = target.posZ - this.posZ;
         double speed = MathHelper.sqrt_double(dx * dx + dy * dy + dz * dz);
@@ -178,9 +173,9 @@ public class EntityTungBoss extends EntityMob implements net.minecraft.entity.bo
     // IBossDisplayData
     // -------------------------------------------------------------------------
 
-    @Override
-    public net.minecraft.util.IChatComponent func_145748_c_() {
-        if (this.hasCustomNameTag()) {
+    
+    public net.minecraft.util.IChatComponent getDisplayName() {
+        if (this.hasCustomName()) {
             return new net.minecraft.util.ChatComponentText(this.getCustomNameTag());
         }
         return new net.minecraft.util.ChatComponentText("Tung Boss");

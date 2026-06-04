@@ -12,8 +12,8 @@ import com.bicbiomecraft.data.TreeShape;
 import com.bicbiomecraft.data.ZoneBlendResult;
 import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
 import net.minecraft.entity.monster.EntityBlaze;
 import net.minecraft.entity.monster.EntityGhast;
@@ -22,6 +22,7 @@ import net.minecraft.entity.monster.EntityPigZombie;
 import net.minecraft.entity.passive.EntityMooshroom;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
+import net.minecraft.util.BlockPos;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.gen.feature.WorldGenAbstractTree;
 import net.minecraft.world.gen.feature.WorldGenBigMushroom;
@@ -109,8 +110,8 @@ public class ParameterizedBiome extends BiomeGenBase {
         if (!zoneVariationEnabled) {
             Block top = resolveBlock(definition.surfaceBlockA());
             Block filler = resolveBlock(definition.surfaceBlockB());
-            if (top != null) this.topBlock = top;
-            if (filler != null) this.fillerBlock = filler;
+            if (top != null) this.topBlock = top.getDefaultState();
+            if (filler != null) this.fillerBlock = filler.getDefaultState();
         }
 
         // Set biome name from definition + profile suffix
@@ -121,8 +122,8 @@ public class ParameterizedBiome extends BiomeGenBase {
         this.setBiomeName(name);
 
         // Terrain from profile
-        this.rootHeight = profile.baseHeight();
-        this.heightVariation = profile.heightVariation();
+        this.minHeight = profile.baseHeight();
+        this.maxHeight = profile.heightVariation();
 
         // Climate from definition
         this.temperature = definition.temperature();
@@ -209,11 +210,11 @@ public class ParameterizedBiome extends BiomeGenBase {
      * at the zone's secondaryMixRate() (~30-40%).
      */
     @Override
-    public void genTerrainBlocks(World world, Random random, Block[] blocks, byte[] meta,
+    public void genTerrainBlocks(World world, Random random, net.minecraft.world.chunk.ChunkPrimer primer,
                                   int x, int z, double noise) {
         if (!zoneVariationEnabled) {
             // Non-zone biomes use their fixed surface blocks from the definition
-            super.genTerrainBlocks(world, random, blocks, meta, x, z, noise);
+            super.genTerrainBlocks(world, random, primer, x, z, noise);
             return;
         }
 
@@ -237,8 +238,8 @@ public class ParameterizedBiome extends BiomeGenBase {
         ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(seed, x, z, archetype);
 
         // Save original surface blocks
-        Block originalTop = this.topBlock;
-        Block originalFiller = this.fillerBlock;
+        net.minecraft.block.state.IBlockState originalTop = this.topBlock;
+        net.minecraft.block.state.IBlockState originalFiller = this.fillerBlock;
 
         // Determine surface blocks using the flood-fill stored zone as primary.
         // Only apply blend if the Voronoi-detected secondary zone actually exists
@@ -267,11 +268,11 @@ public class ParameterizedBiome extends BiomeGenBase {
             blockBuffer[1] = nativeSurfaceFiller;
         }
 
-        this.topBlock = blockBuffer[0];
-        this.fillerBlock = blockBuffer[1];
+        this.topBlock = blockBuffer[0].getDefaultState();
+        this.fillerBlock = blockBuffer[1].getDefaultState();
 
         // Call the parent implementation which uses topBlock and fillerBlock
-        this.genBiomeTerrain(world, random, blocks, meta, x, z, noise);
+        this.generateBiomeTerrain(world, random, primer, x, z, noise);
 
         // Restore original blocks (important for biome instance reuse)
         this.topBlock = originalTop;
@@ -382,7 +383,7 @@ public class ParameterizedBiome extends BiomeGenBase {
         if (!zoneVariationEnabled) {
             return definition.skyColor();
         }
-        if (cpw.mods.fml.common.FMLCommonHandler.instance().getEffectiveSide() != Side.CLIENT) {
+        if (net.minecraftforge.fml.common.FMLCommonHandler.instance().getEffectiveSide() != Side.CLIENT) {
             return definition.skyColor();
         }
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
@@ -407,7 +408,9 @@ public class ParameterizedBiome extends BiomeGenBase {
      */
     @Override
     @SideOnly(Side.CLIENT)
-    public int getBiomeGrassColor(int x, int y, int z) {
+    public int getGrassColorAtPos(BlockPos pos) {
+        int x = pos.getX();
+        int z = pos.getZ();
         World world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
         if (world == null) return 0x99FFFF;
 
@@ -427,7 +430,9 @@ public class ParameterizedBiome extends BiomeGenBase {
      */
     @Override
     @SideOnly(Side.CLIENT)
-    public int getBiomeFoliageColor(int x, int y, int z) {
+    public int getFoliageColorAtPos(BlockPos pos) {
+        int x = pos.getX();
+        int z = pos.getZ();
         World world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
         if (world == null) return 0x88DDDD;
 
@@ -650,7 +655,9 @@ public class ParameterizedBiome extends BiomeGenBase {
      * - MUSHROOM: 3 giant mushrooms + 32 scatter, MUSHROOM_HYBRID: 1 giant + 10 scatter
      */
     @Override
-    public void decorate(World world, Random random, int chunkX, int chunkZ) {
+    public void decorate(World world, Random random, BlockPos pos) {
+        int chunkX = pos.getX();
+        int chunkZ = pos.getZ();
         long worldSeed = world.getSeed();
         BiomeType archetype = definition.type();
 
@@ -688,7 +695,7 @@ public class ParameterizedBiome extends BiomeGenBase {
 
         // Suppress vanilla tree generation — we handle it ourselves below
         this.theBiomeDecorator.treesPerChunk = 0;
-        super.decorate(world, random, chunkX, chunkZ);
+        super.decorate(world, random, pos);
 
         // Restore all decorator fields
         this.theBiomeDecorator.treesPerChunk     = savedTrees;
@@ -711,12 +718,12 @@ public class ParameterizedBiome extends BiomeGenBase {
             if (treeCount < 0) treeCount = 0;
         }
         if (treeCount > 0) {
-            boolean doGen = TerrainGen.decorate(world, random, chunkX, chunkZ, TREE);
+            boolean doGen = TerrainGen.decorate(world, random, pos, TREE);
             if (doGen) {
                 for (int i = 0; i < treeCount; i++) {
                     int x = chunkX + random.nextInt(16) + 8;
                     int z = chunkZ + random.nextInt(16) + 8;
-                    int y = world.getHeightValue(x, z);
+                    int y = world.getHeight(new BlockPos(x, 0, z)).getY();
 
                     // Select tree based on the zone at this position + archetype shape
                     TreeDefinition treeDef = getTreeDefinitionForPosition(world, worldSeed, x, z, random);
@@ -734,7 +741,7 @@ public class ParameterizedBiome extends BiomeGenBase {
                     }
 
                     WorldGenAbstractTree generator = new ParameterizedTreeGenerator(treeDef);
-                    generator.generate(world, random, x, y, z);
+                    generator.generate(world, random, new BlockPos(x, y, z));
                 }
             }
         }
@@ -749,10 +756,10 @@ public class ParameterizedBiome extends BiomeGenBase {
             for (int attempt = 0; attempt < 24; attempt++) {
                 int x = chunkX + random.nextInt(16) + 8;
                 int z = chunkZ + random.nextInt(16) + 8;
-                int y = world.getHeightValue(x, z);
-                if (world.getBlock(x, y - 1, z) == Blocks.netherrack
-                        && world.getBlock(x, y, z) == Blocks.air) {
-                    world.setBlock(x, y, z, Blocks.fire, 0, 2);
+                int y = world.getHeight(new BlockPos(x, 0, z)).getY();
+                if (world.getBlockState(new BlockPos(x, y - 1, z)).getBlock() == Blocks.netherrack
+                        && world.getBlockState(new BlockPos(x, y, z)).getBlock() == Blocks.air) {
+                    world.setBlockState(new BlockPos(x, y, z), Blocks.fire.getDefaultState(), 2);
                 }
             }
         }
@@ -873,14 +880,14 @@ public class ParameterizedBiome extends BiomeGenBase {
                 }
             }
 
-            int y = world.getHeightValue(x, z);
+            int y = world.getHeight(new BlockPos(x, 0, z)).getY();
 
             // Verify the block below is netherrack
-            Block blockBelow = world.getBlock(x, y - 1, z);
+            Block blockBelow = world.getBlockState(new BlockPos(x, y - 1, z)).getBlock();
             if (blockBelow == Blocks.netherrack) {
-                Block blockAt = world.getBlock(x, y, z);
+                Block blockAt = world.getBlockState(new BlockPos(x, y, z)).getBlock();
                 if (blockAt == Blocks.air) {
-                    world.setBlock(x, y, z, Blocks.fire, 0, 2);
+                    world.setBlockState(new BlockPos(x, y, z), Blocks.fire.getDefaultState(), 2);
                 }
             }
         }
@@ -929,9 +936,9 @@ public class ParameterizedBiome extends BiomeGenBase {
                 continue;
             }
 
-            int y = world.getHeightValue(x, z);
+            int y = world.getHeight(new BlockPos(x, 0, z)).getY();
 
-            Block blockAt = world.getBlock(x, y, z);
+            Block blockAt = world.getBlockState(new BlockPos(x, y, z)).getBlock();
             if (blockAt == Blocks.air) {
                 // Weighted random: 40% ice, 35% packed_ice, 25% glowstone
                 int roll = random.nextInt(20);
@@ -943,7 +950,7 @@ public class ParameterizedBiome extends BiomeGenBase {
                 } else {
                     decoration = cachedGlowstone;
                 }
-                world.setBlock(x, y, z, decoration, 0, 2);
+                world.setBlockState(new BlockPos(x, y, z), decoration.getDefaultState(), 2);
             }
         }
     }
@@ -993,8 +1000,8 @@ public class ParameterizedBiome extends BiomeGenBase {
                 continue;
             }
 
-            int y = world.getHeightValue(x, z);
-            bigMushroomGen.generate(world, random, x, y, z);
+            int y = world.getHeight(new BlockPos(x, 0, z)).getY();
+            bigMushroomGen.generate(world, random, new BlockPos(x, y, z));
         }
 
         // Scatter small mushroom blocks on the surface
@@ -1007,12 +1014,12 @@ public class ParameterizedBiome extends BiomeGenBase {
                 continue;
             }
 
-            int y = world.getHeightValue(x, z);
-            Block blockAt = world.getBlock(x, y, z);
+            int y = world.getHeight(new BlockPos(x, 0, z)).getY();
+            Block blockAt = world.getBlockState(new BlockPos(x, y, z)).getBlock();
             if (blockAt == Blocks.air) {
                 // 50/50 red or brown mushroom
                 Block mushroom = random.nextBoolean() ? Blocks.red_mushroom : Blocks.brown_mushroom;
-                world.setBlock(x, y, z, mushroom, 0, 2);
+                world.setBlockState(new BlockPos(x, y, z), mushroom.getDefaultState(), 2);
             }
         }
     }

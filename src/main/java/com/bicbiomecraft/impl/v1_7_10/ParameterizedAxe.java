@@ -25,6 +25,5 @@ public class ParameterizedAxe extends ItemAxe {
         String baseName = material.id().replace("bicbiome:", "");
         this.setUnlocalizedName(baseName + "_axe");
         // Texture: e.g. "bicbiomecraft:harmuraaxe" -> assets/bicbiomecraft/textures/items/harmuraaxe.png
-        this.setTextureName("bicbiomecraft:" + baseName + "axe");
     }
 }

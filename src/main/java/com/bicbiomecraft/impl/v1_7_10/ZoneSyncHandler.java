@@ -1,9 +1,9 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.ZoneType;
-import cpw.mods.fml.common.network.simpleimpl.IMessage;
-import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
-import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
+import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
+import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 
@@ -27,7 +27,7 @@ public class ZoneSyncHandler implements IMessageHandler<ZoneSyncMessage, IMessag
             return null;
         }
         // func_152344_a = addScheduledTask -- schedule to client main thread
-        Minecraft.getMinecraft().func_152344_a(new Runnable() {
+        Minecraft.getMinecraft().addScheduledTask(new Runnable() {
             @Override
             public void run() {
                 WorldClient world = Minecraft.getMinecraft().theWorld;

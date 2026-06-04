@@ -25,6 +25,5 @@ public class ParameterizedSpade extends ItemSpade {
         String baseName = material.id().replace("bicbiome:", "");
         this.setUnlocalizedName(baseName + "_spade");
         // Texture: e.g. "bicbiomecraft:harmurashovel" -> assets/bicbiomecraft/textures/items/harmurashovel.png
-        this.setTextureName("bicbiomecraft:" + baseName + "shovel");
     }
 }

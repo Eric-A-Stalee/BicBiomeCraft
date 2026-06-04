@@ -3,9 +3,9 @@ package com.bicbiomecraft.impl.v1_7_10;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.ColorScheme;
 import com.bicbiomecraft.data.ZoneType;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.MathHelper;
@@ -40,7 +40,7 @@ public class SubBiomeOverlay {
             int y = MathHelper.floor_double(player.posY);
             int z = MathHelper.floor_double(player.posZ);
 
-            BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
+            BiomeGenBase biome = world.getBiomeGenForCoords(new net.minecraft.util.BlockPos(x, 0, z));
 
             if (biome instanceof ParameterizedBiome) {
                 ParameterizedBiome paramBiome = (ParameterizedBiome) biome;
@@ -85,9 +85,9 @@ public class SubBiomeOverlay {
 
                 event.left.add(overlay.toString());
 
-                float terrainHeight = BicTerrainNoise.getRootHeight(worldSeed, x, z);
-                float terrainVariation = BicTerrainNoise.getHeightVariation(worldSeed, x, z);
-                event.left.add(String.format("Terrain: h=%.2f v=%.2f", terrainHeight, terrainVariation));
+                float[] terrain = new float[2];
+                BicTerrainNoise.getTerrainValues(worldSeed, x, z, terrain);
+                event.left.add(String.format("Terrain: h=%.2f v=%.2f", terrain[0], terrain[1]));
             }
         }
     }

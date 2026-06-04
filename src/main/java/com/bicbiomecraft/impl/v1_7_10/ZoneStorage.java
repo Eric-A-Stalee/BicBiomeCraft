@@ -197,37 +197,32 @@ public class ZoneStorage extends WorldSavedData {
             int cx = keyX(current);
             int cz = keyZ(current);
 
-            // Check distance from start -- cap at MAX_RADIUS to prevent runaway
             if (Math.abs(cx - startX) > MAX_RADIUS || Math.abs(cz - startZ) > MAX_RADIUS) {
                 continue;
             }
 
-            // CRITICAL: Never overwrite an already-stored zone. Another chunk's
-            // generation (or a re-entrant call) may have already assigned a zone
-            // to this chunk. That zone was used for block placement, so overwriting
-            // it would cause a zone/terrain mismatch (e.g., F3 says "White" but
-            // terrain is glass blocks). Skip and do NOT propagate through — this
-            // chunk belongs to a different flood-fill region.
-            if (chunkZones.containsKey(current)) {
+            // The seed chunk was pre-stored in getOrAssignZone() before this call.
+            // We still need to propagate FROM it to discover neighbors, so skip
+            // the containsKey guard for it. All other already-stored chunks belong
+            // to a different flood-fill region and must not be overwritten or
+            // propagated through.
+            if (current != startKey && chunkZones.containsKey(current)) {
                 continue;
             }
 
-            // Check if this chunk has the same biome type
-            // getBiomeGenForCoords reads from the biome map without generating terrain
-            BiomeGenBase biome = world.getBiomeGenForCoords(cx * 16 + 8, cz * 16 + 8);
-            if (!(biome instanceof ParameterizedBiome)) {
-                continue;
-            }
-            ParameterizedBiome pb = (ParameterizedBiome) biome;
-            if (pb.getDefinition().type() != archetype) {
-                continue;
+            if (current != startKey) {
+                BiomeGenBase biome = world.getBiomeGenForCoords(new net.minecraft.util.BlockPos(cx * 16 + 8, 0, cz * 16 + 8));
+                if (!(biome instanceof ParameterizedBiome)) {
+                    continue;
+                }
+                ParameterizedBiome pb = (ParameterizedBiome) biome;
+                if (pb.getDefinition().type() != archetype) {
+                    continue;
+                }
+
+                chunkZones.putIfAbsent(current, zone);
             }
 
-            // Assign zone to this chunk — putIfAbsent closes the TOCTOU gap
-            // between the containsKey check above and this write.
-            chunkZones.putIfAbsent(current, zone);
-
-            // Queue 4 cardinal neighbors
             for (int[] dir : directions) {
                 int nx = cx + dir[0];
                 int nz = cz + dir[1];
@@ -239,7 +234,6 @@ public class ZoneStorage extends WorldSavedData {
             }
         }
 
-        // Bulk dirty -- one call after the entire fill
         markDirty();
     }
 
@@ -314,10 +308,10 @@ public class ZoneStorage extends WorldSavedData {
      * Uses perWorldStorage so each dimension gets its own zone map.
      */
     public static ZoneStorage get(World world) {
-        ZoneStorage data = (ZoneStorage) world.perWorldStorage.loadData(ZoneStorage.class, DATA_NAME);
+        ZoneStorage data = (ZoneStorage) world.getPerWorldStorage().loadData(ZoneStorage.class, DATA_NAME);
         if (data == null) {
             data = new ZoneStorage(DATA_NAME);
-            world.perWorldStorage.setData(DATA_NAME, data);
+            world.getPerWorldStorage().setData(DATA_NAME, data);
         }
         return data;
     }
