@@ -3,15 +3,15 @@ package com.bicbiomecraft.impl.v1_7_10;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.renderer.entity.RenderLiving;
 import net.minecraft.client.renderer.entity.RenderManager;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.util.ResourceLocation;
 
 /**
  * Generic mob renderer for BicBiomeCraft entities.
- * Migrated to 1.8.9: RenderLiving now requires RenderManager in constructor.
+ * Migrated to 1.11.2: RenderLiving is generic; parameterized on EntityLiving
+ * so getEntityTexture override matches the type parameter.
  */
-public class RenderBicBiomeMob extends RenderLiving {
+public class RenderBicBiomeMob extends RenderLiving<EntityLiving> {
 
     private final ResourceLocation texture;
 
@@ -21,7 +21,7 @@ public class RenderBicBiomeMob extends RenderLiving {
     }
 
     @Override
-    protected ResourceLocation getEntityTexture(Entity entity) {
+    protected ResourceLocation getEntityTexture(EntityLiving entity) {
         return texture;
     }
 }

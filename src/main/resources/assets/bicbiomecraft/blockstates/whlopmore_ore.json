@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "normal": {
+            "model": "bicbiomecraft:whlopmore_ore"
+        },
+        "inventory": {
+            "model": "bicbiomecraft:whlopmore_ore"
+        }
+    }
+}

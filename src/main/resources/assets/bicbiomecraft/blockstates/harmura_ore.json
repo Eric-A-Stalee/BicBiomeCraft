@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "normal": {
+            "model": "bicbiomecraft:harmura_ore"
+        },
+        "inventory": {
+            "model": "bicbiomecraft:harmura_ore"
+        }
+    }
+}

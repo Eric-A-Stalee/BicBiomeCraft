@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "normal": {
+            "model": "bicbiomecraft:yellow_leaf"
+        },
+        "inventory": {
+            "model": "bicbiomecraft:yellow_leaf"
+        }
+    }
+}

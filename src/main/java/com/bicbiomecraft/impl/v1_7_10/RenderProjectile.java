@@ -6,17 +6,15 @@ import net.minecraft.client.renderer.VertexBuffer;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 
 /**
  * Renderer for ParameterizedProjectile entities.
- * Migrated to 1.8.9: Tessellator API changed to use WorldRenderer,
- * Render constructor requires RenderManager.
+ * Migrated to 1.11.2: VertexBuffer renamed to BufferBuilder,
+ * Render is generic, parameterized on EntityTungFireball.
  */
-public class RenderProjectile extends Render {
+public class RenderProjectile extends Render<EntityTungFireball> {
 
     private static final ResourceLocation DEFAULT_TEXTURE =
         new ResourceLocation("bicbiomecraft", "textures/entity/projectile.png");
@@ -26,7 +24,7 @@ public class RenderProjectile extends Render {
     }
 
     @Override
-    public void doRender(Entity entity, double x, double y, double z,
+    public void doRender(EntityTungFireball entity, double x, double y, double z,
                          float yaw, float partialTicks) {
         this.bindEntityTexture(entity);
 
@@ -41,24 +39,24 @@ public class RenderProjectile extends Render {
         GlStateManager.scale(0.05F, 0.05F, 0.05F);
 
         Tessellator tessellator = Tessellator.getInstance();
-        VertexBuffer worldRenderer = tessellator.getBuffer();
+        VertexBuffer bufferBuilder = tessellator.getBuffer();
 
         float shaftLength = 16.0F;
         float shaftWidth = 2.0F;
 
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        worldRenderer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
-        worldRenderer.pos(-shaftWidth, -shaftWidth, 0.0D).tex(0.0D, 0.0D).endVertex();
-        worldRenderer.pos(-shaftWidth, -shaftWidth, shaftLength).tex(1.0D, 0.0D).endVertex();
-        worldRenderer.pos(shaftWidth, -shaftWidth, shaftLength).tex(1.0D, 1.0D).endVertex();
-        worldRenderer.pos(shaftWidth, -shaftWidth, 0.0D).tex(0.0D, 1.0D).endVertex();
+        bufferBuilder.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        bufferBuilder.pos(-shaftWidth, -shaftWidth, 0.0D).tex(0.0D, 0.0D).endVertex();
+        bufferBuilder.pos(-shaftWidth, -shaftWidth, shaftLength).tex(1.0D, 0.0D).endVertex();
+        bufferBuilder.pos(shaftWidth, -shaftWidth, shaftLength).tex(1.0D, 1.0D).endVertex();
+        bufferBuilder.pos(shaftWidth, -shaftWidth, 0.0D).tex(0.0D, 1.0D).endVertex();
         tessellator.draw();
 
-        worldRenderer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
-        worldRenderer.pos(-shaftWidth, shaftWidth, shaftLength).tex(0.0D, 0.0D).endVertex();
-        worldRenderer.pos(-shaftWidth, shaftWidth, 0.0D).tex(1.0D, 0.0D).endVertex();
-        worldRenderer.pos(shaftWidth, shaftWidth, 0.0D).tex(1.0D, 1.0D).endVertex();
-        worldRenderer.pos(shaftWidth, shaftWidth, shaftLength).tex(0.0D, 1.0D).endVertex();
+        bufferBuilder.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        bufferBuilder.pos(-shaftWidth, shaftWidth, shaftLength).tex(0.0D, 0.0D).endVertex();
+        bufferBuilder.pos(-shaftWidth, shaftWidth, 0.0D).tex(1.0D, 0.0D).endVertex();
+        bufferBuilder.pos(shaftWidth, shaftWidth, 0.0D).tex(1.0D, 1.0D).endVertex();
+        bufferBuilder.pos(shaftWidth, shaftWidth, shaftLength).tex(0.0D, 1.0D).endVertex();
         tessellator.draw();
 
         GlStateManager.disableRescaleNormal();
@@ -66,7 +64,7 @@ public class RenderProjectile extends Render {
     }
 
     @Override
-    protected ResourceLocation getEntityTexture(Entity entity) {
+    protected ResourceLocation getEntityTexture(EntityTungFireball entity) {
         return DEFAULT_TEXTURE;
     }
 }

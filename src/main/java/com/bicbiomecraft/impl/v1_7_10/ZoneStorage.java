@@ -132,29 +132,32 @@ public class ZoneStorage extends WorldSavedData {
      * @return the assigned ZoneType for this chunk
      */
     public ZoneType getOrAssignZone(World world, int chunkX, int chunkZ, BiomeType archetype) {
-        // Already assigned?
         ZoneType existing = getZone(chunkX, chunkZ);
         if (existing != null) {
             return existing;
         }
 
-        // Not yet assigned -- use Voronoi as the initial seed/suggestion
+        // On the client, don't flood-fill — just return Voronoi as a temporary
+        // placeholder. The server's authoritative zone will arrive via sync packet
+        // and trigger a chunk re-render. Client flood-fill was producing different
+        // results than the server (different biome map state), causing zone desync.
+        if (world.isRemote) {
+            int blockX = chunkX * 16 + 8;
+            int blockZ = chunkZ * 16 + 8;
+            return ZoneResolver.getZone(world.getSeed(), blockX, blockZ, archetype);
+        }
+
+        // Server: use Voronoi as initial seed, then flood-fill for coherence
         int blockX = chunkX * 16 + 8;
         int blockZ = chunkZ * 16 + 8;
         ZoneType zone = ZoneResolver.getZone(world.getSeed(), blockX, blockZ, archetype);
 
-        // CRITICAL: Store this chunk's zone IMMEDIATELY, before flood-fill.
-        // putIfAbsent ensures first writer wins if two threads race to assign
-        // the same chunk — the second thread sees the existing zone and returns it.
         ZoneType raceWinner = chunkZones.putIfAbsent(key(chunkX, chunkZ), zone);
         if (raceWinner != null) {
             return raceWinner;
         }
         markDirty();
 
-        // Flood-fill: assign this zone to connected neighbor chunks of the same biome.
-        // floodFillZone will skip any chunk that already has a stored zone (including
-        // this seed chunk, which we just stored above).
         if (DEBUG_FLOODFILL) {
             long t0 = System.nanoTime();
             floodFillZone(world, chunkX, chunkZ, zone, archetype);
