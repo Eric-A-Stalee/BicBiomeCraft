@@ -26,7 +26,6 @@ public class ParameterizedArmor extends ItemArmor {
         String baseName = material.id().replace("bicbiome:", "");
         this.setUnlocalizedName(baseName + "_" + SLOT_NAMES[armorSlot]);
         // Texture: e.g. "bicbiomecraft:harmurahelmet" -> assets/bicbiomecraft/textures/items/harmurahelmet.png
-        this.setTextureName("bicbiomecraft:" + baseName + TEXTURE_NAMES[armorSlot]);
     }
 
     private static final Map<String, ArmorMaterial> ARMOR_MATERIAL_CACHE = new HashMap<String, ArmorMaterial>();
@@ -39,6 +38,7 @@ public class ParameterizedArmor extends ItemArmor {
         MaterialDefinition.ArmorStats stats = mat.armorStats();
         ArmorMaterial created = EnumHelper.addArmorMaterial(
             mat.id() + "_armor",
+            "bicbiomecraft:" + mat.id().replace("bicbiome:", ""),
             stats.durability(),
             new int[]{stats.helmet(), stats.chestplate(), stats.leggings(), stats.boots()},
             stats.enchantability()

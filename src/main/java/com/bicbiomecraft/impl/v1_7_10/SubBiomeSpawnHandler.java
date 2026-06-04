@@ -1,8 +1,8 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.ZoneType;
-import cpw.mods.fml.common.eventhandler.Event;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.eventhandler.Event;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.entity.monster.EntityGhast;
 import net.minecraft.entity.monster.EntityMagmaCube;
 import net.minecraft.entity.monster.EntityPigZombie;
@@ -41,7 +41,7 @@ public class SubBiomeSpawnHandler {
         int z = MathHelper.floor_double(event.z);
 
         // Only apply zone filtering within our biomes
-        BiomeGenBase biome = world.getBiomeGenForCoords(x, z);
+        BiomeGenBase biome = world.getBiomeGenForCoords(new net.minecraft.util.BlockPos(x, 0, z));
         if (!(biome instanceof ParameterizedBiome)) {
             return;
         }
@@ -131,7 +131,7 @@ public class SubBiomeSpawnHandler {
         int x = MathHelper.floor_double(event.entity.posX);
         int z = MathHelper.floor_double(event.entity.posZ);
 
-        BiomeGenBase biome = event.world.getBiomeGenForCoords(x, z);
+        BiomeGenBase biome = event.world.getBiomeGenForCoords(new net.minecraft.util.BlockPos(x, 0, z));
         if (!(biome instanceof ParameterizedBiome)) {
             return;
         }

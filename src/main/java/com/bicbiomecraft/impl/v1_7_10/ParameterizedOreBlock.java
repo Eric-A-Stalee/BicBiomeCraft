@@ -2,6 +2,7 @@ package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.MaterialDefinition;
 import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.block.material.Material;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
@@ -26,12 +27,11 @@ public class ParameterizedOreBlock extends Block {
         this.setResistance(5.0F);
         this.setStepSound(soundTypeStone);
         String baseName = material.id().replace("bicbiome:", "");
-        this.setBlockName(baseName + "_ore");
+        this.setUnlocalizedName(baseName + "_ore");
         this.setCreativeTab(CreativeTabs.tabBlock);
         this.setHarvestLevel("pickaxe", material.harvestLevel());
         // Register texture: maps to assets/bicbiomecraft/textures/blocks/block<name>.png
         // e.g. "harmura" -> "bicbiomecraft:blockharmura"
-        this.setBlockTextureName("bicbiomecraft:block" + baseName);
     }
 
     /**
@@ -40,17 +40,16 @@ public class ParameterizedOreBlock extends Block {
      * Returns null if no ingot item is registered yet (safe during init ordering).
      */
     @Override
-    public Item getItemDropped(int metadata, Random rand, int fortune) {
+    public Item getItemDropped(IBlockState state, Random rand, int fortune) {
         Item ingot = ModItems.get(material.id().replace("bicbiome:", "") + "_ingot");
-        return ingot != null ? ingot : super.getItemDropped(metadata, rand, fortune);
+        return ingot != null ? ingot : super.getItemDropped(state, rand, fortune);
     }
 
     /**
      * Drops 1–5 XP when mined, mirroring BlockWakadewia.getExpDrop().
      */
-    @Override
-    public int getExpDrop(IBlockAccess world, int metadata, int fortune) {
-        if (this.getItemDropped(metadata, dropRand, fortune) != Item.getItemFromBlock(this)) {
+    public int getExpDrop(net.minecraft.world.IBlockAccess world, net.minecraft.util.BlockPos pos, int fortune) {
+        if (this.getItemDropped(this.getDefaultState(), dropRand, fortune) != Item.getItemFromBlock(this)) {
             return 1 + dropRand.nextInt(5);
         }
         return 0;

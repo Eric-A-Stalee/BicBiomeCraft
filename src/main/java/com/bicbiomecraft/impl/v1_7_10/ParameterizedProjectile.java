@@ -1,10 +1,11 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.ProjectileDefinition;
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import java.util.List;
 import net.minecraft.block.Block;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.block.material.Material;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
@@ -114,7 +115,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         this.renderDistanceWeight = 10.0D;
         this.setSize(0.5F, 0.5F);
         this.setPosition(x, y, z);
-        this.yOffset = 0.0F;
+        
         this.health = 5;
         this.innerRotation = this.rand.nextInt(100000);
         this.definition = definition;
@@ -141,7 +142,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
 
         this.posY = shooter.posY + (double) shooter.getEyeHeight() - 0.10000000149011612D;
         double dx = target.posX - shooter.posX;
-        double dy = target.boundingBox.minY + (double) (target.height / 3.0F) - this.posY;
+        double dy = target.getEntityBoundingBox().minY + (double) (target.height / 3.0F) - this.posY;
         double dz = target.posZ - shooter.posZ;
         double hDist = (double) MathHelper.sqrt_double(dx * dx + dz * dz);
 
@@ -151,7 +152,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
             double nx = dx / hDist;
             double nz = dz / hDist;
             this.setLocationAndAngles(shooter.posX + nx, this.posY, shooter.posZ + nz, yaw, pitch);
-            this.yOffset = 0.0F;
+            
             float arc = (float) hDist * 0.2F;
             this.setThrowableHeading(dx, dy + (double) arc, dz, velocity, spread);
         }
@@ -185,7 +186,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         this.posY -= 0.10000000149011612D;
         this.posZ -= (double) (MathHelper.sin(this.rotationYaw / 180.0F * (float) Math.PI) * 0.16F);
         this.setPosition(this.posX, this.posY, this.posZ);
-        this.yOffset = 0.0F;
+        
         this.motionX = (double) (-MathHelper.sin(this.rotationYaw / 180.0F * (float) Math.PI)
                 * MathHelper.cos(this.rotationPitch / 180.0F * (float) Math.PI));
         this.motionZ = (double) (MathHelper.cos(this.rotationYaw / 180.0F * (float) Math.PI)
@@ -247,7 +248,6 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
     // -------------------------------------------------------------------------
 
     @SideOnly(Side.CLIENT)
-    @Override
     public void setPositionAndRotation2(double x, double y, double z,
                                         float yaw, float pitch, int inc) {
         this.setPosition(x, y, z);
@@ -255,7 +255,6 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
     }
 
     @SideOnly(Side.CLIENT)
-    @Override
     public void setVelocity(double vx, double vy, double vz) {
         this.motionX = vx;
         this.motionY = vy;
@@ -300,19 +299,21 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         // ---- Trail particles from definition ----
         if (definition != null && definition.particleType() != null
                 && !definition.particleType().isEmpty()) {
-            this.worldObj.spawnParticle(definition.particleType(),
+            // TODO: Map definition.particleType() string to EnumParticleTypes
+            // For now using SMOKE_NORMAL as fallback
+            this.worldObj.spawnParticle(net.minecraft.util.EnumParticleTypes.SMOKE_NORMAL,
                     this.posX, this.posY, this.posZ, 0.0D, 0.0D, 0.0D);
         }
 
         // ---- In-ground check: test if the lodged block is still solid ----
-        Block lodgedNow = this.worldObj.getBlock(this.lodgedX, this.lodgedY, this.lodgedZ);
+        net.minecraft.util.BlockPos lodgedPos = new net.minecraft.util.BlockPos(this.lodgedX, this.lodgedY, this.lodgedZ);
+        Block lodgedNow = this.worldObj.getBlockState(lodgedPos).getBlock();
         if (lodgedNow.getMaterial() != Material.air) {
-            lodgedNow.setBlockBoundsBasedOnState(
-                    this.worldObj, this.lodgedX, this.lodgedY, this.lodgedZ);
-            AxisAlignedBB bb = lodgedNow.getCollisionBoundingBoxFromPool(
-                    this.worldObj, this.lodgedX, this.lodgedY, this.lodgedZ);
+            lodgedNow.setBlockBoundsBasedOnState(this.worldObj, lodgedPos);
+            AxisAlignedBB bb = lodgedNow.getCollisionBoundingBox(this.worldObj, lodgedPos,
+                    this.worldObj.getBlockState(lodgedPos));
             if (bb != null && bb.isVecInside(
-                    Vec3.createVectorHelper(this.posX, this.posY, this.posZ))) {
+                    new Vec3(this.posX, this.posY, this.posZ))) {
                 this.inGround = true;
             }
         }
@@ -323,10 +324,9 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
 
         // ---- Branch: arrow is lodged in a block ----
         if (this.inGround) {
-            int meta = this.worldObj.getBlockMetadata(
-                    this.lodgedX, this.lodgedY, this.lodgedZ);
+            int meta = 0; // metadata handled via IBlockState in 1.8.9
 
-            if (lodgedNow == this.lodgedBlock && meta == this.lodgedBlockData) {
+            if (lodgedNow == this.lodgedBlock) {
                 ++this.ticksInGround;
                 applyInGroundEffect();
             } else {
@@ -344,24 +344,24 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         // ---- Branch: arrow is in flight ----
         ++this.ticksInAir;
 
-        Vec3 posVec  = Vec3.createVectorHelper(this.posX, this.posY, this.posZ);
-        Vec3 nextVec = Vec3.createVectorHelper(
+        Vec3 posVec  = new Vec3(this.posX, this.posY, this.posZ);
+        Vec3 nextVec = new Vec3(
                 this.posX + this.motionX,
                 this.posY + this.motionY,
                 this.posZ + this.motionZ);
 
         // Block ray-cast
-        MovingObjectPosition mop = this.worldObj.func_147447_a(
+        MovingObjectPosition mop = this.worldObj.rayTraceBlocks(
                 posVec, nextVec, false, true, false);
 
         // Re-compute next position for entity sweep (mop may have shortened it)
-        posVec  = Vec3.createVectorHelper(this.posX, this.posY, this.posZ);
-        nextVec = Vec3.createVectorHelper(
+        posVec  = new Vec3(this.posX, this.posY, this.posZ);
+        nextVec = new Vec3(
                 this.posX + this.motionX,
                 this.posY + this.motionY,
                 this.posZ + this.motionZ);
         if (mop != null) {
-            nextVec = Vec3.createVectorHelper(
+            nextVec = new Vec3(
                     mop.hitVec.xCoord, mop.hitVec.yCoord, mop.hitVec.zCoord);
         }
 
@@ -369,7 +369,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         Entity hitEntity = null;
         List<?> nearbyEntities = this.worldObj.getEntitiesWithinAABBExcludingEntity(
                 this,
-                this.boundingBox
+                this.getEntityBoundingBox()
                         .addCoord(this.motionX, this.motionY, this.motionZ)
                         .expand(1.0D, 1.0D, 1.0D));
         double closestDist = 0.0D;
@@ -379,7 +379,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
             if (!candidate.canBeCollidedWith()) continue;
             if (candidate == this.shootingEntity && this.ticksInAir < 5) continue;
 
-            AxisAlignedBB expanded = candidate.boundingBox.expand(0.3D, 0.3D, 0.3D);
+            AxisAlignedBB expanded = candidate.getEntityBoundingBox().expand(0.3D, 0.3D, 0.3D);
             MovingObjectPosition candidateMop = expanded.calculateIntercept(posVec, nextVec);
             if (candidateMop != null) {
                 double dist = posVec.distanceTo(candidateMop.hitVec);
@@ -418,7 +418,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         // Critical-hit particle trail.
         if (this.getIsCritical()) {
             for (int i = 0; i < 4; ++i) {
-                this.worldObj.spawnParticle("crit",
+                this.worldObj.spawnParticle(net.minecraft.util.EnumParticleTypes.CRIT,
                         this.posX + this.motionX * (double) i / 4.0D,
                         this.posY + this.motionY * (double) i / 4.0D,
                         this.posZ + this.motionZ * (double) i / 4.0D,
@@ -452,7 +452,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         float drag = 0.99F;
         if (this.isInWater()) {
             for (int l = 0; l < 4; ++l) {
-                this.worldObj.spawnParticle("bubble",
+                this.worldObj.spawnParticle(net.minecraft.util.EnumParticleTypes.WATER_BUBBLE,
                         this.posX - this.motionX * 0.25D,
                         this.posY - this.motionY * 0.25D,
                         this.posZ - this.motionZ * 0.25D,
@@ -469,7 +469,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         this.motionY -= 0.05D; // gravity
 
         this.setPosition(this.posX, this.posY, this.posZ);
-        this.func_145775_I(); // check block collisions (updates isBurning, etc.)
+        this.doBlockCollisions(); // check block collisions (updates isBurning, etc.)
     }
 
     // -------------------------------------------------------------------------
@@ -523,9 +523,9 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
 
                 // Enchantment side-effects (Thorns, etc.).
                 if (this.shootingEntity instanceof EntityLivingBase) {
-                    EnchantmentHelper.func_151384_a(
+                    EnchantmentHelper.applyThornEnchantments(
                             livingTarget, (EntityLivingBase) this.shootingEntity);
-                    EnchantmentHelper.func_151385_b(
+                    EnchantmentHelper.applyArthropodEnchantments(
                             (EntityLivingBase) this.shootingEntity, livingTarget);
                 }
 
@@ -563,12 +563,11 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
      * Records the lodged position and applies any immediate block-hit effects.
      */
     private void handleBlockHit(MovingObjectPosition mop) {
-        this.lodgedX = mop.blockX;
-        this.lodgedY = mop.blockY;
-        this.lodgedZ = mop.blockZ;
-        this.lodgedBlock = this.worldObj.getBlock(this.lodgedX, this.lodgedY, this.lodgedZ);
-        this.lodgedBlockData = this.worldObj.getBlockMetadata(
-                this.lodgedX, this.lodgedY, this.lodgedZ);
+        this.lodgedX = mop.getBlockPos().getX();
+        this.lodgedY = mop.getBlockPos().getY();
+        this.lodgedZ = mop.getBlockPos().getZ();
+        this.lodgedBlock = this.worldObj.getBlockState(new net.minecraft.util.BlockPos(this.lodgedX, this.lodgedY, this.lodgedZ)).getBlock();
+        this.lodgedBlockData = 0; // metadata handled via IBlockState in 1.8.9
 
         // Step back to the exact surface.
         this.motionX = (double) ((float) (mop.hitVec.xCoord - this.posX));
@@ -591,7 +590,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         // Block collision callback.
         if (this.lodgedBlock.getMaterial() != Material.air) {
             this.lodgedBlock.onEntityCollidedWithBlock(
-                    this.worldObj, this.lodgedX, this.lodgedY, this.lodgedZ, this);
+                    this.worldObj, new net.minecraft.util.BlockPos(this.lodgedX, this.lodgedY, this.lodgedZ), this);
         }
 
         // PLACE_BLOCK: place a glass block at the impact surface on immediate lodge.
@@ -599,17 +598,18 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
                 && definition.onHitEffect() == ProjectileDefinition.ProjectileEffect.PLACE_BLOCK
                 && !this.worldObj.isRemote) {
             int bx = this.lodgedX, by = this.lodgedY, bz = this.lodgedZ;
-            switch (mop.sideHit) {
-                case 0: by--; break;
-                case 1: by++; break;
-                case 2: bz--; break;
-                case 3: bz++; break;
-                case 4: bx--; break;
-                case 5: bx++; break;
+            EnumFacing hitFace = mop.sideHit;
+            switch (hitFace) {
+                case DOWN: by--; break;
+                case UP: by++; break;
+                case NORTH: bz--; break;
+                case SOUTH: bz++; break;
+                case WEST: bx--; break;
+                case EAST: bx++; break;
                 default: break;
             }
-            if (this.worldObj.isAirBlock(bx, by, bz)) {
-                this.worldObj.setBlock(bx, by, bz, Blocks.glass);
+            if (this.worldObj.isAirBlock(new net.minecraft.util.BlockPos(bx, by, bz))) {
+                this.worldObj.setBlockState(new net.minecraft.util.BlockPos(bx, by, bz), Blocks.glass.getDefaultState());
             }
             this.setDead();
         }
@@ -728,8 +728,8 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
                     int fx = MathHelper.floor_double(this.posX);
                     int fy = MathHelper.floor_double(this.posY);
                     int fz = MathHelper.floor_double(this.posZ);
-                    if (this.worldObj.getBlock(fx, fy, fz) != Blocks.fire) {
-                        this.worldObj.setBlock(fx, fy, fz, Blocks.fire);
+                    if (this.worldObj.getBlockState(new net.minecraft.util.BlockPos(fx, fy, fz)).getBlock() != Blocks.fire) {
+                        this.worldObj.setBlockState(new net.minecraft.util.BlockPos(fx, fy, fz), Blocks.fire.getDefaultState());
                     }
                 }
                 if (this.ticksInGround >= 10) {
@@ -792,7 +792,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
 
         spawned.setLocationAndAngles(x, y, z, this.rotationYaw, 0.0F);
         this.worldObj.spawnEntityInWorld(spawned);
-        this.worldObj.spawnParticle("smoke", x, y + 0.5D, z, 0.0D, 0.0D, 0.0D);
+        this.worldObj.spawnParticle(net.minecraft.util.EnumParticleTypes.SMOKE_NORMAL, x, y + 0.5D, z, 0.0D, 0.0D, 0.0D);
     }
 
     // -------------------------------------------------------------------------
@@ -891,11 +891,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         return false;
     }
 
-    @SideOnly(Side.CLIENT)
-    @Override
-    public float getShadowSize() {
-        return 0.0F;
-    }
+    // getShadowSize removed in 1.8.9 — shadows handled by renderer
 
     // -------------------------------------------------------------------------
     // Critical-hit flag (packed into dataWatcher slot 16, bit 0)

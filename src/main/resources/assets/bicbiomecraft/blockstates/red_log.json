@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "normal": {
+            "model": "bicbiomecraft:red_log"
+        },
+        "inventory": {
+            "model": "bicbiomecraft:red_log"
+        }
+    }
+}

@@ -81,11 +81,6 @@ public class EntityTungTurret extends EntityMob {
         this.getEntityAttribute(SharedMonsterAttributes.knockbackResistance).setBaseValue(1.0D);
     }
 
-    // Required in 1.7.10 to enable the EntityAI task system
-    @Override
-    protected boolean isAIEnabled() {
-        return true;
-    }
 
     // -------------------------------------------------------------------------
     // Targeting + firing
@@ -128,7 +123,7 @@ public class EntityTungTurret extends EntityMob {
         double range = definition.targetRange();
         List<EntityLivingBase> candidates = this.worldObj.getEntitiesWithinAABB(
                 EntityLivingBase.class,
-                this.boundingBox.expand(range, range, range));
+                this.getEntityBoundingBox().expand(range, range, range));
 
         EntityLivingBase nearest = null;
         double nearestDist = Double.MAX_VALUE;

@@ -30,7 +30,7 @@ public class EntityTungMonster extends EntityMob {
         this.tasks.addTask(5, new EntityAIWander(this, 1.0D));
         this.tasks.addTask(6, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
         this.tasks.addTask(7, new EntityAILookIdle(this));
-        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, 0, true));
+        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, true));
 
         // Equip Tung Sword
         net.minecraft.item.Item sword = ModItems.get("tung_sword");
@@ -52,11 +52,6 @@ public class EntityTungMonster extends EntityMob {
         this.getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(40.0D);
     }
 
-    // Required in 1.7.10 to enable the EntityAI task system
-    @Override
-    protected boolean isAIEnabled() {
-        return true;
-    }
 
     // -------------------------------------------------------------------------
     // Sunlight combustion
@@ -71,10 +66,10 @@ public class EntityTungMonster extends EntityMob {
             // Check sky exposure — same pattern used by zombies/skeletons.
             if (brightness > 0.5F
                     && this.rand.nextFloat() * 30.0F < (brightness - 0.4F) * 2.0F
-                    && this.worldObj.canBlockSeeTheSky(
+                    && this.worldObj.canSeeSky(new net.minecraft.util.BlockPos(
                             (int) this.posX,
                             (int) (this.posY + this.height),
-                            (int) this.posZ)) {
+                            (int) this.posZ))) {
                 this.setFire(8);
             }
         }

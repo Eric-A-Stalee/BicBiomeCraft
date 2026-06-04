@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "normal": {
+            "model": "bicbiomecraft:nether_log"
+        },
+        "inventory": {
+            "model": "bicbiomecraft:nether_log"
+        }
+    }
+}

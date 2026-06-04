@@ -31,7 +31,6 @@ public class ParameterizedSword extends ItemSword {
         String baseName = material.id().replace("bicbiome:", "");
         this.setUnlocalizedName(baseName + "_sword");
         // Texture: e.g. "bicbiomecraft:harmurasword" -> assets/bicbiomecraft/textures/items/harmurasword.png
-        this.setTextureName("bicbiomecraft:" + baseName + "sword");
     }
 
     @Override

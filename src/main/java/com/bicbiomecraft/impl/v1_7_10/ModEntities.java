@@ -1,6 +1,6 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
-import cpw.mods.fml.common.registry.EntityRegistry;
+import net.minecraftforge.fml.common.registry.EntityRegistry;
 
 /**
  * Registers all mod entities for Forge 1.7.10.

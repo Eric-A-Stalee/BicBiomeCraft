@@ -1,15 +1,15 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
-import cpw.mods.fml.common.FMLCommonHandler;
-import cpw.mods.fml.common.Mod;
-import cpw.mods.fml.common.Mod.EventHandler;
-import cpw.mods.fml.common.Mod.Instance;
-import cpw.mods.fml.common.event.FMLInitializationEvent;
-import cpw.mods.fml.common.event.FMLPreInitializationEvent;
-import cpw.mods.fml.common.event.FMLPostInitializationEvent;
-import cpw.mods.fml.common.network.NetworkRegistry;
-import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
-import cpw.mods.fml.relauncher.Side;
+import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.Mod.EventHandler;
+import net.minecraftforge.fml.common.Mod.Instance;
+import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
+import net.minecraftforge.fml.common.network.NetworkRegistry;
+import net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper;
+import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.common.MinecraftForge;
 
 /**
@@ -27,7 +27,7 @@ public class BicBiomeCraft {
 
     public static final String MODID   = "bicbiomecraft";
     public static final String NAME    = "BicBiomeCraft";
-    public static final String VERSION = "8.0.0-1.7.10";
+    public static final String VERSION = "8.0.0-1.8.9";
 
     /** FML-injected singleton — used by EntityRegistry.registerModEntity. */
     @Instance(MODID)
@@ -51,6 +51,14 @@ public class BicBiomeCraft {
 
         ModBlocks.registerAll();
         ModItems.registerAll();
+
+        // Client-side registration must happen during preInit in 1.8.9:
+        // - Model resource locations (before model baking)
+        // - Entity renderer factories (IRenderFactory, consumed before init)
+        if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
+            ClientProxy.registerModels();
+            ClientProxy.registerRenderers();
+        }
     }
 
     @EventHandler
@@ -69,10 +77,9 @@ public class BicBiomeCraft {
         // when chunks are sent, so the F3 overlay shows correct zone names.
         MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
-        // Register entity renderers and debug overlay on the client side only.
+        // Register F3 debug overlay on the client side.
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
-            ClientProxy.registerRenderers();
-            // The SubBiomeOverlay is registered in ClientProxy along with renderers
+            MinecraftForge.EVENT_BUS.register(new SubBiomeOverlay());
         }
     }
 

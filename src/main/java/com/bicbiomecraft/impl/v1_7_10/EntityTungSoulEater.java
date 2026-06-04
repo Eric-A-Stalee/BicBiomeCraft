@@ -42,7 +42,7 @@ public class EntityTungSoulEater extends EntityMob {
         this.isImmuneToFire = true;
 
         // Target tasks only — movement is handled manually in onLivingUpdate.
-        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, 0, true));
+        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, true));
     }
 
     // -------------------------------------------------------------------------
@@ -68,11 +68,6 @@ public class EntityTungSoulEater extends EntityMob {
         this.getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(64.0D);
     }
 
-    // Required in 1.7.10 to enable the EntityAI task system
-    @Override
-    protected boolean isAIEnabled() {
-        return true;
-    }
 
     // -------------------------------------------------------------------------
     // Flying movement + attack logic
@@ -153,7 +148,7 @@ public class EntityTungSoulEater extends EntityMob {
 
     private void fireAtTarget(EntityLivingBase target) {
         double dx = target.posX - this.posX;
-        double dy = target.boundingBox.minY + (double)(target.height / 2.0F) - (this.posY + (double)(this.height / 2.0F));
+        double dy = target.getEntityBoundingBox().minY + (double)(target.height / 2.0F) - (this.posY + (double)(this.height / 2.0F));
         double dz = target.posZ - this.posZ;
         double speed = MathHelper.sqrt_double(dx * dx + dy * dy + dz * dz);
 

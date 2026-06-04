@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "normal": {
+            "model": "bicbiomecraft:yellow_log"
+        },
+        "inventory": {
+            "model": "bicbiomecraft:yellow_log"
+        }
+    }
+}

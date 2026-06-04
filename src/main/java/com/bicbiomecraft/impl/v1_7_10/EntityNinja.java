@@ -40,10 +40,10 @@ public class EntityNinja extends EntityMob {
         this.tasks.addTask(6, new EntityAILookIdle(this));
 
         // Target hostile mobs within 30 blocks.
-        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityZombie.class,    0, true));
-        this.targetTasks.addTask(2, new EntityAINearestAttackableTarget(this, EntitySkeleton.class,  0, true));
-        this.targetTasks.addTask(3, new EntityAINearestAttackableTarget(this, EntityEnderman.class,  0, true));
-        this.targetTasks.addTask(4, new EntityAINearestAttackableTarget(this, EntityCreeper.class,   0, true));
+        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityZombie.class, true));
+        this.targetTasks.addTask(2, new EntityAINearestAttackableTarget(this, EntitySkeleton.class, true));
+        this.targetTasks.addTask(3, new EntityAINearestAttackableTarget(this, EntityEnderman.class, true));
+        this.targetTasks.addTask(4, new EntityAINearestAttackableTarget(this, EntityCreeper.class, true));
 
         // Equip Tung Sword
         net.minecraft.item.Item sword = ModItems.get("tung_sword");
@@ -65,11 +65,6 @@ public class EntityNinja extends EntityMob {
         this.getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(30.0D);
     }
 
-    // Required in 1.7.10 to enable the EntityAI task system
-    @Override
-    protected boolean isAIEnabled() {
-        return true;
-    }
 
     // -------------------------------------------------------------------------
     // Drops

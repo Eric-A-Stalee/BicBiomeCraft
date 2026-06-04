@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "normal": {
+            "model": "bicbiomecraft:tung_leaf"
+        },
+        "inventory": {
+            "model": "bicbiomecraft:tung_leaf"
+        }
+    }
+}
