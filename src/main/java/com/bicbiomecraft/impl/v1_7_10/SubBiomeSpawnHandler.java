@@ -142,10 +142,13 @@ public class SubBiomeSpawnHandler {
      */
     @SubscribeEvent
     public void onEntityJoinWorld(EntityJoinWorldEvent event) {
-        if (!(event.entity instanceof EntityMooshroom)) {
+        if (event.world == null || event.world.isRemote) {
             return;
         }
-        if (event.world == null || event.world.isRemote) {
+
+        boolean isMooshroom = event.entity instanceof EntityMooshroom;
+        boolean isNether = isNetherMob(event.entity);
+        if (!isMooshroom && !isNether) {
             return;
         }
 
@@ -167,7 +170,10 @@ public class SubBiomeSpawnHandler {
         ZoneStorage storage = ZoneStorage.get(event.world);
         ZoneType zone = storage.getOrAssignZone(event.world, chunkX, chunkZ, pb.getDefinition().type());
 
-        if (!zone.spawnsMooshrooms()) {
+        if (isMooshroom && !zone.spawnsMooshrooms()) {
+            event.setCanceled(true);
+        }
+        if (isNether && !zone.spawnsNetherMobs()) {
             event.setCanceled(true);
         }
     }
