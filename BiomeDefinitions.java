@@ -522,18 +522,18 @@ public final class BiomeDefinitions {
         0.0f,               // rainfall (corrected — desert should be dry, rain is disabled anyway)
         false,              // enableSnow
         true,               // disableRain
-        20,                 // treesPerChunk
-        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
-        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
-        2,                  // deadBushPerChunk
+        1,                  // treesPerChunk (V7.0 had 20 — reduced; deserts are sparse)
+        0,                  // flowersPerChunk
+        1,                  // grassPerChunk
+        5,                  // deadBushPerChunk (bumped — deserts have lots of dead bushes)
         0,                  // mushroomsPerChunk
         50,                 // reedsPerChunk
-        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
+        1,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         10,                 // cactiPerChunk
         "minecraft:sand",           // surfaceBlockA (V7.0: alf.H = sand, ID 12)
         "minecraft:sand",           // surfaceBlockB
-        null,                       // treeGeneratorId (zone system provides tree variety)
+        "bicbiome:yellow_tree",     // treeGeneratorId (yellow trees match desert/sandstone)
         ALL_7_PROFILES,
         TUNG_MONSTERS,
         TUNG_CREATURES,
