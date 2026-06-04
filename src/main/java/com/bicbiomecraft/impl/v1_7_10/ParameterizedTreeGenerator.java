@@ -304,10 +304,6 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
         if (soil == Blocks.sand || soil == Blocks.sandstone) {
             return true;
         }
-        Block tungGrass = ModBlocks.get("bicbiome:tung_grass");
-        if (tungGrass != null && soil == tungGrass) {
-            return true;
-        }
         return soil.canSustainPlant(world, x, y, z,
                 net.minecraftforge.common.util.ForgeDirection.UP,
                 (net.minecraft.block.BlockSapling) Blocks.sapling);
