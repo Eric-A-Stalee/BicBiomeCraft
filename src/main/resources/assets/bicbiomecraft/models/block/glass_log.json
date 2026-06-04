@@ -1,0 +1,7 @@
+{
+    "parent": "block/cube_column",
+    "textures": {
+        "end": "bicbiomecraft:blocks/glasslog_top",
+        "side": "bicbiomecraft:blocks/glassleaf"
+    }
+}

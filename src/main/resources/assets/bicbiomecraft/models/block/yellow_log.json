@@ -1,0 +1,7 @@
+{
+    "parent": "block/cube_column",
+    "textures": {
+        "end": "bicbiomecraft:blocks/yellowlog_top",
+        "side": "bicbiomecraft:blocks/yellowlog_side"
+    }
+}

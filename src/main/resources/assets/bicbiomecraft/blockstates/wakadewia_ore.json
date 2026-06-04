@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "normal": {
+            "model": "bicbiomecraft:wakadewia_ore"
+        },
+        "inventory": {
+            "model": "bicbiomecraft:wakadewia_ore"
+        }
+    }
+}

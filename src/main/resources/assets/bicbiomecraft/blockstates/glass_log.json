@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "normal": {
+            "model": "bicbiomecraft:glass_log"
+        },
+        "inventory": {
+            "model": "bicbiomecraft:glass_log"
+        }
+    }
+}

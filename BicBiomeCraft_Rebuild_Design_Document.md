@@ -900,7 +900,13 @@ public record TreeDefinition(
 > - `ZoneStorage.getOrAssignZone()` and `floodFillZone()` now use `ConcurrentHashMap.putIfAbsent()` instead of `containsKey()`+`put()`, closing the TOCTOU race condition gap. First writer wins if two threads race to assign the same chunk.
 > - `TreeDefinitions` gained a static `BY_ID` HashMap and `byId(String)` method. `ParameterizedBiome.resolveTreeDefinition()` uses the map instead of linear scan of `TreeDefinitions.ALL` (called up to 100 times per chunk in dense biomes), making tree lookup O(1).
 >
-> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate with correct surfaces; 16 zone types active with correct trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Tiered nether mob spawns. Data-driven biome configuration. Tinted tree block system for new cosmetic zones. 252 unique biome x zone combinations from 36 registered IDs. Island biome generates below-sea-level terrain. Mod is close to original V7.0 author's intent with targeted corrections.
+> **Code review fixes (2026-06-04, fifth review session — full codebase audit):**
+> - **CRITICAL: ZoneStorage flood-fill was a no-op.** The seed chunk was pre-stored via `putIfAbsent` before `floodFillZone()`, so when the BFS dequeued it, the `containsKey` guard hit `continue` before reaching the neighbor-enqueuing code — the queue emptied immediately. Zone coherence relied entirely on Voronoi cells being large enough. Fixed: the BFS now recognizes `startKey` specially, skipping the containsKey guard for it so it propagates to cardinal neighbors, while all other pre-stored chunks are still treated as foreign region boundaries.
+> - `ClientProxy`: Registered `RenderProjectile` for `EntityTungFireball` — boss fireballs were invisible (renderer class existed but was never registered).
+> - `ParameterizedIngot`: Added `wakadewia` to the crystal texture suffix check — original `WawokiniumCrystal` was mapping to `wakadewiaingot` instead of `wakadewiacrystal`.
+> - `BicTerrainNoise`: Added `getTerrainValues(seed, x, z, float[2])` — single noise sample returns both rootHeight and heightVariation. `BicChunkProvider`'s inner sampling loop (625 calls per chunk) and `SubBiomeOverlay` now use the combined call instead of two separate `getRootHeight`/`getHeightVariation` calls.
+>
+> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate with correct surfaces; 16 zone types active with correct trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Tiered nether mob spawns. Data-driven biome configuration. Tinted tree block system for new cosmetic zones. 252 unique biome x zone combinations from 36 registered IDs. Island biome generates below-sea-level terrain. Flood-fill zone coherence now actually propagates across contiguous biome regions. Mod is close to original V7.0 author's intent with targeted corrections.
 
 **Goals:**
 - Implement all factories for 1.7.10
@@ -1201,7 +1207,9 @@ Two bugs were found and fixed in the flood-fill implementation:
 
 **Bug 2 — Unconditional overwrite:** When the flood-fill visited a chunk reachable by two paths (e.g. an L-shaped region where a chunk is adjacent to two already-filled chunks), it overwrote the existing correct assignment with a second write. In edge cases this could flip a chunk to a different zone mid-fill. Fix: check `ZoneStorage` before writing; if a zone is already assigned for that chunk, skip it.
 
-Both fixes together ensure that a flood-fill started from any seed converges to a single consistent zone for the entire connected region.
+**Bug 3 — Seed chunk blocks BFS propagation (2026-06-04):** `getOrAssignZone()` stored the seed chunk via `putIfAbsent()` *before* calling `floodFillZone()`. When the BFS dequeued the seed chunk, the `containsKey(current)` guard returned true and hit `continue`, skipping the neighbor-enqueuing code entirely. The BFS queue emptied after one iteration — flood-fill was a complete no-op. Zone coherence was accidentally upheld by Voronoi cells (~2000 blocks) being large enough that biome regions usually fell within a single cell. Fix: the BFS now recognizes `startKey` as a special case, skipping the containsKey guard for it while still applying it to all other chunks (which may belong to different flood-fill regions).
+
+All three fixes together ensure that a flood-fill started from any seed converges to a single consistent zone for the entire connected region.
 
 ### Zone Blend Compatibility Families (Implemented)
 
