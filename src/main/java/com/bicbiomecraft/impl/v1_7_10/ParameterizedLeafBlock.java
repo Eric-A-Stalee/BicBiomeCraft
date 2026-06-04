@@ -36,15 +36,36 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
         String baseName = tree.id().replace("bicbiome:", "").replace("_tree", "");
         this.setBlockName(baseName + "_leaf");
         this.setStepSound(soundTypeGrass);
-        // Register texture: maps to assets/bicbiomecraft/textures/blocks/<name>leaf.png
-        // e.g. "tung" -> "bicbiomecraft:tungleaf", "white" -> "bicbiomecraft:leafwhite"
-        // The reference uses inconsistent naming: tungleaf, netherleaf, glassleaf, purpleleaf,
-        // yellowleaf, BUT "leafwhite" for white. Handle that special case.
-        if (baseName.equals("white")) {
+
+        if (tree.isTinted()) {
+            this.setBlockTextureName("leaves_oak");
+        } else if (baseName.equals("white")) {
             this.setBlockTextureName("bicbiomecraft:leafwhite");
         } else {
             this.setBlockTextureName("bicbiomecraft:" + baseName + "leaf");
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Tint support
+    // -------------------------------------------------------------------------
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public int colorMultiplier(IBlockAccess world, int x, int y, int z) {
+        if (tree.isTinted()) {
+            return tree.tintColor();
+        }
+        return 0xFFFFFF;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public int getRenderColor(int meta) {
+        if (tree.isTinted()) {
+            return tree.tintColor();
+        }
+        return 0xFFFFFF;
     }
 
     // -------------------------------------------------------------------------

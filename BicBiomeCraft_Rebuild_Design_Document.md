@@ -73,13 +73,9 @@ Each material has: ore block, storage block, ingot, full tool set (sword, pickax
 
 **Tree Variants:**
 
-Six distinct tree color schemes, each with normal, huge, and shrub variants:
-- Tung (the mod's signature tree)
-- Nether
-- Glass
-- Purple
-- White
-- Yellow
+Ten tree color families:
+- Tung, Nether, Glass, Purple, White, Yellow — custom log/leaf textures with normal, huge, and shrub variants
+- Blue, Green, Orange, Red — tinted vanilla oak textures via `colorMultiplier()` (NORMAL shape; huge/pillar/triangle derived at runtime via `combineShapeAndColor()`). BLUE_NORMAL uses tint 0x4488FF; GREEN_NORMAL uses tint 0x66CC00.
 
 **Special Features:**
 - Turrets (defensive entities that can be placed)
@@ -157,13 +153,18 @@ Within every registered biome ID, the `ZoneType` enum determines what actually e
 
 ```java
 public enum ZoneType {
-    // Pure zones
+    // Cosmetic zones — tung_grass surface with distinctive grass/foliage color
     TUNG,           // tung grass surface, standard mobs, Tung trees
-    NETHER,         // netherrack/soul_sand surface, nether mobs, fire, Nether trees
-    GLASS,          // glass/bookshelf surface, Glass trees
     PURPLE,         // tung surface, Purple trees
     WHITE,          // tung surface, White trees
     YELLOW,         // tung surface, Yellow trees
+    BLUE,           // tung surface, tinted blue trees (colorMultiplier)
+    GREEN,          // tung surface, tinted green trees (colorMultiplier)
+    ORANGE,         // tung surface, tinted orange trees (colorMultiplier)
+    RED,            // tung surface, tinted red trees (colorMultiplier)
+    // Exotic zones — non-tung surface
+    NETHER,         // netherrack/soul_sand surface, nether mobs, fire, Nether trees
+    GLASS,          // glass/bookshelf surface, Glass trees
     CRYSTAL,        // quartz surface, peaceful (no hostile mobs)
     MUSHROOM,       // mycelium surface, mooshrooms, peaceful
     // Hybrid zones — mixed tung + exotic surface
@@ -174,7 +175,7 @@ public enum ZoneType {
 }
 ```
 
-`ZoneResolver` maps chromatic palette indices (0–9) from `ChromaticColorProvider` to these twelve zone types. The same noise is read by:
+`ZoneResolver` maps chromatic palette indices (0–9) from `ChromaticColorProvider` to these sixteen zone types. The same noise is read by:
 - `ParameterizedBiome.getBiomeGrassColor()` — grass color
 - `ParameterizedBiome.getBiomeFoliageColor()` — foliage color  
 - `ParameterizedBiome.decorate()` — tree family selection (trees match surrounding color)
@@ -582,10 +583,10 @@ Based on the original mod's class files, here's the proposed decomposition:
 | PURPLE | 0xAA00FF | 0x8800CC | Purple trees | Mystical purple |
 | WHITE | 0xFFFFFF | 0xDDDDDD | White trees | Ethereal/ghostly |
 | YELLOW | 0xFFFF00 | 0xCCCC00 | Yellow trees | Bright/golden |
-| BLUE | 0x0000FF | 0x0000CC | (tinted) | Cool blue tint |
-| GREEN | 0x00FF00 | 0x00CC00 | (tinted) | Vibrant green |
-| RED | 0xFF0000 | 0xCC0000 | (tinted) | Aggressive red |
-| ORANGE | 0xFF8800 | 0xCC6600 | (tinted) | Warm orange |
+| BLUE | 0x0000FF | 0x0000CC | Blue trees (tinted oak) | Cool blue tint; uses colorMultiplier |
+| GREEN | 0x00FF00 | 0x00CC00 | Green trees (tinted oak) | Vibrant green; uses colorMultiplier |
+| RED | 0xFF0000 | 0xCC0000 | Red trees (tinted oak) | Aggressive red; uses colorMultiplier |
+| ORANGE | 0xFF8800 | 0xCC6600 | Orange trees (tinted oak) | Warm orange; uses colorMultiplier |
 
 ### Proposed Biome Registration
 
@@ -673,9 +674,12 @@ public record TreeDefinition(
     int leafRadius,
     TreeShape shape,
     boolean hasVines,
-    float branchChance
+    float branchChance,
+    int tintColor       // 0 = no tint (custom texture); nonzero = vanilla oak texture + colorMultiplier()
 ) {}
 ```
+
+**Tinted tree blocks (2026-06-04):** When `tintColor != 0`, `ParameterizedLogBlock` uses `log_oak`/`log_oak_top` textures and returns `tintColor` from `colorMultiplier()`. `ParameterizedLeafBlock` uses `leaves_oak` texture similarly. Both override `getRenderColor()` for inventory display. This allows new color families (BLUE, GREEN, ORANGE, RED) to reuse vanilla oak textures with a color overlay, reducing custom texture count. Huge/pillar/triangle variants are derived at runtime via `combineShapeAndColor(TUNG_HUGE, normalDef)` rather than requiring per-color shape definitions.
 
 ---
 
@@ -723,7 +727,7 @@ public record TreeDefinition(
 > - 19 Java files in `com.bicbiomecraft.data`, zero Minecraft imports
 > - 54 BiomeDefinitions (41 active + 13 dead code completed)
 > - 8 MaterialDefinitions with exact extracted values
-> - 24 TreeDefinitions (6 colors × 4 shapes)
+> - TreeDefinitions (10 color families; 6 custom-texture + 4 tinted-oak)
 > - 12 TurretDefinitions, 12 StaffDefinitions, 14 ProjectileDefinitions, 6 EntityDefinitions
 > - All records include `consolidatedFrom` provenance fields
 > - Data layer compiles standalone with `javac` — no Minecraft dependency
@@ -765,7 +769,7 @@ public record TreeDefinition(
 > **STATUS: COMPLETE**
 >
 > **Key architectural additions since Phase 3:**
-> - `ZoneType` enum (TUNG/NETHER/GLASS/PURPLE/WHITE/YELLOW) — sub-biome zone types; `colorScheme` is a constructor field
+> - `ZoneType` enum (16 types in 3 logical groups: 8 cosmetic / 4 exotic / 4 hybrid) — sub-biome zone types; `colorScheme` is a constructor field
 > - `ZoneResolver` — maps chromatic palette indices to ZoneType via shared noise
 > - `BicWorldType` — custom "BicBiomeCraft" world type in world creation GUI
 > - `BicChunkProvider` — per-position terrain height via `BicTerrainNoise` (instance initializer bug fixed — now in constructor)
@@ -806,7 +810,54 @@ public record TreeDefinition(
 > **Tree generation fixes (2026-06-04):**
 > Pillar trees root through water to ocean floor. Triangle/shrub trees get soil check (no more floating trees). Ice removed from soil check (no trees on frozen rivers). Sand/sandstone added to soil check for desert biomes.
 >
-> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate with correct surfaces; zone types active with correct trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Tiered nether mob spawns. Data-driven biome configuration. Mod is close to original V7.0 author's intent with targeted corrections.
+> **Bug fixes (2026-06-04, later session):**
+> - `ZoneSyncHandler`: Removed `@SideOnly(Side.CLIENT)` annotation — caused dedicated server crash. Side restriction already handled by `registerMessage()`'s `Side.CLIENT` parameter.
+> - Death biome fire generation: Non-zone biomes with netherrack surface now always place 24 fire attempts. Previously gated behind `zoneVariationEnabled` which is false for Death biomes.
+> - Zone-specific tree count override: `savedTrees` in `decorate()` now gets overridden by `zoneDef.treesPerChunk()` so barren zones actually suppress trees.
+> - Removed unused `blendColors()` method from `ParameterizedBiome`.
+> - Death biome treesPerChunk reduced from 5 to 1 (V7.0 had 5, reduced for desolate feel). Flowers, grass, and clay also zeroed out to reinforce barren atmosphere.
+>
+> **Per-chunk tree density jitter (2026-06-04):**
+> `decorate()` applies a +/-25% jitter to the base tree count each chunk (minimum +/-2), so vegetation density varies naturally per chunk instead of being uniform. For Death at base 1, this yields 0-3 trees per chunk. For Jungle at base 80, this yields roughly 60-100 trees. The jitter is applied after zone-specific overrides but before tree placement loops.
+>
+> **4 new cosmetic ZoneTypes added (2026-06-04): BLUE, GREEN, ORANGE, RED**
+> - ZoneType enum reorganized into logical groups: cosmetic (8) / exotic (4) / hybrid (4) — ordinals not preserved (experimental, no saves to protect)
+> - Each uses tung_grass surface with distinctive grass/foliage color
+> - Tree families: blue/green/orange/red — each has a NORMAL TreeDefinition (BLUE_NORMAL tint 0x4488FF, GREEN_NORMAL tint 0x66CC00) using tinted vanilla oak textures via `colorMultiplier()`. ZoneType BLUE and GREEN tree families updated from "tung" to "blue"/"green" so they generate their own tinted trees instead of defaulting to Tung trees.
+> - Blend families: BLUE→cold, GREEN→neutral, ORANGE+RED→warm
+> - Total zone types: **16** (was 12)
+>
+> **Tinted tree block system (2026-06-04, new rendering approach):**
+> - `TreeDefinition` gained `tintColor` field (int, 0 = no tint = custom texture)
+> - `isTinted()` method — when true, blocks use vanilla oak textures with `colorMultiplier()` tint
+> - `ParameterizedLogBlock`: if tinted, uses `log_oak`/`log_oak_top` textures + `colorMultiplier` returns `tintColor`
+> - `ParameterizedLeafBlock`: if tinted, uses `leaves_oak` texture + `colorMultiplier` returns `tintColor`
+> - Both override `getRenderColor()` for inventory display
+> - Prototype for potentially migrating all tree colors to tinted vanilla textures later (texture pack compatibility)
+> - Huge/pillar/triangle variants derived at runtime via `combineShapeAndColor()` — no per-color shape definitions needed
+>
+> **getHugeVariant() simplified (2026-06-04):**
+> - No longer uses per-color HUGE lookup table (`getHugeVariantByLogId` removed)
+> - Uses `combineShapeAndColor(TUNG_HUGE, normalDef)` — any color gets huge variant automatically
+> - Shape eligibility: only NORMAL shape with `minHeight >= 5`
+>
+> **3 BiomeDefinition ColorScheme remaps (2026-06-04):**
+> - TUNG_SLAND: TUNG→NETHER (barren grassland in nether zones, `trees=-999`)
+> - TUNG_FHILLS: PURPLE→TUNG (default forest variant for tung zones)
+> - SBIG_JUNGLE: TUNG→GREEN (vanilla-style jungle in green zones)
+>
+> **Weight table rebalancing (2026-06-04):**
+> - All tables rebalanced with TUNG at ~50% for Tung-dominant archetypes (was 81-85%)
+> - 4 new zone types added to all relevant weight tables
+> - MEGA_JUNGLE TUNG dropped to 12% (designed for full diversity)
+> - ALL_TREES: nearly even distribution across all 16 zone types
+>
+> **Totals (2026-06-04):**
+> - Zone types: **16** (8 cosmetic + 4 exotic + 4 hybrid)
+> - ColorSchemes mapped to zones: **10** (TUNG, NETHER, GLASS, PURPLE, WHITE, YELLOW, BLUE, GREEN, ORANGE, RED)
+> - Unmapped ColorSchemes: DEAD, CHROMATIC (special-purpose, intentionally not zone types)
+>
+> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate with correct surfaces; 16 zone types active with correct trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Tiered nether mob spawns. Data-driven biome configuration. Tinted tree block system for new cosmetic zones. Mod is close to original V7.0 author's intent with targeted corrections.
 
 **Goals:**
 - Implement all factories for 1.7.10
@@ -878,7 +929,7 @@ bicbiomecraft/
 │   │   ├── BiomeDefinitions.java       # 54 biomes (41 active + 13 dead code)
 │   │   ├── BiomeType.java
 │   │   ├── ColorScheme.java
-│   │   ├── ZoneType.java               # 12 zone types with colorScheme constructor field
+│   │   ├── ZoneType.java               # 16 zone types (8 cosmetic / 4 exotic / 4 hybrid) with colorScheme constructor field
 │   │   ├── ZoneBlendResult.java        # Zone boundary blend compatibility result
 │   │   ├── ZoneResolver.java           # Maps palette indices to ZoneType
 │   │   ├── TreeShape.java
@@ -886,7 +937,7 @@ bicbiomecraft/
 │   │   ├── MaterialDefinition.java
 │   │   ├── MaterialDefinitions.java    # 8 materials, exact extracted values
 │   │   ├── TreeDefinition.java
-│   │   ├── TreeDefinitions.java        # 24 trees (6 colors × 4 shapes)
+│   │   ├── TreeDefinitions.java        # Trees (10 color families × shapes; 4 new colors use tinted vanilla oak)
 │   │   ├── TerrainProfile.java
 │   │   ├── EntityDefinition.java
 │   │   ├── EntityDefinitions.java      # 6 entity definitions
@@ -1115,9 +1166,9 @@ To prevent jarring visual transitions at zone boundaries, zones are grouped into
 
 | Family | Members |
 |--------|---------|
-| Cold | GLASS, CRYSTAL, WHITE |
-| Warm | NETHER, YELLOW |
-| Neutral | TUNG, PURPLE, MUSHROOM |
+| Cold | GLASS, CRYSTAL, WHITE, BLUE |
+| Warm | NETHER, YELLOW, ORANGE, RED |
+| Neutral | TUNG, PURPLE, MUSHROOM, GREEN |
 
 ### Zone Weights Derived from V7.0 Class Inventory (Implemented)
 
@@ -1126,6 +1177,8 @@ Rather than assigning arbitrary weights to each zone type, the weights were deri
 Vanilla biome weights were reduced 40% to achieve an approximate 50/50 split between BicBiomeCraft and vanilla biomes during world generation, replacing the earlier 33%/67% split.
 
 **Jungle weight rebalance (2026-06-04):** JUNGLE and MEGA_JUNGLE weights reduced from 8 to 4; RAINFOREST from 5 to 2. This reduces the jungle family from ~49% to ~28% of WARM biome placements, preventing jungle-dominated worlds. SWAMP and ISLAND were also moved from the COOL pool to the WARM pool to better reflect their climate affinity.
+
+**Weight table rebalancing for 16 zone types (2026-06-04):** All weight tables rebalanced with TUNG at ~50% for Tung-dominant archetypes (was 81-85%). 4 new zone types (BLUE, GREEN, ORANGE, RED) added to all relevant tables. MEGA_JUNGLE TUNG dropped to 12% (designed for full diversity). ALL_TREES uses nearly even distribution across all 16 zone types.
 
 ### F3 Debug Overlay Reads ZoneStorage via Server Sync (Implemented)
 
@@ -1183,13 +1236,15 @@ The `forZone()` lookup is the designated extension point: adding a new `BiomeDef
 | RAINFOREST | Base only | Only Purple |
 | ALL_TREES | Base only | Only Chromatic |
 | WINTER | Base only | Only White |
-| DEATH | N/A | Zone variation disabled (fixed nether surface) |
+| DEATH | N/A | Zone variation disabled (fixed nether surface); treesPerChunk=1, flowers/grass/clay zeroed |
 
 **Effect of missing coverage:** In a JUNGLE biome with a NETHER zone, the surface is netherrack and trees are nether-colored, but vegetation density (80 trees, 20 grass, 70 reeds) matches the lush Tung Jungle — because no `(JUNGLE, NETHER)` definition exists to provide sparse rates. Contrast with MEGA_JUNGLE, where the Nether variant has grass=1, reeds=0.
 
 **Extension plan:** Future definitions can be added to `BiomeDefinitions` for any `(BiomeType, ColorScheme)` gap above. Priority targets are archetypes where the visual mismatch is most noticeable — e.g., JUNGLE/NETHER (lush reeds on netherrack) and FOREST/NETHER (flowers on netherrack). These definitions need only specify vegetation rates; surface blocks and tree colors are already handled by the zone system.
 
-Note: HILLS, ISLAND, and SWAMP have ColorSchemes (Orange, Green, Green) that don't correspond to any ZoneType's `colorScheme()` field, so their base definitions are never matched by `forZone()`. This is correct — their base rates are set directly in the constructor, and `forZone()` is purely additive for zone-specific overrides.
+Note: HILLS and SWAMP have ColorSchemes that don't correspond to any ZoneType's `colorScheme()` field, so their base definitions are never matched by `forZone()`. This is correct — their base rates are set directly in the constructor, and `forZone()` is purely additive for zone-specific overrides.
+
+**3 BiomeDefinition ColorScheme remaps (2026-06-04):** TUNG_SLAND remapped TUNG→NETHER (barren grassland in nether zones, `trees=-999`); TUNG_FHILLS remapped PURPLE→TUNG (default forest variant for tung zones); SBIG_JUNGLE remapped TUNG→GREEN (vanilla-style jungle in green zones). These corrections recover lost V7.0 data mappings.
 
 ---
 
@@ -1265,9 +1320,6 @@ should not change.
 ## Appendix C: Recent Git History (as of 2026-06-04)
 
 ```
-XXXXXXX Tiered nether mob spawns + data-driven biome config + surface corrections
-XXXXXXX Full code review: leaf/armor/turret/boss/wonderer bug fixes, dead code cleanup
-XXXXXXX Code review fixes: race condition, dead code, sky color, structures, weight rebalance
 6b8a989 Update all docs and memory for session state preservation
 8daf54c Fix zone storage race conditions + F3 reads actual blocks
 3d6440d Add zone blend compatibility — no more nether in glass zones
@@ -1291,6 +1343,8 @@ b6b1cfd Sub-biome variation system, custom terrain, dictionaries, name fixes
 0ddb902 Fix crashes, textures, and biome registration philosophy
 ```
 
-*Document Version: 1.3 (updated 2026-06-04)*
+Note: Several commits from the 2026-06-04 session (code review fixes, surface corrections, data-driven config, tinted tree blocks, new zone types, weight rebalancing) are on the master branch but not yet merged to main.
+
+*Document Version: 1.4 (updated 2026-06-04)*
 *Created: Design conversation with Claude*
 *For use with: Claude Code implementation*

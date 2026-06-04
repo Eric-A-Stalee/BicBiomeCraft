@@ -8,6 +8,7 @@ import com.bicbiomecraft.data.ColorScheme;
 import com.bicbiomecraft.data.TerrainProfile;
 import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
+import com.bicbiomecraft.data.TreeShape;
 import com.bicbiomecraft.data.ZoneBlendResult;
 import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
@@ -477,6 +478,10 @@ public class ParameterizedBiome extends BiomeGenBase {
             case CRYSTAL_HYBRID:  return 0xDDFFFF;
             case MUSHROOM:
             case MUSHROOM_HYBRID: return 0x8844AA;
+            case BLUE:            return 0x0000FF;
+            case GREEN:           return 0x66CC00;
+            case ORANGE:          return 0xFF6600;
+            case RED:             return 0x993300;
             default:              return 0x99FFFF;
         }
     }
@@ -505,18 +510,6 @@ public class ParameterizedBiome extends BiomeGenBase {
         return (r << 16) | (g << 8) | b;
     }
 
-    /**
-     * Blend two RGB colors by a factor t (0.0 = all c1, 1.0 = all c2).
-     */
-    private static int blendColors(int c1, int c2, double t) {
-        int r1 = (c1 >> 16) & 0xFF, g1 = (c1 >> 8) & 0xFF, b1 = c1 & 0xFF;
-        int r2 = (c2 >> 16) & 0xFF, g2 = (c2 >> 8) & 0xFF, b2 = c2 & 0xFF;
-        int r = (int) (r1 + (r2 - r1) * t);
-        int g = (int) (g1 + (g2 - g1) * t);
-        int b = (int) (b1 + (b2 - b1) * t);
-        return (r << 16) | (g << 8) | b;
-    }
-
     // =========================================================================
     // Tree variant selection based on zone type
     // =========================================================================
@@ -528,6 +521,10 @@ public class ParameterizedBiome extends BiomeGenBase {
         if ("purple".equals(family)) return TreeDefinitions.PURPLE_NORMAL;
         if ("white".equals(family))  return TreeDefinitions.WHITE_NORMAL;
         if ("yellow".equals(family)) return TreeDefinitions.YELLOW_NORMAL;
+        if ("blue".equals(family))   return TreeDefinitions.BLUE_NORMAL;
+        if ("green".equals(family))  return TreeDefinitions.GREEN_NORMAL;
+        if ("orange".equals(family)) return TreeDefinitions.ORANGE_NORMAL;
+        if ("red".equals(family))    return TreeDefinitions.RED_NORMAL;
         return TreeDefinitions.TUNG_NORMAL; // "tung" or default
     }
 
@@ -660,7 +657,8 @@ public class ParameterizedBiome extends BiomeGenBase {
             shape.leafRadius(),        // leaf radius from SHAPE source
             shape.shape(),             // tree shape from SHAPE source
             shape.hasVines(),          // vines from SHAPE source
-            shape.branchChance()       // branch chance from SHAPE source
+            shape.branchChance(),      // branch chance from SHAPE source
+            color.tintColor()          // tint from COLOR source
         );
     }
 
@@ -697,6 +695,7 @@ public class ParameterizedBiome extends BiomeGenBase {
             ZoneType chunkZone = resolveZone(world, worldSeed, chunkX + 8, chunkZ + 8, archetype);
             BiomeDefinition zoneDef = BiomeDefinitions.forZone(archetype, chunkZone);
             if (zoneDef != null && zoneDef != definition) {
+                savedTrees = zoneDef.treesPerChunk();
                 this.theBiomeDecorator.grassPerChunk     = zoneDef.grassPerChunk();
                 this.theBiomeDecorator.flowersPerChunk   = zoneDef.flowersPerChunk();
                 this.theBiomeDecorator.deadBushPerChunk  = zoneDef.deadBushPerChunk();
@@ -724,10 +723,18 @@ public class ParameterizedBiome extends BiomeGenBase {
         this.theBiomeDecorator.cactiPerChunk     = savedCacti;
 
         // --- Tree generation with zone-aware variant selection ---
+        // Per-chunk density jitter: ±25% of base count (min ±2) so vegetation
+        // varies naturally across the landscape instead of uniform density.
+        int treeCount = savedTrees;
         if (savedTrees > 0) {
+            int jitter = Math.max(2, savedTrees / 4);
+            treeCount = savedTrees - jitter + random.nextInt(jitter * 2 + 1);
+            if (treeCount < 0) treeCount = 0;
+        }
+        if (treeCount > 0) {
             boolean doGen = TerrainGen.decorate(world, random, chunkX, chunkZ, TREE);
             if (doGen) {
-                for (int i = 0; i < savedTrees; i++) {
+                for (int i = 0; i < treeCount; i++) {
                     int x = chunkX + random.nextInt(16) + 8;
                     int z = chunkZ + random.nextInt(16) + 8;
                     int y = world.getHeightValue(x, z);
@@ -758,6 +765,17 @@ public class ParameterizedBiome extends BiomeGenBase {
             generateZoneFire(world, random, chunkX, chunkZ, worldSeed, archetype);
             generateCrystalDecoration(world, random, chunkX, chunkZ, worldSeed, archetype);
             generateMushroomDecoration(world, random, chunkX, chunkZ, worldSeed, archetype);
+        } else if ("minecraft:netherrack".equals(definition.surfaceBlockA())) {
+            // Non-zone biomes with netherrack surface (Death) always get fire
+            for (int attempt = 0; attempt < 24; attempt++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int z = chunkZ + random.nextInt(16) + 8;
+                int y = world.getHeightValue(x, z);
+                if (world.getBlock(x, y - 1, z) == Blocks.netherrack
+                        && world.getBlock(x, y, z) == Blocks.air) {
+                    world.setBlock(x, y, z, Blocks.fire, 0, 2);
+                }
+            }
         }
     }
 
@@ -1023,38 +1041,17 @@ public class ParameterizedBiome extends BiomeGenBase {
     // Huge tree chance is now a field on BiomeType — accessed via archetype.hugeTreeChance()
 
     /**
-     * Given a NORMAL-shape tree definition, returns the HUGE variant of the same color.
-     * Returns null if no huge variant exists or if the tree shape should not be scaled up
-     * (swamp, alpine, sparse trees stay small regardless of archetype).
+     * Given a tree definition, returns a HUGE variant with the same color.
+     * Returns null if the tree shouldn't scale up — only NORMAL-shape trees
+     * with minHeight >= 5 get huge variants (swamp, alpine, sparse stay small).
      *
-     * Uses the log block ID to determine color, so this works correctly for both
-     * direct tree definitions AND combined shape+color definitions created by
-     * combineShapeAndColor().
+     * Uses TUNG_HUGE as the shape template and combineShapeAndColor to swap in
+     * the current tree's log/leaf blocks. No per-color HUGE constants needed.
      */
     private static TreeDefinition getHugeVariant(TreeDefinition normalDef) {
-        // Archetype-specific shapes that should never be huge (regardless of color)
-        if (normalDef == TreeDefinitions.TUNG_SWAMP)    return null;
-        if (normalDef == TreeDefinitions.TUNG_ALPINE)   return null;
-        if (normalDef == TreeDefinitions.TUNG_SPARSE)   return null;
-
-        // Look up the huge variant by log block ID (determines the color family).
-        // This handles both direct constants (YELLOW_NORMAL) and combined definitions
-        // (combineShapeAndColor(TUNG_JUNGLE, YELLOW_NORMAL)) which share the same logBlockId.
-        String logId = normalDef.logBlockId();
-        return getHugeVariantByLogId(logId);
-    }
-
-    /**
-     * Returns the HUGE tree variant for a given log block ID, or null if none exists.
-     */
-    private static TreeDefinition getHugeVariantByLogId(String logBlockId) {
-        if ("bicbiome:tung_log".equals(logBlockId))   return TreeDefinitions.TUNG_HUGE;
-        if ("bicbiome:nether_log".equals(logBlockId)) return TreeDefinitions.NETHER_HUGE;
-        if ("bicbiome:glass_log".equals(logBlockId))  return TreeDefinitions.GLASS_HUGE;
-        if ("bicbiome:purple_log".equals(logBlockId)) return TreeDefinitions.PURPLE_HUGE;
-        if ("bicbiome:white_log".equals(logBlockId))  return TreeDefinitions.WHITE_HUGE;
-        if ("bicbiome:yellow_log".equals(logBlockId)) return TreeDefinitions.YELLOW_HUGE;
-        return null;
+        if (normalDef.shape() != TreeShape.NORMAL) return null;
+        if (normalDef.minHeight() < 5) return null;
+        return combineShapeAndColor(TreeDefinitions.TUNG_HUGE, normalDef);
     }
 
     // =========================================================================

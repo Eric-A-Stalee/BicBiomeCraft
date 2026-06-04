@@ -4,8 +4,6 @@ import com.bicbiomecraft.data.ZoneType;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
-import cpw.mods.fml.relauncher.Side;
-import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 
@@ -15,8 +13,11 @@ import net.minecraft.client.multiplayer.WorldClient;
  * Receives (chunkX, chunkZ, zoneOrdinal) from the server and stores it in
  * the client's ZoneStorage. This runs on the Netty I/O thread, so the actual
  * storage write is scheduled to the client main thread via addScheduledTask.
+ *
+ * NOT annotated @SideOnly(Side.CLIENT) — the class literal reference in
+ * BicBiomeCraft.preInit() must resolve on dedicated servers without crashing.
+ * Side restriction is handled by registerMessage()'s Side.CLIENT parameter.
  */
-@SideOnly(Side.CLIENT)
 public class ZoneSyncHandler implements IMessageHandler<ZoneSyncMessage, IMessage> {
 
     @Override

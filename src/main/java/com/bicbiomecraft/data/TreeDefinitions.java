@@ -191,6 +191,38 @@ public final class TreeDefinitions {
         8, 16, 2, TreeShape.TRIANGLE, false, 0.0f
     );
 
+    // === Blue Trees (tinted vanilla oak texture) ===
+    public static final TreeDefinition BLUE_NORMAL = new TreeDefinition(
+        "bicbiome:blue_tree", "Blue Tree",
+        new String[]{"Tinted oak — completing V7.0 dead-code BiomeGenBlueGrass/BlueJungle"},
+        "bicbiome:blue_log", "bicbiome:blue_leaf", "bicbiome:blue_sapling", "bicbiome:huge_blue_sapling",
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0x4488FF
+    );
+
+    // === Green Trees (tinted vanilla oak texture) ===
+    public static final TreeDefinition GREEN_NORMAL = new TreeDefinition(
+        "bicbiome:green_tree", "Green Tree",
+        new String[]{"Tinted oak — completing V7.0 dead-code BiomeGenGreenGrass/GreenJungle"},
+        "bicbiome:green_log", "bicbiome:green_leaf", "bicbiome:green_sapling", "bicbiome:huge_green_sapling",
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0x66CC00
+    );
+
+    // === Orange Trees (tinted vanilla oak texture) ===
+    public static final TreeDefinition ORANGE_NORMAL = new TreeDefinition(
+        "bicbiome:orange_tree", "Orange Tree",
+        new String[]{"Tinted birch — completing V7.0 dead-code BiomeGenOrangeGrass/OrangeJungle"},
+        "bicbiome:orange_log", "bicbiome:orange_leaf", "bicbiome:orange_sapling", "bicbiome:huge_orange_sapling",
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xFF8800
+    );
+
+    // === Red Trees (tinted vanilla birch texture) ===
+    public static final TreeDefinition RED_NORMAL = new TreeDefinition(
+        "bicbiome:red_tree", "Red Tree",
+        new String[]{"Tinted birch — completing V7.0 dead-code BiomeGenRedGrass/RedJungle"},
+        "bicbiome:red_log", "bicbiome:red_leaf", "bicbiome:red_sapling", "bicbiome:huge_red_sapling",
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xCC3300
+    );
+
     // === Archetype-specific shape variants ===
     // Swamp trees: short, with vines (mimics vanilla swamp tree feel)
     public static final TreeDefinition TUNG_SWAMP = new TreeDefinition(
@@ -231,6 +263,10 @@ public final class TreeDefinitions {
         GLASS_NORMAL, GLASS_HUGE, GLASS_PILLAR, GLASS_TRIANGLE,
         PURPLE_NORMAL, PURPLE_HUGE, PURPLE_PILLAR, PURPLE_TRIANGLE,
         WHITE_NORMAL, WHITE_HUGE, WHITE_PILLAR, WHITE_TRIANGLE,
-        YELLOW_NORMAL, YELLOW_HUGE, YELLOW_PILLAR, YELLOW_TRIANGLE
+        YELLOW_NORMAL, YELLOW_HUGE, YELLOW_PILLAR, YELLOW_TRIANGLE,
+        BLUE_NORMAL,
+        GREEN_NORMAL,
+        ORANGE_NORMAL,
+        RED_NORMAL
     };
 }

@@ -147,6 +147,9 @@ public final class BiomeDefinitions {
     // --- TUNG_SLAND ---
     // Consolidated from: BiomeGenTungSland (IDs 47 × 7 tiers)
     // Barren red-sky wasteland — virtually no vegetation.
+    // ColorScheme: NETHER (not TUNG) — avoids key collision with TUNG_BASE on the
+    // (GRASSLAND, TUNG) forZone() slot. Thematic fit: nether-corrupted grasslands
+    // should be barren, and this definition's red sky + no vegetation delivers that.
     public static final BiomeDefinition TUNG_SLAND = new BiomeDefinition(
         "bicbiome:tung_sland",
         "Tung Sland",
@@ -173,7 +176,7 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.TUNG
+        ColorScheme.NETHER
     );
 
     // --- TUNG_SAVANNA ---
@@ -344,6 +347,10 @@ public final class BiomeDefinitions {
     // --- TUNG_FHILLS ---
     // Consolidated from: BiomeGenTungFHills (IDs 39 × 7 tiers)
     // Forested hills with magenta sky.
+    // ColorScheme: TUNG (not PURPLE) — avoids key collision with TUNG_BTFOREST on
+    // the (FOREST, PURPLE) forZone() slot. FOREST:TUNG was unoccupied (the
+    // representative TUNG_SFOREST uses WHITE), so this becomes the TUNG zone
+    // variant for forests — moderate trees (7), grassier ground (5).
     public static final BiomeDefinition TUNG_FHILLS = new BiomeDefinition(
         "bicbiome:tung_fhills",
         "Tung Forested Hills",
@@ -370,7 +377,7 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.PURPLE
+        ColorScheme.TUNG
     );
 
     // --- TUNG_GLACIER ---
@@ -810,6 +817,9 @@ public final class BiomeDefinitions {
     // --- SBIG_JUNGLE ---
     // Consolidated from: BiomeGenSBigJungle (IDs 146 × 2 tiers)
     // Vanilla-style big jungle with standard huge trees. Cyan-blue sky.
+    // ColorScheme: GREEN (not TUNG) — avoids key collision with TUNG_MEGA_JUNGLE
+    // on the (MEGA_JUNGLE, TUNG) forZone() slot. GREEN fits the vanilla-style
+    // jungle feel, and its skyColor (0x24B01C) is already green.
     public static final BiomeDefinition SBIG_JUNGLE = new BiomeDefinition(
         "bicbiome:sbig_jungle",
         "Big Jungle",
@@ -836,7 +846,7 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.TUNG
+        ColorScheme.GREEN
     );
 
     // --- SSNOW_BIG_JUNGLE ---
@@ -1034,13 +1044,13 @@ public final class BiomeDefinitions {
         3.0f,               // rainfall
         false,              // enableSnow
         true,               // disableRain
-        5,                  // treesPerChunk
-        2,                  // flowersPerChunk (BiomeDecoratorBicBiome default — not overridden in original)
-        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
+        1,                  // treesPerChunk (V7.0 had 5 — reduced; death should be desolate)
+        0,                  // flowersPerChunk (none — hellscape)
+        0,                  // grassPerChunk (none — netherrack surface)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
-        1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
+        0,                  // clayPerChunk (none — netherrack surface)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
         "minecraft:netherrack",     // surfaceBlockA
