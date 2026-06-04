@@ -150,13 +150,16 @@ public class ParameterizedBiome extends BiomeGenBase {
             }
         }
 
-        // Add nether mobs for biomes that can roll NETHER_HYBRID zones.
-        // SubBiomeSpawnHandler filters them to only spawn in nether zones.
+        // Nether mobs for zones with nether presence. SubBiomeSpawnHandler
+        // filters: pure NETHER gets all three, NETHER_HYBRID gets pigmen +
+        // magma cubes only (no ghasts — too disruptive for a mixed zone).
         if (zoneVariationEnabled) {
             this.spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(
                 EntityPigZombie.class, 3, 1, 2));
             this.spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(
                 EntityMagmaCube.class, 1, 1, 1));
+            this.spawnableMonsterList.add(new BiomeGenBase.SpawnListEntry(
+                EntityGhast.class, 2, 1, 1));
         }
 
         if (definition.creatureSpawns() != null) {

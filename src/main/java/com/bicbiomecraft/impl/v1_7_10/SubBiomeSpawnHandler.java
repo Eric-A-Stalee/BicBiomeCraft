@@ -60,9 +60,14 @@ public class SubBiomeSpawnHandler {
             return;
         }
 
-        // Nether mobs: only in NETHER/NETHER_HYBRID zones
-        if (isNetherMob(event.entity) && !zone.spawnsNetherMobs()) {
-            event.setResult(Event.Result.DENY);
+        // Nether mobs: pigmen/magma cubes in NETHER + NETHER_HYBRID,
+        // ghasts in pure NETHER only (too disruptive for hybrid zones)
+        if (isNetherMob(event.entity)) {
+            if (!zone.spawnsNetherMobs()) {
+                event.setResult(Event.Result.DENY);
+            } else if (event.entity instanceof EntityGhast && zone == ZoneType.NETHER_HYBRID) {
+                event.setResult(Event.Result.DENY);
+            }
             return;
         }
 
@@ -84,7 +89,8 @@ public class SubBiomeSpawnHandler {
 
     private static boolean isNetherMob(net.minecraft.entity.Entity entity) {
         return entity instanceof EntityPigZombie
-            || entity instanceof EntityMagmaCube;
+            || entity instanceof EntityMagmaCube
+            || entity instanceof EntityGhast;
     }
 
     /**
