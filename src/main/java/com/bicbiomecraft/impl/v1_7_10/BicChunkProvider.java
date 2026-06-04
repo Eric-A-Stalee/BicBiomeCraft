@@ -344,7 +344,7 @@ public class BicChunkProvider implements IChunkGenerator {
 
         this.generateTerrainShape(chunkX, chunkZ, primer);
         this.biomesForGeneration = this.worldObj.getBiomeProvider()
-            .loadBlockGeneratorData(this.biomesForGeneration, chunkX * 16, chunkZ * 16, 16, 16);
+            .getBiomes(this.biomesForGeneration, chunkX * 16, chunkZ * 16, 16, 16);
         this.replaceBlocksForBiome(chunkX, chunkZ, primer, this.biomesForGeneration);
 
         this.caveGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
@@ -374,7 +374,7 @@ public class BicChunkProvider implements IChunkGenerator {
         int k = chunkX * 16;
         int l = chunkZ * 16;
         BlockPos chunkCorner = new BlockPos(k, 0, l);
-        Biome biome = this.worldObj.getBiomeGenForCoords(chunkCorner.add(16, 0, 16));
+        Biome biome = this.worldObj.getBiome(chunkCorner.add(16, 0, 16));
         this.rand.setSeed(this.worldObj.getSeed());
         long i1 = this.rand.nextLong() / 2L * 2L + 1L;
         long j1 = this.rand.nextLong() / 2L * 2L + 1L;
@@ -450,7 +450,7 @@ public class BicChunkProvider implements IChunkGenerator {
     @Override
     @SuppressWarnings("rawtypes")
     public List getPossibleCreatures(EnumCreatureType creatureType, BlockPos pos) {
-        Biome biome = this.worldObj.getBiomeGenForCoords(pos);
+        Biome biome = this.worldObj.getBiome(pos);
         return creatureType == EnumCreatureType.MONSTER
             && this.scatteredFeatureGenerator.isInsideStructure(pos)
                 ? this.scatteredFeatureGenerator.getScatteredFeatureSpawnList()

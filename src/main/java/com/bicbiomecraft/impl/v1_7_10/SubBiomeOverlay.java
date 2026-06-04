@@ -40,7 +40,7 @@ public class SubBiomeOverlay {
             int y = MathHelper.floor_double(player.posY);
             int z = MathHelper.floor_double(player.posZ);
 
-            Biome biome = world.getBiomeGenForCoords(new net.minecraft.util.math.BlockPos(x, 0, z));
+            Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(x, 0, z));
 
             if (biome instanceof ParameterizedBiome) {
                 ParameterizedBiome paramBiome = (ParameterizedBiome) biome;

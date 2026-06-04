@@ -52,7 +52,7 @@ public class BicScatteredFeature extends MapGenScatteredFeature {
 
         public BicStart(World world, Random rand, int chunkX, int chunkZ) {
             super(chunkX, chunkZ);
-            Biome biome = world.getBiomeGenForCoords(new net.minecraft.util.math.BlockPos(chunkX * 16 + 8, 0, chunkZ * 16 + 8));
+            Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(chunkX * 16 + 8, 0, chunkZ * 16 + 8));
 
             if (biome instanceof ParameterizedBiome) {
                 ParameterizedBiome pb = (ParameterizedBiome) biome;

@@ -58,7 +58,7 @@ public class ModWorldGen implements IWorldGenerator {
             if (oreGen == null || !oreGen.spawnsInOverworld()) continue;
 
             if (oreGen.biomeGated()) {
-                net.minecraft.world.biome.Biome biome = world.getBiomeGenForCoords(new net.minecraft.util.math.BlockPos(worldX + 8, 0, worldZ + 8));
+                net.minecraft.world.biome.Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(worldX + 8, 0, worldZ + 8));
                 if (!(biome instanceof ParameterizedBiome)) continue;
                 BiomeType type = ((ParameterizedBiome) biome).getDefinition().type();
                 if (type != BiomeType.DEATH) continue;

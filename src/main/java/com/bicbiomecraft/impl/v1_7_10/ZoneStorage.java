@@ -211,7 +211,7 @@ public class ZoneStorage extends WorldSavedData {
             }
 
             if (current != startKey) {
-                Biome biome = world.getBiomeGenForCoords(new net.minecraft.util.math.BlockPos(cx * 16 + 8, 0, cz * 16 + 8));
+                Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(cx * 16 + 8, 0, cz * 16 + 8));
                 if (!(biome instanceof ParameterizedBiome)) {
                     continue;
                 }

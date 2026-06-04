@@ -41,7 +41,7 @@ public class SubBiomeSpawnHandler {
         int z = MathHelper.floor_double(event.getZ());
 
         // Only apply zone filtering within our biomes
-        Biome biome = world.getBiomeGenForCoords(new net.minecraft.util.math.BlockPos(x, 0, z));
+        Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(x, 0, z));
         if (!(biome instanceof ParameterizedBiome)) {
             return;
         }
@@ -131,7 +131,7 @@ public class SubBiomeSpawnHandler {
         int x = MathHelper.floor_double(event.getEntity().posX);
         int z = MathHelper.floor_double(event.getEntity().posZ);
 
-        Biome biome = event.getWorld().getBiomeGenForCoords(new net.minecraft.util.math.BlockPos(x, 0, z));
+        Biome biome = event.getWorld().getBiome(new net.minecraft.util.math.BlockPos(x, 0, z));
         if (!(biome instanceof ParameterizedBiome)) {
             return;
         }
