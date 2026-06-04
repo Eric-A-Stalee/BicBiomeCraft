@@ -29,7 +29,7 @@ public enum BiomeType {
     DESERT_MOUNTAIN("desert", 4,  0, "bicbiome:tung_alpine_tree",   TerrainProfile.HILLS_DRAMATIC, ZoneWeightTables.DESERT_MOUNTAIN),
     GEOMETRIC_PILLAR  ("cool", 2, 0, "bicbiome:tung_pillar_tree",   null,                          ZoneWeightTables.GEOMETRIC_PILLAR),
     GEOMETRIC_TRIANGLE("cool", 2, 0, "bicbiome:tung_triangle_tree", null,                          ZoneWeightTables.GEOMETRIC_TRIANGLE),
-    DEATH          ("desert", 6,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.HILLS_DRAMATIC, ZoneWeightTables.DEATH),
+    DEATH          ("desert", 1,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.HILLS_DRAMATIC, ZoneWeightTables.DEATH),
     ISLAND         ("warm",   3,  0, "bicbiome:tung_tree",          TerrainProfile.HILLS_GENTLE,   ZoneWeightTables.TUNG_DOMINANT),
     MEADOW         ("cool",   3,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.HILLS_MODERATE, ZoneWeightTables.TUNG_DOMINANT),
     SAVANNA        ("desert", 8,  0, "bicbiome:tung_sparse_tree",   TerrainProfile.HILLS_MODERATE, ZoneWeightTables.TUNG_DOMINANT),

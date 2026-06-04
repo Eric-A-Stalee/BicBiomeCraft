@@ -447,15 +447,18 @@ public final class BiomeDefinitions {
     // --- SWINTER ---
     // Consolidated from: BiomeGenSWinter (IDs 145 × 2 tiers)
     // Winter forest with white trees. Purple sky.
+    // V7.0 had temperature=0.8, enableSnow=false — a bug in the original (a biome
+    // named "Snowlands" in the ICY category tagged COLD+SNOWY should have snow).
+    // Fixed: temperature=0.0, enableSnow=true, matching SSNOW_BIG_JUNGLE precedent.
     public static final BiomeDefinition SWINTER = new BiomeDefinition(
         "bicbiome:swinter",
         "Tung Snowlands",
         new String[]{"BiomeGenSWinter"},
         BiomeType.WINTER,
         0x9900FF,           // skyColor
-        0.8f,               // temperature
+        0.0f,               // temperature (V7.0: 0.8 — bug fix: snow needs < 0.15)
         0.9f,               // rainfall
-        false,              // enableSnow
+        true,               // enableSnow (V7.0: false — bug fix: "Snowlands" should snow)
         false,              // disableRain
         7,                  // treesPerChunk
         1,                  // flowersPerChunk (original BiomeGenSWinter)
