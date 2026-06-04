@@ -4,7 +4,7 @@ import com.bicbiomecraft.data.MaterialDefinition;
 import com.bicbiomecraft.data.MaterialDefinitions;
 import com.bicbiomecraft.data.StaffDefinition;
 import com.bicbiomecraft.data.StaffDefinitions;
-import cpw.mods.fml.common.registry.GameRegistry;
+import net.minecraftforge.fml.common.registry.GameRegistry;
 import net.minecraft.item.Item;
 
 import java.util.HashMap;

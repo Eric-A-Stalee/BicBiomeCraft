@@ -1,13 +1,16 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.StaffDefinition;
-import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.EnumActionResult;
+import net.minecraft.util.EnumHand;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.ArrowLooseEvent;
@@ -33,10 +36,6 @@ public class ParameterizedStaff extends Item {
         }
         String name = definition.id().replace("bicbiome:", "");
         this.setUnlocalizedName(name);
-        // Texture: strip underscores to match file naming convention
-        // e.g. "bongika_staff" -> "bicbiomecraft:bongikastaff"
-        // e.g. "firerar_staff" -> "bicbiomecraft:firerarstaff"
-        this.setTextureName("bicbiomecraft:" + name.replace("_", ""));
     }
 
     // -------------------------------------------------------------------------
@@ -50,47 +49,57 @@ public class ParameterizedStaff extends Item {
 
     @Override
     public EnumAction getItemUseAction(ItemStack stack) {
-        return EnumAction.bow;
+        return EnumAction.BOW;
     }
 
     /**
      * Begin charging when right-clicked, provided the player has coal as ammo
-     * or is in creative mode — matching BongikaStaff.onItemRightClick().
+     * or is in creative mode.
      */
     @Override
-    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        ArrowNockEvent event = new ArrowNockEvent(player, stack);
+    public ActionResult<ItemStack> onItemRightClick(ItemStack stack, World world,
+                                                     EntityPlayer player, EnumHand hand) {
+        boolean hasAmmo = player.capabilities.isCreativeMode
+                || player.inventory.hasItemStack(new ItemStack(Items.COAL));
+
+        ArrowNockEvent event = new ArrowNockEvent(player, stack, hand, world, hasAmmo);
         MinecraftForge.EVENT_BUS.post(event);
         if (event.isCanceled()) {
-            return event.result;
+            return event.getAction();
         }
 
-        if (player.capabilities.isCreativeMode || player.inventory.hasItem(Items.coal)) {
-            player.setItemInUse(stack, this.getMaxItemUseDuration(stack));
+        if (hasAmmo) {
+            player.setActiveHand(hand);
+            return new ActionResult<ItemStack>(EnumActionResult.SUCCESS, stack);
         }
-
-        return stack;
+        return new ActionResult<ItemStack>(EnumActionResult.FAIL, stack);
     }
 
     /**
      * Fire the projectile on release.
-     * Charge calculation and enchantment bonuses mirror BongikaStaff.onPlayerStoppedUsing().
      */
     @Override
-    public void onPlayerStoppedUsing(ItemStack stack, World world, EntityPlayer player, int timeLeft) {
+    public void onPlayerStoppedUsing(ItemStack stack, World world,
+                                      EntityLivingBase entityLiving, int timeLeft) {
+        if (!(entityLiving instanceof EntityPlayer)) return;
+        EntityPlayer player = (EntityPlayer) entityLiving;
+
         int chargeTime = this.getMaxItemUseDuration(stack) - timeLeft;
 
-        ArrowLooseEvent event = new ArrowLooseEvent(player, stack, chargeTime);
+        boolean hasAmmo = player.capabilities.isCreativeMode
+                || player.inventory.hasItemStack(new ItemStack(Items.COAL));
+        ArrowLooseEvent event = new ArrowLooseEvent(player, stack, world, chargeTime, hasAmmo);
         MinecraftForge.EVENT_BUS.post(event);
         if (event.isCanceled()) {
             return;
         }
-        chargeTime = event.charge;
+        chargeTime = event.getCharge();
 
         boolean infiniteAmmo = player.capabilities.isCreativeMode
-                || EnchantmentHelper.getEnchantmentLevel(Enchantment.infinity.effectId, stack) > 0;
+                || EnchantmentHelper.getEnchantmentLevel(
+                        net.minecraft.init.Enchantments.INFINITY, stack) > 0;
 
-        if (!infiniteAmmo && !player.inventory.hasItem(Items.coal)) {
+        if (!infiniteAmmo && !player.inventory.hasItemStack(new ItemStack(Items.COAL))) {
             return;
         }
 
@@ -119,28 +128,30 @@ public class ParameterizedStaff extends Item {
                 arrow.setIsCritical(true);
             }
             int power = EnchantmentHelper.getEnchantmentLevel(
-                    Enchantment.power.effectId, stack);
+                    net.minecraft.init.Enchantments.POWER, stack);
             if (power > 0) {
                 arrow.setDamage(arrow.getDamage() + power * 0.5D + 0.5D);
             }
             int punch = EnchantmentHelper.getEnchantmentLevel(
-                    Enchantment.punch.effectId, stack);
+                    net.minecraft.init.Enchantments.PUNCH, stack);
             if (punch > 0) {
                 arrow.setKnockbackStrength(punch);
             }
             if (EnchantmentHelper.getEnchantmentLevel(
-                    Enchantment.flame.effectId, stack) > 0) {
+                    net.minecraft.init.Enchantments.FLAME, stack) > 0) {
                 arrow.setFire(100);
             }
             world.spawnEntityInWorld(arrow);
         }
 
         stack.damageItem(1, player);
-        world.playSoundAtEntity(player, "random.bow", 1.0F,
+        world.playSound(null, player.posX, player.posY, player.posZ,
+                net.minecraft.init.SoundEvents.ENTITY_ARROW_SHOOT,
+                net.minecraft.util.SoundCategory.PLAYERS, 1.0F,
                 1.0F / (itemRand.nextFloat() * 0.4F + 1.2F) + charge * 0.5F);
 
         if (!infiniteAmmo) {
-            player.inventory.consumeInventoryItem(Items.coal);
+            player.inventory.clearMatchingItems(Items.COAL, -1, 1, null);
         }
     }
 

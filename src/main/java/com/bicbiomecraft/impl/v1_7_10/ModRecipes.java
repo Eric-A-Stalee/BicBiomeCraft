@@ -4,7 +4,7 @@ import com.bicbiomecraft.data.MaterialDefinition;
 import com.bicbiomecraft.data.MaterialDefinitions;
 import com.bicbiomecraft.data.StaffDefinition;
 import com.bicbiomecraft.data.StaffDefinitions;
-import cpw.mods.fml.common.registry.GameRegistry;
+import net.minecraftforge.fml.common.registry.GameRegistry;
 import net.minecraft.block.Block;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
@@ -64,27 +64,27 @@ public class ModRecipes {
             if (sword != null) {
                 GameRegistry.addRecipe(new ItemStack(sword),
                         " I ", " I ", " S ",
-                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.stick));
+                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.STICK));
             }
             if (pickaxe != null) {
                 GameRegistry.addRecipe(new ItemStack(pickaxe),
                         "III", " S ", " S ",
-                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.stick));
+                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.STICK));
             }
             if (axe != null) {
                 GameRegistry.addRecipe(new ItemStack(axe),
                         "II ", "IS ", " S ",
-                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.stick));
+                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.STICK));
             }
             if (spade != null) {
                 GameRegistry.addRecipe(new ItemStack(spade),
                         " I ", " S ", " S ",
-                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.stick));
+                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.STICK));
             }
             if (hoe != null) {
                 GameRegistry.addRecipe(new ItemStack(hoe),
                         "II ", " S ", " S ",
-                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.stick));
+                        'I', new ItemStack(ingot), 'S', new ItemStack(Items.STICK));
             }
         }
     }

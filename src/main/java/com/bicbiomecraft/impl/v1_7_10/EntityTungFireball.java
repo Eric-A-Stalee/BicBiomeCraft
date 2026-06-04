@@ -28,7 +28,7 @@ public class EntityTungFireball extends EntityLargeFireball {
         super(world, shooter, accelX, accelY, accelZ);
         // Boost explosion power over vanilla ghast fireballs.
         // field_92057_e is the SRG name for explosionPower in 1.7.10
-        this.field_92057_e = 3;
+        this.explosionPower = 3;
     }
 
     // -------------------------------------------------------------------------

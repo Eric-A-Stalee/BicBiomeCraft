@@ -2,7 +2,7 @@ package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.BiomeType;
 import net.minecraft.world.World;
-import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.biome.Biome;
 import net.minecraft.world.gen.structure.ComponentScatteredFeaturePieces;
 import net.minecraft.world.gen.structure.MapGenScatteredFeature;
 import net.minecraft.world.gen.structure.StructureStart;
@@ -16,8 +16,8 @@ import java.util.Random;
  * Extends MapGenScatteredFeature to spawn the correct structure type
  * (jungle temple, desert pyramid, or witch hut) in BicBiomeCraft biomes.
  *
- * Vanilla's Start constructor checks biome instances (BiomeGenBase.jungle,
- * BiomeGenBase.desert, etc.) — our ParameterizedBiome instances never match.
+ * Vanilla's Start constructor checks biome instances (Biome.getBiome(21),
+ * Biome.getBiome(2), etc.) — our ParameterizedBiome instances never match.
  * This subclass overrides getStructureStart() to check BiomeType instead.
  */
 public class BicScatteredFeature extends MapGenScatteredFeature {
@@ -28,12 +28,12 @@ public class BicScatteredFeature extends MapGenScatteredFeature {
      * replace it with a mutable ArrayList copy first.
      */
     @SuppressWarnings("unchecked")
-    public static void addBiomesToList(List<BiomeGenBase> biomes) {
+    public static void addBiomesToList(List<Biome> biomes) {
         try {
             Field field = MapGenScatteredFeature.class.getDeclaredField("biomelist");
             field.setAccessible(true);
-            List<BiomeGenBase> current = (List<BiomeGenBase>) field.get(null);
-            ArrayList<BiomeGenBase> mutable = new ArrayList<BiomeGenBase>(current);
+            List<Biome> current = (List<Biome>) field.get(null);
+            ArrayList<Biome> mutable = new ArrayList<Biome>(current);
             mutable.addAll(biomes);
             field.set(null, mutable);
         } catch (Exception e) {
@@ -52,7 +52,7 @@ public class BicScatteredFeature extends MapGenScatteredFeature {
 
         public BicStart(World world, Random rand, int chunkX, int chunkZ) {
             super(chunkX, chunkZ);
-            BiomeGenBase biome = world.getBiomeGenForCoords(chunkX * 16 + 8, chunkZ * 16 + 8);
+            Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(chunkX * 16 + 8, 0, chunkZ * 16 + 8));
 
             if (biome instanceof ParameterizedBiome) {
                 ParameterizedBiome pb = (ParameterizedBiome) biome;
@@ -67,9 +67,9 @@ public class BicScatteredFeature extends MapGenScatteredFeature {
                     this.components.add(new ComponentScatteredFeaturePieces.DesertPyramid(rand, chunkX * 16, chunkZ * 16));
                 }
             } else {
-                if (biome == BiomeGenBase.jungle || biome == BiomeGenBase.jungleHills) {
+                if (biome == Biome.getBiome(21) || biome == Biome.getBiome(22)) {
                     this.components.add(new ComponentScatteredFeaturePieces.JunglePyramid(rand, chunkX * 16, chunkZ * 16));
-                } else if (biome == BiomeGenBase.swampland) {
+                } else if (biome == Biome.getBiome(6)) {
                     this.components.add(new ComponentScatteredFeaturePieces.SwampHut(rand, chunkX * 16, chunkZ * 16));
                 } else {
                     this.components.add(new ComponentScatteredFeaturePieces.DesertPyramid(rand, chunkX * 16, chunkZ * 16));

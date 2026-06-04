@@ -1,20 +1,13 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import net.minecraft.client.renderer.entity.RenderLiving;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
 
 /**
  * Renderer for all turret variants.
- *
- * Uses the custom ModelTurret (base + head + barrel) and selects the
- * texture based on the turret's TurretDefinition type.
- *
- * Texture paths correspond to the original mod's turret textures:
- *   /Turret/Turret.png          -> textures/entity/turret.png
- *   /Turret/ExplosiveTurret.png -> textures/entity/turret_explosive.png
- *   /Turret/FireTurret.png      -> textures/entity/turret_fire.png
- *   /Turret/GlassTurret.png     -> textures/entity/turret_glass.png
+ * Migrated to 1.8.9: RenderLiving requires RenderManager.
  */
 public class RenderTurret extends RenderLiving {
 
@@ -27,8 +20,8 @@ public class RenderTurret extends RenderLiving {
     private static final ResourceLocation TEXTURE_GLASS =
         new ResourceLocation("bicbiomecraft", "textures/entity/turret_glass.png");
 
-    public RenderTurret() {
-        super(new ModelTurret(), 0.3F);
+    public RenderTurret(RenderManager manager) {
+        super(manager, new ModelTurret(), 0.3F);
     }
 
     @Override

@@ -18,9 +18,8 @@ public class ParameterizedIngot extends Item {
         this.setMaxStackSize(64);
         // Texture mapping: most materials use "<name>ingot" but skinkium and crevbura
         // use "<name>crystal" (matching the original mod's SkinkiumCrystal/CrevburaCrystal items)
-        String textureSuffix = (baseName.equals("skinkium") || baseName.equals("crevbura"))
-            ? "crystal" : "ingot";
-        this.setTextureName("bicbiomecraft:" + baseName + textureSuffix);
+        String textureSuffix = (baseName.equals("skinkium") || baseName.equals("crevbura")
+            || baseName.equals("wakadewia")) ? "crystal" : "ingot";
     }
 
     public MaterialDefinition getMaterial() {

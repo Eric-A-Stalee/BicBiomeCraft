@@ -2,7 +2,7 @@ package com.bicbiomecraft.impl.v1_7_10;
 
 import net.minecraft.world.World;
 import net.minecraft.world.WorldType;
-import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraft.world.chunk.IChunkGenerator;
 
 /**
  * Custom WorldType for BicBiomeCraft.
@@ -40,7 +40,7 @@ public class BicWorldType extends WorldType {
      * position-based noise rather than static biome fields.
      */
     @Override
-    public IChunkProvider getChunkGenerator(World world, String generatorOptions) {
+    public IChunkGenerator getChunkGenerator(World world, String generatorOptions) {
         return new BicChunkProvider(world, world.getSeed(), world.getWorldInfo().isMapFeaturesEnabled());
     }
 
