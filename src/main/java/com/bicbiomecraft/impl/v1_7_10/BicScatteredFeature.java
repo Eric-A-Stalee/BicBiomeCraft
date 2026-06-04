@@ -43,7 +43,7 @@ public class BicScatteredFeature extends MapGenScatteredFeature {
 
     @Override
     protected StructureStart getStructureStart(int chunkX, int chunkZ) {
-        return new BicStart(this.worldObj, this.rand, chunkX, chunkZ);
+        return new BicStart(this.world, this.rand, chunkX, chunkZ);
     }
 
     public static class BicStart extends StructureStart {

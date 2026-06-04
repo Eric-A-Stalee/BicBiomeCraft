@@ -30,7 +30,7 @@ public class ZoneSyncHandler implements IMessageHandler<ZoneSyncMessage, IMessag
         Minecraft.getMinecraft().addScheduledTask(new Runnable() {
             @Override
             public void run() {
-                WorldClient world = Minecraft.getMinecraft().theWorld;
+                WorldClient world = Minecraft.getMinecraft().world;
                 if (world != null) {
                     ZoneType zone = values[msg.zoneOrdinal];
                     ZoneStorage storage = ZoneStorage.get(world);

@@ -71,7 +71,8 @@ public class ModBlocks {
             // matching the substring(5) pattern used in Bicbiome.java.
             String name = stripNamespace(mat.id()) + "_ore";
 
-            GameRegistry.registerBlock(ore, name);
+            ore.setRegistryName(name);
+            GameRegistry.register(ore);
             REGISTRY.put(mat.id() + "_ore", ore);
             oreBlocks[i] = ore;
         }
@@ -113,8 +114,10 @@ public class ModBlocks {
             String logName  = baseName + "_log";
             String leafName = baseName + "_leaf";
 
-            GameRegistry.registerBlock(log,  logName);
-            GameRegistry.registerBlock(leaf, leafName);
+            log.setRegistryName(logName);
+            GameRegistry.register(log);
+            leaf.setRegistryName(leafName);
+            GameRegistry.register(leaf);
 
             REGISTRY.put(tree.logBlockId(),  log);
             REGISTRY.put(tree.leafBlockId(), leaf);

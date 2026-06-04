@@ -79,7 +79,8 @@ public class ModItems {
     // -------------------------------------------------------------------------
 
     private static void register(Item item, String name) {
-        GameRegistry.registerItem(item, name);
+        item.setRegistryName(name);
+        GameRegistry.register(item);
         REGISTRY.put(name, item);
     }
 

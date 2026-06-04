@@ -32,13 +32,13 @@ public class SubBiomeOverlay {
     @SubscribeEvent
     public void onRenderDebugText(RenderGameOverlayEvent.Text event) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.gameSettings.showDebugInfo && mc.thePlayer != null && mc.theWorld != null) {
-            EntityPlayer player = mc.thePlayer;
-            World world = mc.theWorld;
+        if (mc.gameSettings.showDebugInfo && mc.player != null && mc.world != null) {
+            EntityPlayer player = mc.player;
+            World world = mc.world;
 
-            int x = MathHelper.floor_double(player.posX);
-            int y = MathHelper.floor_double(player.posY);
-            int z = MathHelper.floor_double(player.posZ);
+            int x = MathHelper.floor(player.posX);
+            int y = MathHelper.floor(player.posY);
+            int z = MathHelper.floor(player.posZ);
 
             Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(x, 0, z));
 

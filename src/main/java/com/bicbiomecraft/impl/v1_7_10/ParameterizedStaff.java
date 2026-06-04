@@ -57,8 +57,9 @@ public class ParameterizedStaff extends Item {
      * or is in creative mode.
      */
     @Override
-    public ActionResult<ItemStack> onItemRightClick(ItemStack stack, World world,
+    public ActionResult<ItemStack> onItemRightClick(World world,
                                                      EntityPlayer player, EnumHand hand) {
+        ItemStack stack = player.getHeldItem(hand);
         boolean hasAmmo = player.capabilities.isCreativeMode
                 || player.inventory.hasItemStack(new ItemStack(Items.COAL));
 
@@ -141,7 +142,7 @@ public class ParameterizedStaff extends Item {
                     net.minecraft.init.Enchantments.FLAME, stack) > 0) {
                 arrow.setFire(100);
             }
-            world.spawnEntityInWorld(arrow);
+            world.spawnEntity(arrow);
         }
 
         stack.damageItem(1, player);

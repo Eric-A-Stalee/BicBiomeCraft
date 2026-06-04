@@ -25,7 +25,7 @@ public class ZoneSyncEventHandler {
             return;
         }
         EntityPlayerMP player = (EntityPlayerMP) event.getPlayer();
-        World world = player.worldObj;
+        World world = player.world;
         if (world == null || player.connection == null) {
             return;
         }

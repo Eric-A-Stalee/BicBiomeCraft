@@ -88,7 +88,7 @@ public class EntityTungBoss extends EntityMob {
 
         this.bossInfo.setPercent(this.getHealth() / this.getMaxHealth());
 
-        if (this.worldObj.isRemote) {
+        if (this.world.isRemote) {
             return;
         }
 
@@ -104,7 +104,7 @@ public class EntityTungBoss extends EntityMob {
         double dx = targetX - this.posX;
         double dy = targetY - this.posY;
         double dz = targetZ - this.posZ;
-        double dist = MathHelper.sqrt_double(dx * dx + dy * dy + dz * dz);
+        double dist = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist > 1.0D) {
             this.motionX += (dx / dist) * 0.1D;
             this.motionY += (dy / dist) * 0.1D;
@@ -117,7 +117,7 @@ public class EntityTungBoss extends EntityMob {
         // --- Attack logic ---
         EntityLivingBase target = this.getAttackTarget();
         if (target == null) {
-            target = this.worldObj.getClosestPlayerToEntity(this, 64.0D);
+            target = this.world.getClosestPlayerToEntity(this, 64.0D);
         }
 
         if (attackCooldown > 0) {
@@ -148,7 +148,7 @@ public class EntityTungBoss extends EntityMob {
         // Flying mob — no gravity, no ground friction.
         // Movement is handled by motionX/Y/Z set in onLivingUpdate.
         this.fallDistance = 0.0F;
-        this.moveEntity(this.motionX, this.motionY, this.motionZ);
+        this.move(net.minecraft.entity.MoverType.SELF, this.motionX, this.motionY, this.motionZ);
     }
 
     private void fireAtTarget(EntityLivingBase target) {
@@ -156,15 +156,15 @@ public class EntityTungBoss extends EntityMob {
         double dy = target.getEntityBoundingBox().minY + (double)(target.height / 2.0F)
                     - (this.posY + (double)(this.height / 2.0F));
         double dz = target.posZ - this.posZ;
-        double speed = MathHelper.sqrt_double(dx * dx + dy * dy + dz * dz);
+        double speed = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
 
         EntityTungFireball fireball = new EntityTungFireball(
-                this.worldObj, this,
+                this.world, this,
                 dx / speed, dy / speed, dz / speed);
         fireball.posX = this.posX + (dx / speed);
         fireball.posY = this.posY + (double)(this.height / 2.0F) + 1.0D;
         fireball.posZ = this.posZ + (dz / speed);
-        this.worldObj.spawnEntityInWorld(fireball);
+        this.world.spawnEntity(fireball);
         this.playSound(net.minecraft.init.SoundEvents.ENTITY_GHAST_SHOOT, 10.0F, this.rand.nextFloat() * 0.2F + 0.85F);
     }
 

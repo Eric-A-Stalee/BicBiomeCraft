@@ -90,7 +90,7 @@ public class EntityTungTurret extends EntityMob {
     public void onLivingUpdate() {
         super.onLivingUpdate();
 
-        if (this.worldObj.isRemote) {
+        if (this.world.isRemote) {
             return;
         }
 
@@ -111,7 +111,7 @@ public class EntityTungTurret extends EntityMob {
         double dy = target.posY + target.getEyeHeight() - (this.posY + this.getEyeHeight());
         double dz = target.posZ - this.posZ;
         this.rotationYaw = (float)(Math.atan2(dz, dx) * 180.0D / Math.PI) - 90.0F;
-        this.rotationPitch = (float)(-(Math.atan2(dy, MathHelper.sqrt_double(dx*dx + dz*dz)) * 180.0D / Math.PI));
+        this.rotationPitch = (float)(-(Math.atan2(dy, MathHelper.sqrt(dx*dx + dz*dz)) * 180.0D / Math.PI));
 
         // Fire.
         fireAt(target, dx, dy, dz);
@@ -121,7 +121,7 @@ public class EntityTungTurret extends EntityMob {
     @SuppressWarnings("unchecked")
     private EntityLivingBase findNearestHostile() {
         double range = definition.targetRange();
-        List<EntityLivingBase> candidates = this.worldObj.getEntitiesWithinAABB(
+        List<EntityLivingBase> candidates = this.world.getEntitiesWithinAABB(
                 EntityLivingBase.class,
                 this.getEntityBoundingBox().expand(range, range, range));
 
@@ -152,10 +152,10 @@ public class EntityTungTurret extends EntityMob {
     private void fireAt(EntityLivingBase target, double dx, double dy, double dz) {
         // TODO: replace with EntityNormalBullet / EntityExplosiveBullet / etc.
         //       once those projectile classes are implemented.
-        EntityArrow arrow = new net.minecraft.entity.projectile.EntityTippedArrow(this.worldObj);
+        EntityArrow arrow = new net.minecraft.entity.projectile.EntityTippedArrow(this.world);
         arrow.setPosition(this.posX, this.posY + this.getEyeHeight(), this.posZ);
 
-        double speed = MathHelper.sqrt_double(dx * dx + dy * dy + dz * dz);
+        double speed = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
         arrow.motionX = (dx / speed) * 1.6D;
         arrow.motionY = (dy / speed) * 1.6D + 0.2D;
         arrow.motionZ = (dz / speed) * 1.6D;
@@ -165,7 +165,7 @@ public class EntityTungTurret extends EntityMob {
             arrow.setFire(100);
         }
 
-        this.worldObj.spawnEntityInWorld(arrow);
+        this.world.spawnEntity(arrow);
         this.playSound(net.minecraft.init.SoundEvents.ENTITY_ARROW_SHOOT, 1.0F, 1.0F / (this.rand.nextFloat() * 0.4F + 0.8F));
     }
 

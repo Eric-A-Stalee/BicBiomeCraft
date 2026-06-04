@@ -392,12 +392,12 @@ public class ParameterizedBiome extends Biome {
             return definition.skyColor();
         }
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
-        if (mc.theWorld == null || mc.thePlayer == null) {
+        if (mc.world == null || mc.player == null) {
             return definition.skyColor();
         }
-        int x = net.minecraft.util.math.MathHelper.floor_double(mc.thePlayer.posX);
-        int z = net.minecraft.util.math.MathHelper.floor_double(mc.thePlayer.posZ);
-        ZoneType zone = resolveZone(mc.theWorld, mc.theWorld.getSeed(), x, z, definition.type());
+        int x = net.minecraft.util.math.MathHelper.floor(mc.player.posX);
+        int z = net.minecraft.util.math.MathHelper.floor(mc.player.posZ);
+        ZoneType zone = resolveZone(mc.world, mc.world.getSeed(), x, z, definition.type());
         BiomeDefinition zoneDef = BiomeDefinitions.forZone(definition.type(), zone);
         if (zoneDef != null) {
             return zoneDef.skyColor();
@@ -416,7 +416,7 @@ public class ParameterizedBiome extends Biome {
     public int getGrassColorAtPos(BlockPos pos) {
         int x = pos.getX();
         int z = pos.getZ();
-        World world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
+        World world = net.minecraft.client.Minecraft.getMinecraft().world;
         if (world == null) return 0x99FFFF;
 
         ZoneType zone = resolveZone(world, world.getSeed(), x, z, definition.type());
@@ -438,7 +438,7 @@ public class ParameterizedBiome extends Biome {
     public int getFoliageColorAtPos(BlockPos pos) {
         int x = pos.getX();
         int z = pos.getZ();
-        World world = net.minecraft.client.Minecraft.getMinecraft().theWorld;
+        World world = net.minecraft.client.Minecraft.getMinecraft().world;
         if (world == null) return 0x88DDDD;
 
         ZoneType zone = resolveZone(world, world.getSeed(), x, z, definition.type());

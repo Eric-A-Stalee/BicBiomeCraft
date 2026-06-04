@@ -61,12 +61,12 @@ public class EntityTungMonster extends EntityMob {
     public void onLivingUpdate() {
         super.onLivingUpdate();
 
-        if (!this.worldObj.isRemote && this.worldObj.isDaytime()) {
+        if (!this.world.isRemote && this.world.isDaytime()) {
             float brightness = this.getBrightness(1.0F);
             // Check sky exposure — same pattern used by zombies/skeletons.
             if (brightness > 0.5F
                     && this.rand.nextFloat() * 30.0F < (brightness - 0.4F) * 2.0F
-                    && this.worldObj.canSeeSky(new net.minecraft.util.math.BlockPos(
+                    && this.world.canSeeSky(new net.minecraft.util.math.BlockPos(
                             (int) this.posX,
                             (int) (this.posY + this.height),
                             (int) this.posZ))) {

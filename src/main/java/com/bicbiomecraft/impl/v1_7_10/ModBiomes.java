@@ -194,59 +194,59 @@ public class ModBiomes {
 
             switch (type) {
                 case GRASSLAND:
-                    BiomeDictionary.registerBiomeType(biome, Type.PLAINS);
+                    BiomeDictionary.addTypes(biome, Type.PLAINS);
                     break;
                 case JUNGLE:
-                    BiomeDictionary.registerBiomeType(biome, Type.JUNGLE, Type.HOT, Type.WET, Type.DENSE);
+                    BiomeDictionary.addTypes(biome, Type.JUNGLE, Type.HOT, Type.WET, Type.DENSE);
                     break;
                 case MEGA_JUNGLE:
-                    BiomeDictionary.registerBiomeType(biome, Type.JUNGLE, Type.HOT, Type.WET, Type.DENSE);
+                    BiomeDictionary.addTypes(biome, Type.JUNGLE, Type.HOT, Type.WET, Type.DENSE);
                     break;
                 case FOREST:
-                    BiomeDictionary.registerBiomeType(biome, Type.FOREST);
+                    BiomeDictionary.addTypes(biome, Type.FOREST);
                     break;
                 case SWAMP:
-                    BiomeDictionary.registerBiomeType(biome, Type.SWAMP, Type.WET);
+                    BiomeDictionary.addTypes(biome, Type.SWAMP, Type.WET);
                     break;
                 case HILLS:
-                    BiomeDictionary.registerBiomeType(biome, Type.HILLS);
+                    BiomeDictionary.addTypes(biome, Type.HILLS);
                     break;
                 case MOUNTAIN:
-                    BiomeDictionary.registerBiomeType(biome, Type.MOUNTAIN);
+                    BiomeDictionary.addTypes(biome, Type.MOUNTAIN);
                     break;
                 case DESERT_MOUNTAIN:
-                    BiomeDictionary.registerBiomeType(biome, Type.MOUNTAIN, Type.HOT, Type.DRY);
+                    BiomeDictionary.addTypes(biome, Type.MOUNTAIN, Type.HOT, Type.DRY);
                     break;
                 case DEATH:
-                    BiomeDictionary.registerBiomeType(biome, Type.HOT, Type.DRY, Type.WASTELAND, Type.SPOOKY);
+                    BiomeDictionary.addTypes(biome, Type.HOT, Type.DRY, Type.WASTELAND, Type.SPOOKY);
                     break;
                 case ISLAND:
-                    BiomeDictionary.registerBiomeType(biome, Type.BEACH, Type.WATER);
+                    BiomeDictionary.addTypes(biome, Type.BEACH, Type.WATER);
                     break;
                 case MEADOW:
-                    BiomeDictionary.registerBiomeType(biome, Type.PLAINS, Type.LUSH);
+                    BiomeDictionary.addTypes(biome, Type.PLAINS, Type.LUSH);
                     break;
                 case SAVANNA:
-                    BiomeDictionary.registerBiomeType(biome, Type.HOT, Type.DRY, Type.SPARSE);
+                    BiomeDictionary.addTypes(biome, Type.HOT, Type.DRY, Type.SPARSE);
                     break;
                 case WASTELAND:
-                    BiomeDictionary.registerBiomeType(biome, Type.WASTELAND, Type.DRY, Type.DEAD);
+                    BiomeDictionary.addTypes(biome, Type.WASTELAND, Type.DRY, Type.DEAD);
                     break;
                 case GLACIER:
-                    BiomeDictionary.registerBiomeType(biome, Type.COLD, Type.SNOWY);
+                    BiomeDictionary.addTypes(biome, Type.COLD, Type.SNOWY);
                     break;
                 case RAINFOREST:
-                    BiomeDictionary.registerBiomeType(biome, Type.JUNGLE, Type.WET, Type.DENSE);
+                    BiomeDictionary.addTypes(biome, Type.JUNGLE, Type.WET, Type.DENSE);
                     break;
                 case ALL_TREES:
-                    BiomeDictionary.registerBiomeType(biome, Type.FOREST, Type.DENSE, Type.LUSH);
+                    BiomeDictionary.addTypes(biome, Type.FOREST, Type.DENSE, Type.LUSH);
                     break;
                 case WINTER:
-                    BiomeDictionary.registerBiomeType(biome, Type.COLD, Type.SNOWY, Type.FOREST);
+                    BiomeDictionary.addTypes(biome, Type.COLD, Type.SNOWY, Type.FOREST);
                     break;
                 case GEOMETRIC_PILLAR:
                 case GEOMETRIC_TRIANGLE:
-                    BiomeDictionary.registerBiomeType(biome, Type.MAGICAL, Type.FOREST);
+                    BiomeDictionary.addTypes(biome, Type.MAGICAL, Type.FOREST);
                     break;
                 default:
                     break;

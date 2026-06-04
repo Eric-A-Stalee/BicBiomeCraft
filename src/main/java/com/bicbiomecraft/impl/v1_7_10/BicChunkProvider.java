@@ -60,7 +60,7 @@ public class BicChunkProvider implements IChunkGenerator {
     public NoiseGeneratorOctaves noiseGen6;
     public NoiseGeneratorOctaves mobSpawnerNoise;
 
-    private World worldObj;
+    private World world;
     private final boolean mapFeaturesEnabled;
     private WorldType worldType;
     private long worldSeed;
@@ -85,7 +85,7 @@ public class BicChunkProvider implements IChunkGenerator {
     double[] noise6;
 
     public BicChunkProvider(World world, long seed, boolean features) {
-        this.worldObj = world;
+        this.world = world;
         this.mapFeaturesEnabled = features;
         this.worldType = world.getWorldInfo().getTerrainType();
         this.worldSeed = seed;
@@ -104,7 +104,7 @@ public class BicChunkProvider implements IChunkGenerator {
 
         for (int j = -2; j <= 2; ++j) {
             for (int k = -2; k <= 2; ++k) {
-                float f = 10.0F / MathHelper.sqrt_float((float)(j * j + k * k) + 0.2F);
+                float f = 10.0F / MathHelper.sqrt((float)(j * j + k * k) + 0.2F);
                 this.parabolicField[j + 2 + (k + 2) * 5] = f;
             }
         }
@@ -134,7 +134,7 @@ public class BicChunkProvider implements IChunkGenerator {
 
     public void generateTerrainShape(int chunkX4, int chunkZ4, ChunkPrimer primer) {
         byte seaLevel = 63;
-        this.biomesForGeneration = this.worldObj.getBiomeProvider()
+        this.biomesForGeneration = this.world.getBiomeProvider()
             .getBiomesForGeneration(this.biomesForGeneration, chunkX4 * 4 - 2, chunkZ4 * 4 - 2, 10, 10);
         this.initializeNoiseField(chunkX4 * 4, 0, chunkZ4 * 4);
 
@@ -301,7 +301,7 @@ public class BicChunkProvider implements IChunkGenerator {
                     double lowerNoise = this.noise1[noiseIndex] / 512.0D;
                     double upperNoise = this.noise2[noiseIndex] / 512.0D;
                     double interpNoise = (this.noise3[noiseIndex] / 10.0D + 1.0D) / 2.0D;
-                    double density = MathHelper.denormalizeClamp(lowerNoise, upperNoise, interpNoise) - heightFactor;
+                    double density = MathHelper.clampedLerp(lowerNoise, upperNoise, interpNoise) - heightFactor;
 
                     if (y > 29) {
                         double fade = (double)((float)(y - 29) / 3.0F);
@@ -327,7 +327,7 @@ public class BicChunkProvider implements IChunkGenerator {
         for (int k = 0; k < 16; ++k) {
             for (int l = 0; l < 16; ++l) {
                 Biome biome = biomes[l + k * 16];
-                biome.genTerrainBlocks(this.worldObj, this.rand, primer,
+                biome.genTerrainBlocks(this.world, this.rand, primer,
                     chunkX * 16 + k, chunkZ * 16 + l, this.stoneNoise[l + k * 16]);
             }
         }
@@ -343,21 +343,21 @@ public class BicChunkProvider implements IChunkGenerator {
         ChunkPrimer primer = new ChunkPrimer();
 
         this.generateTerrainShape(chunkX, chunkZ, primer);
-        this.biomesForGeneration = this.worldObj.getBiomeProvider()
+        this.biomesForGeneration = this.world.getBiomeProvider()
             .getBiomes(this.biomesForGeneration, chunkX * 16, chunkZ * 16, 16, 16);
         this.replaceBlocksForBiome(chunkX, chunkZ, primer, this.biomesForGeneration);
 
-        this.caveGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
-        this.ravineGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
+        this.caveGenerator.generate(this.world, chunkX, chunkZ, primer);
+        this.ravineGenerator.generate(this.world, chunkX, chunkZ, primer);
 
         if (this.mapFeaturesEnabled) {
-            this.mineshaftGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
-            this.villageGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
-            this.strongholdGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
-            this.scatteredFeatureGenerator.generate(this.worldObj, chunkX, chunkZ, primer);
+            this.mineshaftGenerator.generate(this.world, chunkX, chunkZ, primer);
+            this.villageGenerator.generate(this.world, chunkX, chunkZ, primer);
+            this.strongholdGenerator.generate(this.world, chunkX, chunkZ, primer);
+            this.scatteredFeatureGenerator.generate(this.world, chunkX, chunkZ, primer);
         }
 
-        Chunk chunk = new Chunk(this.worldObj, primer, chunkX, chunkZ);
+        Chunk chunk = new Chunk(this.world, primer, chunkX, chunkZ);
         byte[] biomeArray = chunk.getBiomeArray();
 
         for (int k = 0; k < biomeArray.length; ++k) {
@@ -374,71 +374,71 @@ public class BicChunkProvider implements IChunkGenerator {
         int k = chunkX * 16;
         int l = chunkZ * 16;
         BlockPos chunkCorner = new BlockPos(k, 0, l);
-        Biome biome = this.worldObj.getBiome(chunkCorner.add(16, 0, 16));
-        this.rand.setSeed(this.worldObj.getSeed());
+        Biome biome = this.world.getBiome(chunkCorner.add(16, 0, 16));
+        this.rand.setSeed(this.world.getSeed());
         long i1 = this.rand.nextLong() / 2L * 2L + 1L;
         long j1 = this.rand.nextLong() / 2L * 2L + 1L;
-        this.rand.setSeed((long)chunkX * i1 + (long)chunkZ * j1 ^ this.worldObj.getSeed());
+        this.rand.setSeed((long)chunkX * i1 + (long)chunkZ * j1 ^ this.world.getSeed());
         boolean hasVillage = false;
 
-        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Pre(this, worldObj, rand, chunkX, chunkZ, hasVillage));
+        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Pre(this, world, rand, chunkX, chunkZ, hasVillage));
 
         if (this.mapFeaturesEnabled) {
-            this.mineshaftGenerator.generateStructure(this.worldObj, this.rand, new ChunkPos(chunkX, chunkZ));
-            hasVillage = this.villageGenerator.generateStructure(this.worldObj, this.rand, new ChunkPos(chunkX, chunkZ));
-            this.strongholdGenerator.generateStructure(this.worldObj, this.rand, new ChunkPos(chunkX, chunkZ));
-            this.scatteredFeatureGenerator.generateStructure(this.worldObj, this.rand, new ChunkPos(chunkX, chunkZ));
+            this.mineshaftGenerator.generateStructure(this.world, this.rand, new ChunkPos(chunkX, chunkZ));
+            hasVillage = this.villageGenerator.generateStructure(this.world, this.rand, new ChunkPos(chunkX, chunkZ));
+            this.strongholdGenerator.generateStructure(this.world, this.rand, new ChunkPos(chunkX, chunkZ));
+            this.scatteredFeatureGenerator.generateStructure(this.world, this.rand, new ChunkPos(chunkX, chunkZ));
         }
 
         if (biome != Biome.getBiome(2) && biome != Biome.getBiome(17) && !hasVillage
             && this.rand.nextInt(4) == 0
-            && TerrainGen.populate(this, worldObj, rand, chunkX, chunkZ, hasVillage, LAKE)) {
+            && TerrainGen.populate(this, world, rand, chunkX, chunkZ, hasVillage, LAKE)) {
             int lx = k + this.rand.nextInt(16) + 8;
             int ly = this.rand.nextInt(256);
             int lz = l + this.rand.nextInt(16) + 8;
-            (new WorldGenLakes(Blocks.WATER)).generate(this.worldObj, this.rand, new BlockPos(lx, ly, lz));
+            (new WorldGenLakes(Blocks.WATER)).generate(this.world, this.rand, new BlockPos(lx, ly, lz));
         }
 
-        if (TerrainGen.populate(this, worldObj, rand, chunkX, chunkZ, hasVillage, LAVA)
+        if (TerrainGen.populate(this, world, rand, chunkX, chunkZ, hasVillage, LAVA)
             && !hasVillage && this.rand.nextInt(8) == 0) {
             int lx = k + this.rand.nextInt(16) + 8;
             int ly = this.rand.nextInt(this.rand.nextInt(248) + 8);
             int lz = l + this.rand.nextInt(16) + 8;
             if (ly < 63 || this.rand.nextInt(10) == 0) {
-                (new WorldGenLakes(Blocks.LAVA)).generate(this.worldObj, this.rand, new BlockPos(lx, ly, lz));
+                (new WorldGenLakes(Blocks.LAVA)).generate(this.world, this.rand, new BlockPos(lx, ly, lz));
             }
         }
 
-        boolean doGen = TerrainGen.populate(this, worldObj, rand, chunkX, chunkZ, hasVillage, DUNGEON);
+        boolean doGen = TerrainGen.populate(this, world, rand, chunkX, chunkZ, hasVillage, DUNGEON);
         for (int d = 0; doGen && d < 8; ++d) {
             int dx = k + this.rand.nextInt(16) + 8;
             int dy = this.rand.nextInt(256);
             int dz = l + this.rand.nextInt(16) + 8;
-            (new WorldGenDungeons()).generate(this.worldObj, this.rand, new BlockPos(dx, dy, dz));
+            (new WorldGenDungeons()).generate(this.world, this.rand, new BlockPos(dx, dy, dz));
         }
 
-        biome.decorate(this.worldObj, this.rand, chunkCorner);
-        if (TerrainGen.populate(this, worldObj, rand, chunkX, chunkZ, hasVillage, ANIMALS)) {
-            WorldEntitySpawner.performWorldGenSpawning(this.worldObj, biome, k + 8, l + 8, 16, 16, this.rand);
+        biome.decorate(this.world, this.rand, chunkCorner);
+        if (TerrainGen.populate(this, world, rand, chunkX, chunkZ, hasVillage, ANIMALS)) {
+            WorldEntitySpawner.performWorldGenSpawning(this.world, biome, k + 8, l + 8, 16, 16, this.rand);
         }
         k += 8;
         l += 8;
 
-        doGen = TerrainGen.populate(this, worldObj, rand, chunkX, chunkZ, hasVillage, ICE);
+        doGen = TerrainGen.populate(this, world, rand, chunkX, chunkZ, hasVillage, ICE);
         for (int ix = 0; doGen && ix < 16; ++ix) {
             for (int iz = 0; iz < 16; ++iz) {
-                BlockPos precipPos = this.worldObj.getPrecipitationHeight(new BlockPos(k + ix, 0, l + iz));
+                BlockPos precipPos = this.world.getPrecipitationHeight(new BlockPos(k + ix, 0, l + iz));
                 BlockPos icePos = precipPos.down();
-                if (this.worldObj.canBlockFreezeWater(icePos)) {
-                    this.worldObj.setBlockState(icePos, Blocks.ICE.getDefaultState(), 2);
+                if (this.world.canBlockFreezeWater(icePos)) {
+                    this.world.setBlockState(icePos, Blocks.ICE.getDefaultState(), 2);
                 }
-                if (this.worldObj.canSnowAt(precipPos, true)) {
-                    this.worldObj.setBlockState(precipPos, Blocks.SNOW_LAYER.getDefaultState(), 2);
+                if (this.world.canSnowAt(precipPos, true)) {
+                    this.world.setBlockState(precipPos, Blocks.SNOW_LAYER.getDefaultState(), 2);
                 }
             }
         }
 
-        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(this, worldObj, rand, chunkX, chunkZ, hasVillage));
+        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(this, world, rand, chunkX, chunkZ, hasVillage));
         BlockFalling.fallInstantly = false;
     }
 
@@ -450,7 +450,7 @@ public class BicChunkProvider implements IChunkGenerator {
     @Override
     @SuppressWarnings("rawtypes")
     public List getPossibleCreatures(EnumCreatureType creatureType, BlockPos pos) {
-        Biome biome = this.worldObj.getBiome(pos);
+        Biome biome = this.world.getBiome(pos);
         return creatureType == EnumCreatureType.MONSTER
             && this.scatteredFeatureGenerator.isInsideStructure(pos)
                 ? this.scatteredFeatureGenerator.getScatteredFeatureSpawnList()
@@ -459,19 +459,19 @@ public class BicChunkProvider implements IChunkGenerator {
 
     @Override
     @Nullable
-    public BlockPos getStrongholdGen(World world, String structureName, BlockPos pos) {
+    public BlockPos getStrongholdGen(World world, String structureName, BlockPos pos, boolean findUnexplored) {
         return "Stronghold".equals(structureName) && this.strongholdGenerator != null
-            ? this.strongholdGenerator.getClosestStrongholdPos(world, pos)
+            ? this.strongholdGenerator.getClosestStrongholdPos(world, pos, findUnexplored)
             : null;
     }
 
     @Override
     public void recreateStructures(Chunk chunkIn, int x, int z) {
         if (this.mapFeaturesEnabled) {
-            this.mineshaftGenerator.generate(this.worldObj, x, z, (ChunkPrimer)null);
-            this.villageGenerator.generate(this.worldObj, x, z, (ChunkPrimer)null);
-            this.strongholdGenerator.generate(this.worldObj, x, z, (ChunkPrimer)null);
-            this.scatteredFeatureGenerator.generate(this.worldObj, x, z, (ChunkPrimer)null);
+            this.mineshaftGenerator.generate(this.world, x, z, (ChunkPrimer)null);
+            this.villageGenerator.generate(this.world, x, z, (ChunkPrimer)null);
+            this.strongholdGenerator.generate(this.world, x, z, (ChunkPrimer)null);
+            this.scatteredFeatureGenerator.generate(this.world, x, z, (ChunkPrimer)null);
         }
     }
 }
