@@ -878,6 +878,21 @@ public record TreeDefinition(
 > - `BiomeDefinitions.TUNG_BASE`: Temperature raised from 0.0 to 0.9 — V7.0 had 6 climate variants (base=0.0, Desert=2.0, Hot=2.0, Cold=0.1, Forest=0.7, DaFuck=2.0); consolidation picked the coldest, causing all grassland water to freeze. 0.9 is representative for the merged definition
 > - `BiomeDefinitions.TUNG_WLAND`: treesPerChunk reduced from 20 to 1, flowers zeroed, dead bushes bumped to 5 — V7.0's 20 trees made "Wasteland" look like a forest on sandstone
 >
+> **Code review + per-biome grass colors (2026-06-04, third review session):**
+> - `BiomeDefinition.grassColor` field added: each definition now carries its V7.0 original foliage color as a dedicated int field (-1 = use ColorScheme fallback). Decouples visual identity from zone-type mapping.
+> - `getColorForZone()` rewritten with 3-tier fallback: grassColor → ColorScheme.baseColor() → zone.grassColor(). Each archetype shows its original V7.0 color in TUNG zones (meadow=dark green 0x006600, jungle=blue-cyan 0x24ADDC, mountain=magenta 0xFF00FF, savanna=dark red 0x990000, etc.)
+> - `ChromaticColorProvider.sampleNoise()` replaced with bilinear-interpolated grid noise for smooth color gradients instead of per-block speckle. Palette rebalanced: removed warm-heavy bias (Brown-Red, Deep Orange), added Teal and Copper for true rainbow distribution.
+> - TUNG zone weight reduced ~8-10% across 5 weight tables (TUNG_DOMINANT 53%→43%, FOREST 48%→40%, SWAMP 52%→44%, WASTELAND 48%→40%, WINTER 40%→33%). Freed weight redistributed to cosmetic zones for more color diversity.
+> - `resolveEntityClass()` refactored from hardcoded if-chain to static `Map<String, Class>` populated at class load
+> - `shouldEnableZoneVariation()` simplified to one-line expression
+> - `genTerrainBlocks` hot path: eliminated per-column Block[] allocation via instance `blockBuffer` field; `getBlocksForPosition`/`getBlocksForZone` → `fillBlocksForPosition`/`fillBlocksForZone`
+> - `BiomeDefinitions.ensureZoneIndex()`: thread-safe lazy init via double-checked locking with volatile
+> - `getDefinitionTreeFamily()`: added blue/green/orange/red prefix recognition
+> - Biome name deduplication: hills variant no longer appends "Hills" suffix when displayName already ends with it ("Tung Hills Hills" → "Tung Hills")
+> - TUNG_GHILLS treesPerChunk bumped 0→3 (scattered trees on hillsides; V7.0 "default" was non-zero)
+> - Dead `wasStored` variable removed from genTerrainBlocks
+> - Design doc Part 13: added Entity Class Resolution and Nether Ore Generation deferred items
+>
 > **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate with correct surfaces; 16 zone types active with correct trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Tiered nether mob spawns. Data-driven biome configuration. Tinted tree block system for new cosmetic zones. 252 unique biome x zone combinations from 36 registered IDs. Mod is close to original V7.0 author's intent with targeted corrections.
 
 **Goals:**
@@ -1307,6 +1322,22 @@ V7.0 included a Penium Portal that transported players to a custom dimension. Th
 
 **When to do it:** Phase 5, alongside projectile system (some staves fire projectiles).
 
+### Entity Class Resolution
+
+`ParameterizedBiome.resolveEntityClass()` maps string entity IDs (e.g. `"bicbiome:tung_monster"`) to Java classes via a hardcoded if-chain. Adding a new entity requires editing this method. A `Map<String, Class>` populated during entity registration would be more sustainable and consistent with how `ModBlocks.get()` works.
+
+**Why deferred:** The current 9-entry if-chain works and is fast. The mod has a fixed set of entities with no plans to add more during Phase 4-5. Refactoring to a map would be part of a broader entity registration cleanup.
+
+**When to do it:** When adding new entities, or during migration prep (later versions may need dynamic entity resolution anyway).
+
+### Nether Ore Generation (Dead Code)
+
+`ModWorldGen.generateNether()` exists but no material has `spawnsInNether=true`, so the method runs and skips everything. Additionally, it uses `new WorldGenMinable(oreBlock, veinSize)` which only replaces stone — not netherrack. If nether ore gen is ever enabled, the generator must use the 3-arg constructor with `Blocks.netherrack` as the target block.
+
+**Why deferred:** No materials are configured for nether spawning. The code is harmless dead code.
+
+**When to do it:** If/when the Penium Portal dimension or nether ore spawning is implemented.
+
 ---
 
 ## Appendix A: Commands for Claude Code
@@ -1381,7 +1412,12 @@ should not change.
 ## Appendix C: Recent Git History (as of 2026-06-04)
 
 ```
-??????? Code review fixes: Java 6 compliance, phantom blocks, ore spawning, wasteland density
+(latest) Code review + per-biome grass colors + bilinear chromatic noise + TUNG weight reduction
+d4ddfd9 Code review fixes: Java 6 compliance, phantom blocks, ore spawning, wasteland density
+72712e3 Code review fixes + exotic zone rebalancing + entity cleanup
+d62419b Expand zone system to 16 types + tinted tree blocks + bug fixes
+7445b93 Update design doc: 36 IDs, data-driven config, surface corrections, tiered spawns
+39dcc01 Tiered nether mob spawns: ghasts in pure NETHER, pigmen+magma in hybrid
 6b8a989 Update all docs and memory for session state preservation
 8daf54c Fix zone storage race conditions + F3 reads actual blocks
 3d6440d Add zone blend compatibility — no more nether in glass zones
@@ -1405,8 +1441,8 @@ b6b1cfd Sub-biome variation system, custom terrain, dictionaries, name fixes
 0ddb902 Fix crashes, textures, and biome registration philosophy
 ```
 
-Note: Several commits from the 2026-06-04 session (code review fixes, surface corrections, data-driven config, tinted tree blocks, new zone types, weight rebalancing) are on the master branch but not yet merged to main.
+Note: All listed commits are on the master branch. The "(latest)" entry above represents the third review session (per-biome grass colors, bilinear chromatic noise, TUNG weight reduction) and will receive a hash once committed.
 
-*Document Version: 1.4 (updated 2026-06-04)*
+*Document Version: 1.5 (updated 2026-06-04)*
 *Created: Design conversation with Claude*
 *For use with: Claude Code implementation*

@@ -109,7 +109,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,         // creatureSpawns
         NO_SPAWNS,              // waterCreatureSpawns (cleared)
-        ColorScheme.TUNG
+        ColorScheme.TUNG,
+        0x99FFFF
     );
 
     // --- TUNG_MEADOW ---
@@ -141,7 +142,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.TUNG
+        ColorScheme.TUNG,
+        0x006600
     );
 
     // --- TUNG_SLAND ---
@@ -176,7 +178,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.NETHER
+        ColorScheme.NETHER,
+        -1
     );
 
     // --- TUNG_SAVANNA ---
@@ -208,7 +211,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.TUNG
+        ColorScheme.TUNG,
+        0x990000
     );
 
     // --- TUNG_GHILLS ---
@@ -224,7 +228,7 @@ public final class BiomeDefinitions {
         1.4f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
-        0,                  // treesPerChunk
+        3,                  // treesPerChunk (V7.0 "default" — scattered trees on hillsides)
         2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
         1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
@@ -240,7 +244,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.ORANGE
+        ColorScheme.ORANGE,
+        -1
     );
 
 
@@ -277,7 +282,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.WHITE
+        ColorScheme.WHITE,
+        0x0033FF
     );
 
     // --- TUNG_BTFOREST ---
@@ -309,7 +315,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.PURPLE
+        ColorScheme.PURPLE,
+        0x9900FF
     );
 
     // --- TUNG_ATWOODS ---
@@ -341,7 +348,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.GREEN
+        ColorScheme.GREEN,
+        0x00CC00
     );
 
     // --- TUNG_FHILLS ---
@@ -377,7 +385,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.TUNG
+        ColorScheme.TUNG,
+        0x993399
     );
 
     // --- TUNG_GLACIER ---
@@ -409,7 +418,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.GLASS
+        ColorScheme.GLASS,
+        -1
     );
 
     // --- SYELLOW_FOREST ---
@@ -441,7 +451,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.YELLOW
+        ColorScheme.YELLOW,
+        -1
     );
 
     // --- SWINTER ---
@@ -476,7 +487,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.WHITE
+        ColorScheme.WHITE,
+        -1
     );
 
 
@@ -513,7 +525,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.TUNG
+        ColorScheme.TUNG,
+        0xFF00FF
     );
 
     // --- TUNG_DMOUNTAIN ---
@@ -548,7 +561,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.CHROMATIC
+        ColorScheme.CHROMATIC,
+        0x00FFFF
     );
 
 
@@ -585,7 +599,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.GREEN
+        ColorScheme.GREEN,
+        -1
     );
 
 
@@ -622,7 +637,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.TUNG
+        ColorScheme.TUNG,
+        0x24ADDC
     );
 
     // --- TUNG_MEGA_JUNGLE ---
@@ -654,7 +670,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.TUNG
+        ColorScheme.TUNG,
+        0x99FFFF
     );
 
     // --- NETHER_MEGA_JUNGLE ---
@@ -686,7 +703,8 @@ public final class BiomeDefinitions {
         DEATH_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.NETHER
+        ColorScheme.NETHER,
+        -1
     );
 
     // --- GLASS_MEGA_JUNGLE ---
@@ -718,7 +736,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.GLASS
+        ColorScheme.GLASS,
+        -1
     );
 
     // --- PURPLE_MEGA_JUNGLE ---
@@ -750,7 +769,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.PURPLE
+        ColorScheme.PURPLE,
+        -1
     );
 
     // --- WHITE_MEGA_JUNGLE ---
@@ -782,7 +802,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.WHITE
+        ColorScheme.WHITE,
+        -1
     );
 
     // --- YELLOW_MEGA_JUNGLE ---
@@ -814,7 +835,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.YELLOW
+        ColorScheme.YELLOW,
+        -1
     );
 
     // --- SBIG_JUNGLE ---
@@ -849,7 +871,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.GREEN
+        ColorScheme.GREEN,
+        -1
     );
 
     // --- SSNOW_BIG_JUNGLE ---
@@ -881,7 +904,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.WHITE
+        ColorScheme.WHITE,
+        -1
     );
 
     // --- SALL_TREES ---
@@ -913,7 +937,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.CHROMATIC
+        ColorScheme.CHROMATIC,
+        -1
     );
 
 
@@ -950,7 +975,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.PURPLE
+        ColorScheme.PURPLE,
+        -1
     );
 
     // --- TUNG_FISLAND ---
@@ -984,7 +1010,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.GREEN
+        ColorScheme.GREEN,
+        -1
     );
 
 
@@ -1021,7 +1048,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,         // creatureSpawns
         NO_SPAWNS,
-        ColorScheme.YELLOW
+        ColorScheme.YELLOW,
+        -1
     );
 
 
@@ -1063,7 +1091,8 @@ public final class BiomeDefinitions {
         DEATH_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.DEAD
+        ColorScheme.DEAD,
+        -1
     );
 
 
@@ -1105,7 +1134,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.TUNG
+        ColorScheme.TUNG,
+        0x99FFFF
     );
 
     // --- NETHER_PILLAR (ID 161) ---
@@ -1135,7 +1165,8 @@ public final class BiomeDefinitions {
         DEATH_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.NETHER
+        ColorScheme.NETHER,
+        -1
     );
 
     // --- GLASS_PILLAR (ID 162) ---
@@ -1165,7 +1196,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.GLASS
+        ColorScheme.GLASS,
+        -1
     );
 
     // --- PURPLE_PILLAR (ID 163) ---
@@ -1195,7 +1227,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.PURPLE
+        ColorScheme.PURPLE,
+        -1
     );
 
     // --- WHITE_PILLAR (ID 164) ---
@@ -1225,7 +1258,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.WHITE
+        ColorScheme.WHITE,
+        -1
     );
 
     // --- YELLOW_PILLAR (ID 165) ---
@@ -1255,7 +1289,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.YELLOW
+        ColorScheme.YELLOW,
+        -1
     );
 
 
@@ -1293,7 +1328,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.TUNG
+        ColorScheme.TUNG,
+        0x99FFFF
     );
 
     // --- NETHER_TRIANGLE (ID 167) ---
@@ -1323,7 +1359,8 @@ public final class BiomeDefinitions {
         DEATH_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.NETHER
+        ColorScheme.NETHER,
+        -1
     );
 
     // --- GLASS_TRIANGLE (ID 168) ---
@@ -1353,7 +1390,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.GLASS
+        ColorScheme.GLASS,
+        -1
     );
 
     // --- PURPLE_TRIANGLE (ID 169) ---
@@ -1383,7 +1421,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.PURPLE
+        ColorScheme.PURPLE,
+        -1
     );
 
     // --- WHITE_TRIANGLE (ID 170) ---
@@ -1413,7 +1452,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.WHITE
+        ColorScheme.WHITE,
+        -1
     );
 
     // --- YELLOW_TRIANGLE (ID 171) ---
@@ -1443,7 +1483,8 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.YELLOW
+        ColorScheme.YELLOW,
+        -1
     );
 
 
@@ -1484,7 +1525,8 @@ public final class BiomeDefinitions {
         null,                       // monsterSpawns (inherited defaults)
         null,                       // creatureSpawns (inherited defaults)
         null,                       // waterCreatureSpawns (inherited defaults)
-        ColorScheme.BLUE
+        ColorScheme.BLUE,
+        -1
     );
 
     // --- GREEN_GRASS ---
@@ -1514,7 +1556,8 @@ public final class BiomeDefinitions {
         null,                       // monsterSpawns (inherited defaults)
         null,                       // creatureSpawns (inherited defaults)
         null,                       // waterCreatureSpawns (inherited defaults)
-        ColorScheme.GREEN
+        ColorScheme.GREEN,
+        -1
     );
 
     // --- ORANGE_GRASS ---
@@ -1544,7 +1587,8 @@ public final class BiomeDefinitions {
         null,                       // monsterSpawns (inherited defaults)
         null,                       // creatureSpawns (inherited defaults)
         null,                       // waterCreatureSpawns (inherited defaults)
-        ColorScheme.ORANGE
+        ColorScheme.ORANGE,
+        -1
     );
 
     // --- PURPLE_GRASS ---
@@ -1574,7 +1618,8 @@ public final class BiomeDefinitions {
         null,                       // monsterSpawns (inherited defaults)
         null,                       // creatureSpawns (inherited defaults)
         null,                       // waterCreatureSpawns (inherited defaults)
-        ColorScheme.PURPLE
+        ColorScheme.PURPLE,
+        -1
     );
 
     // --- RED_GRASS ---
@@ -1604,7 +1649,8 @@ public final class BiomeDefinitions {
         null,                       // monsterSpawns (inherited defaults)
         null,                       // creatureSpawns (inherited defaults)
         null,                       // waterCreatureSpawns (inherited defaults)
-        ColorScheme.RED
+        ColorScheme.RED,
+        -1
     );
 
     // --- YELLOW_GRASS ---
@@ -1634,7 +1680,8 @@ public final class BiomeDefinitions {
         null,                       // monsterSpawns (inherited defaults)
         null,                       // creatureSpawns (inherited defaults)
         null,                       // waterCreatureSpawns (inherited defaults)
-        ColorScheme.YELLOW
+        ColorScheme.YELLOW,
+        -1
     );
 
     // --- BLUE_JUNGLE ---
@@ -1664,7 +1711,8 @@ public final class BiomeDefinitions {
         null,                           // monsterSpawns (inherited defaults)
         NO_SPAWNS,                      // creatureSpawns
         null,                           // waterCreatureSpawns (inherited defaults)
-        ColorScheme.BLUE
+        ColorScheme.BLUE,
+        -1
     );
 
     // --- GREEN_JUNGLE ---
@@ -1694,7 +1742,8 @@ public final class BiomeDefinitions {
         null,                           // monsterSpawns (inherited defaults)
         NO_SPAWNS,                      // creatureSpawns
         null,                           // waterCreatureSpawns (inherited defaults)
-        ColorScheme.GREEN
+        ColorScheme.GREEN,
+        -1
     );
 
     // --- ORANGE_JUNGLE ---
@@ -1724,7 +1773,8 @@ public final class BiomeDefinitions {
         null,                           // monsterSpawns (inherited defaults)
         NO_SPAWNS,                      // creatureSpawns
         null,                           // waterCreatureSpawns (inherited defaults)
-        ColorScheme.ORANGE
+        ColorScheme.ORANGE,
+        -1
     );
 
     // --- PURPLE_JUNGLE ---
@@ -1754,7 +1804,8 @@ public final class BiomeDefinitions {
         null,                           // monsterSpawns (inherited defaults)
         NO_SPAWNS,                      // creatureSpawns
         null,                           // waterCreatureSpawns (inherited defaults)
-        ColorScheme.PURPLE
+        ColorScheme.PURPLE,
+        -1
     );
 
     // --- RED_JUNGLE ---
@@ -1784,7 +1835,8 @@ public final class BiomeDefinitions {
         null,                           // monsterSpawns (inherited defaults)
         NO_SPAWNS,                      // creatureSpawns
         null,                           // waterCreatureSpawns (inherited defaults)
-        ColorScheme.RED
+        ColorScheme.RED,
+        -1
     );
 
     // --- YELLOW_JUNGLE ---
@@ -1814,7 +1866,8 @@ public final class BiomeDefinitions {
         null,                           // monsterSpawns (inherited defaults)
         NO_SPAWNS,                      // creatureSpawns
         null,                           // waterCreatureSpawns (inherited defaults)
-        ColorScheme.YELLOW
+        ColorScheme.YELLOW,
+        -1
     );
 
     // --- DEAD_CODE_SWAMP ---
@@ -1845,7 +1898,8 @@ public final class BiomeDefinitions {
         null,                       // monsterSpawns (inherited defaults)
         null,                       // creatureSpawns (inherited defaults)
         null,                       // waterCreatureSpawns (inherited defaults)
-        ColorScheme.TUNG
+        ColorScheme.TUNG,
+        -1
     );
 
 
@@ -1925,7 +1979,7 @@ public final class BiomeDefinitions {
     //  Zone-specific definition lookup
     // =====================================================================================
 
-    private static Map<String, BiomeDefinition> zoneIndex;
+    private static volatile Map<String, BiomeDefinition> zoneIndex;
 
     private static String zoneKey(BiomeType type, ColorScheme color) {
         return type.name() + ":" + color.name();
@@ -1933,14 +1987,16 @@ public final class BiomeDefinitions {
 
     private static void ensureZoneIndex() {
         if (zoneIndex != null) return;
-        zoneIndex = new HashMap<String, BiomeDefinition>();
-        for (BiomeDefinition def : ALL) {
-            String key = zoneKey(def.type(), def.colorScheme());
-            // First definition for each (type, colorScheme) wins — archetype reps
-            // are listed first in ALL[], so they become the TUNG entries.
-            if (!zoneIndex.containsKey(key)) {
-                zoneIndex.put(key, def);
+        synchronized (BiomeDefinitions.class) {
+            if (zoneIndex != null) return;
+            Map<String, BiomeDefinition> idx = new HashMap<String, BiomeDefinition>();
+            for (BiomeDefinition def : ALL) {
+                String key = zoneKey(def.type(), def.colorScheme());
+                if (!idx.containsKey(key)) {
+                    idx.put(key, def);
+                }
             }
+            zoneIndex = idx;
         }
     }
 

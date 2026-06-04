@@ -14,16 +14,16 @@ import com.bicbiomecraft.api.IColorProvider;
 public class ChromaticColorProvider implements IColorProvider {
 
     private static final int[] PALETTE = {
-        0x0000FF,  // Blue
+        0x4488FF,  // Sky Blue
         0x00FF00,  // Green
-        0xFF0000,  // Red
+        0xFF4444,  // Red
         0xFFFF00,  // Yellow
         0xFF8800,  // Orange
         0xAA00FF,  // Purple
         0x66CC00,  // Lime
-        0xFF6600,  // Deep Orange
+        0x00CCCC,  // Teal
         0xCC33FF,  // Violet
-        0x993300   // Brown-Red
+        0xCC6633   // Copper
     };
 
     private final double scale;
@@ -100,22 +100,35 @@ public class ChromaticColorProvider implements IColorProvider {
     }
 
     /**
-     * Simple deterministic noise based on world seed and position.
-     * Uses a hash-based approach rather than Perlin for simplicity and speed.
+     * Smooth deterministic noise based on world seed and position.
+     * Uses grid-cell value noise with bilinear interpolation for spatially
+     * coherent color transitions across the landscape.
      * Returns value in [-1, 1].
-     *
-     * Note: the original code used (hash >> 16) which compressed the output range
-     * to approximately [-0.00002, +0.00002] instead of [-1, 1]. After normalization
-     * this mapped nearly every position to palette index 4-5, collapsing color variety.
-     * Fixed to use the full hash value for proper [-1, 1] distribution.
      */
     private static double sampleNoise(long seed, double x, double z) {
-        long ix = Double.doubleToLongBits(x);
-        long iz = Double.doubleToLongBits(z);
-        long hash = seed ^ (ix * 6364136223846793005L) ^ (iz * 1442695040888963407L);
+        int ix = (x >= 0) ? (int) x : (int) x - 1;
+        int iz = (z >= 0) ? (int) z : (int) z - 1;
+
+        double fx = x - ix;
+        double fz = z - iz;
+
+        fx = fx * fx * (3.0 - 2.0 * fx);
+        fz = fz * fz * (3.0 - 2.0 * fz);
+
+        double v00 = hashToDouble(seed, ix, iz);
+        double v10 = hashToDouble(seed, ix + 1, iz);
+        double v01 = hashToDouble(seed, ix, iz + 1);
+        double v11 = hashToDouble(seed, ix + 1, iz + 1);
+
+        double top = v00 + (v10 - v00) * fx;
+        double bottom = v01 + (v11 - v01) * fx;
+        return top + (bottom - top) * fz;
+    }
+
+    private static double hashToDouble(long seed, int x, int z) {
+        long hash = seed ^ ((long) x * 6364136223846793005L) ^ ((long) z * 1442695040888963407L);
         hash = hash * 6364136223846793005L + 1442695040888963407L;
         hash = hash * 6364136223846793005L + 1442695040888963407L;
-        // Convert to [-1, 1]
         return (double) hash / (double) Long.MAX_VALUE;
     }
 }

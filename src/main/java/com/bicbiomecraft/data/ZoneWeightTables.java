@@ -5,9 +5,9 @@ package com.bicbiomecraft.data;
  *
  * Each weight table reflects how many color variants the original author created for
  * that archetype. Archetypes with all 6 active colors get roughly even distribution.
- * Archetypes with only a Tung variant get ~50% TUNG with the rest spread across
- * cosmetic and exotic zones — completing the original author's unfinished vision
- * while keeping Tung as the most common encounter.
+ * Archetypes with only a Tung variant get ~40-45% TUNG with the rest spread
+ * across cosmetic and exotic zones — completing the original author's unfinished
+ * vision while keeping Tung as the most common encounter.
  *
  * Exotic zone weights (Nether, Glass) were reduced (2026-06-04) so that hellscape
  * and crystalline terrain are rare surprises rather than frequent encounters. The
@@ -29,14 +29,14 @@ final class ZoneWeightTables {
     // Used by: GRASSLAND, JUNGLE, HILLS, MOUNTAIN, ISLAND, MEADOW, SAVANNA, RAINFOREST
     // Nether: 4%, Glass: 3%
     static final ZoneWeight[] TUNG_DOMINANT = {
-        new ZoneWeight(ZoneType.TUNG,              0.53),
-        new ZoneWeight(ZoneType.PURPLE,            0.07),
-        new ZoneWeight(ZoneType.WHITE,             0.07),
-        new ZoneWeight(ZoneType.YELLOW,            0.06),
-        new ZoneWeight(ZoneType.BLUE,              0.03),
-        new ZoneWeight(ZoneType.GREEN,             0.04),
-        new ZoneWeight(ZoneType.ORANGE,            0.03),
-        new ZoneWeight(ZoneType.RED,               0.03),
+        new ZoneWeight(ZoneType.TUNG,              0.43),
+        new ZoneWeight(ZoneType.PURPLE,            0.09),
+        new ZoneWeight(ZoneType.WHITE,             0.08),
+        new ZoneWeight(ZoneType.YELLOW,            0.07),
+        new ZoneWeight(ZoneType.BLUE,              0.05),
+        new ZoneWeight(ZoneType.GREEN,             0.05),
+        new ZoneWeight(ZoneType.ORANGE,            0.04),
+        new ZoneWeight(ZoneType.RED,               0.05),
         new ZoneWeight(ZoneType.NETHER,            0.01),
         new ZoneWeight(ZoneType.GLASS,             0.01),
         new ZoneWeight(ZoneType.MUSHROOM,          0.01),
@@ -51,14 +51,14 @@ final class ZoneWeightTables {
     // -------------------------------------------------------------------------
     // Nether: 4%, Glass: 3%
     static final ZoneWeight[] FOREST = {
-        new ZoneWeight(ZoneType.TUNG,              0.48),
-        new ZoneWeight(ZoneType.WHITE,             0.07),   // BiomeGenTungSForest
-        new ZoneWeight(ZoneType.YELLOW,            0.08),   // BiomeGenSYellowForest
-        new ZoneWeight(ZoneType.PURPLE,            0.07),   // BiomeGenTungBTForest
-        new ZoneWeight(ZoneType.GREEN,             0.07),   // BiomeGenTungATWoods
-        new ZoneWeight(ZoneType.BLUE,              0.04),
-        new ZoneWeight(ZoneType.ORANGE,            0.03),
-        new ZoneWeight(ZoneType.RED,               0.03),
+        new ZoneWeight(ZoneType.TUNG,              0.40),
+        new ZoneWeight(ZoneType.WHITE,             0.09),   // BiomeGenTungSForest
+        new ZoneWeight(ZoneType.YELLOW,            0.09),   // BiomeGenSYellowForest
+        new ZoneWeight(ZoneType.PURPLE,            0.08),   // BiomeGenTungBTForest
+        new ZoneWeight(ZoneType.GREEN,             0.08),   // BiomeGenTungATWoods
+        new ZoneWeight(ZoneType.BLUE,              0.05),
+        new ZoneWeight(ZoneType.ORANGE,            0.04),
+        new ZoneWeight(ZoneType.RED,               0.04),
         new ZoneWeight(ZoneType.NETHER,            0.01),
         new ZoneWeight(ZoneType.GLASS,             0.01),
         new ZoneWeight(ZoneType.MUSHROOM,          0.01),
@@ -158,16 +158,16 @@ final class ZoneWeightTables {
     // WINTER — snowy/white dominated, tung grass surface
     // -------------------------------------------------------------------------
     static final ZoneWeight[] WINTER = {
-        new ZoneWeight(ZoneType.TUNG,              0.40),
-        new ZoneWeight(ZoneType.WHITE,             0.25),
-        new ZoneWeight(ZoneType.CRYSTAL,           0.08),
-        new ZoneWeight(ZoneType.CRYSTAL_HYBRID,    0.06),
-        new ZoneWeight(ZoneType.PURPLE,            0.06),
-        new ZoneWeight(ZoneType.BLUE,              0.05),
+        new ZoneWeight(ZoneType.TUNG,              0.33),
+        new ZoneWeight(ZoneType.WHITE,             0.27),
+        new ZoneWeight(ZoneType.CRYSTAL,           0.09),
+        new ZoneWeight(ZoneType.CRYSTAL_HYBRID,    0.07),
+        new ZoneWeight(ZoneType.PURPLE,            0.07),
+        new ZoneWeight(ZoneType.BLUE,              0.06),
         new ZoneWeight(ZoneType.GREEN,             0.03),
         new ZoneWeight(ZoneType.YELLOW,            0.03),
         new ZoneWeight(ZoneType.MUSHROOM_HYBRID,   0.02),
-        new ZoneWeight(ZoneType.ORANGE,            0.01),
+        new ZoneWeight(ZoneType.ORANGE,            0.02),
         new ZoneWeight(ZoneType.RED,               0.01),
     };
 
@@ -176,17 +176,17 @@ final class ZoneWeightTables {
     // -------------------------------------------------------------------------
     // Nether: 3%, Glass: 1%
     static final ZoneWeight[] SWAMP = {
-        new ZoneWeight(ZoneType.TUNG,              0.52),
-        new ZoneWeight(ZoneType.MUSHROOM,          0.13),
-        new ZoneWeight(ZoneType.MUSHROOM_HYBRID,   0.08),
-        new ZoneWeight(ZoneType.GREEN,             0.07),   // BiomeGenTungGSwamp
-        new ZoneWeight(ZoneType.PURPLE,            0.06),
-        new ZoneWeight(ZoneType.YELLOW,            0.04),
-        new ZoneWeight(ZoneType.WHITE,             0.03),
+        new ZoneWeight(ZoneType.TUNG,              0.44),
+        new ZoneWeight(ZoneType.MUSHROOM,          0.14),
+        new ZoneWeight(ZoneType.MUSHROOM_HYBRID,   0.09),
+        new ZoneWeight(ZoneType.GREEN,             0.08),   // BiomeGenTungGSwamp
+        new ZoneWeight(ZoneType.PURPLE,            0.07),
+        new ZoneWeight(ZoneType.YELLOW,            0.05),
+        new ZoneWeight(ZoneType.WHITE,             0.04),
         new ZoneWeight(ZoneType.NETHER_HYBRID,     0.02),
         new ZoneWeight(ZoneType.NETHER,            0.01),
-        new ZoneWeight(ZoneType.BLUE,              0.01),
-        new ZoneWeight(ZoneType.ORANGE,            0.01),
+        new ZoneWeight(ZoneType.BLUE,              0.02),
+        new ZoneWeight(ZoneType.ORANGE,            0.02),
         new ZoneWeight(ZoneType.RED,               0.01),
         new ZoneWeight(ZoneType.GLASS_HYBRID,      0.01),
     };
@@ -196,16 +196,16 @@ final class ZoneWeightTables {
     // -------------------------------------------------------------------------
     // Nether: 8%, Glass: 0% (no glass in wastelands)
     static final ZoneWeight[] WASTELAND = {
-        new ZoneWeight(ZoneType.TUNG,              0.48),
-        new ZoneWeight(ZoneType.YELLOW,            0.25),
-        new ZoneWeight(ZoneType.NETHER_HYBRID,     0.05),
-        new ZoneWeight(ZoneType.ORANGE,            0.05),
-        new ZoneWeight(ZoneType.RED,               0.05),
+        new ZoneWeight(ZoneType.TUNG,              0.40),
+        new ZoneWeight(ZoneType.YELLOW,            0.27),
+        new ZoneWeight(ZoneType.NETHER_HYBRID,     0.06),
+        new ZoneWeight(ZoneType.ORANGE,            0.06),
+        new ZoneWeight(ZoneType.RED,               0.06),
         new ZoneWeight(ZoneType.NETHER,            0.03),
-        new ZoneWeight(ZoneType.PURPLE,            0.03),
-        new ZoneWeight(ZoneType.WHITE,             0.02),
+        new ZoneWeight(ZoneType.PURPLE,            0.04),
+        new ZoneWeight(ZoneType.WHITE,             0.03),
         new ZoneWeight(ZoneType.MUSHROOM_HYBRID,   0.02),
-        new ZoneWeight(ZoneType.GREEN,             0.01),
+        new ZoneWeight(ZoneType.GREEN,             0.02),
         new ZoneWeight(ZoneType.BLUE,              0.01),
     };
 

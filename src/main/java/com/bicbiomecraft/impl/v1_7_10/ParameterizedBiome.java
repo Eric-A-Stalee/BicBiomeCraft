@@ -27,6 +27,8 @@ import net.minecraft.world.gen.feature.WorldGenAbstractTree;
 import net.minecraft.world.gen.feature.WorldGenBigMushroom;
 import net.minecraftforge.event.terraingen.TerrainGen;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
 
 import static net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.EventType.TREE;
@@ -64,6 +66,11 @@ public class ParameterizedBiome extends BiomeGenBase {
     private Block nativeSurfaceTop;
     private Block nativeSurfaceFiller;
     private boolean nativeSurfaceResolved = false;
+
+    /** Reusable buffer for zone block lookups — avoids allocating Block[] per column
+     *  during genTerrainBlocks. Index 0 = topBlock, index 1 = fillerBlock.
+     *  Safe because chunk gen is single-threaded per biome instance. */
+    private final Block[] blockBuffer = new Block[2];
 
     private static final ChromaticColorProvider CHROMATIC_PROVIDER = new ChromaticColorProvider(0.007);
 
@@ -108,7 +115,7 @@ public class ParameterizedBiome extends BiomeGenBase {
 
         // Set biome name from definition + profile suffix
         String name = definition.displayName();
-        if (!profile.displaySuffix().isEmpty()) {
+        if (!profile.displaySuffix().isEmpty() && !name.endsWith(profile.displaySuffix())) {
             name = name + " " + profile.displaySuffix();
         }
         this.setBiomeName(name);
@@ -219,7 +226,6 @@ public class ParameterizedBiome extends BiomeGenBase {
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
         ZoneStorage storage = ZoneStorage.get(world);
-        boolean wasStored = storage.getZone(chunkX, chunkZ) != null;
         ZoneType chunkZone = storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
         if (chunkZone == null) {
             System.err.println("[BicBiomeCraft] WARNING: null zone at chunk " + chunkX + "," + chunkZ);
@@ -238,37 +244,31 @@ public class ParameterizedBiome extends BiomeGenBase {
         // Only apply blend if the Voronoi-detected secondary zone actually exists
         // in a neighboring chunk's ZoneStorage (otherwise flood-fill unified the
         // region and the Voronoi boundary is a phantom).
-        Block[] zoneBlocks;
         if (blend.isBlending() && blend.secondary() != null && blend.secondary() != chunkZone
                 && neighborHasZone(storage, chunkX, chunkZ, blend.secondary())
                 && chunkZone.isBlendCompatibleWith(blend.secondary())) {
-            // In transition strip near a real zone boundary: per-position roll decides
-            // primary (stored zone) vs secondary (validated neighbor zone)
             double roll = ZoneResolver.sampleBlendNoise(seed, x, z);
             if (roll < blend.blendRatio()) {
-                // Use the neighboring zone's surface
-                zoneBlocks = getBlocksForPosition(blend.secondary(), seed, x, z);
+                fillBlocksForPosition(blockBuffer, blend.secondary(), seed, x, z);
             } else {
-                // Use the stored chunk zone's surface
-                zoneBlocks = getBlocksForPosition(chunkZone, seed, x, z);
+                fillBlocksForPosition(blockBuffer, chunkZone, seed, x, z);
             }
         } else {
-            // Deep inside region or phantom Voronoi boundary — use the stored zone
-            zoneBlocks = getBlocksForPosition(chunkZone, seed, x, z);
+            fillBlocksForPosition(blockBuffer, chunkZone, seed, x, z);
         }
         // Substitute the biome's native surface when the zone uses tung_grass.
         // This preserves biome identity — wasteland keeps wland_block, desert
         // mountain keeps desert_block — while exotic zones still override.
         ensureNativeSurface();
-        if (zoneBlocks[0] == cachedTungGrass && nativeSurfaceTop != null) {
-            zoneBlocks[0] = nativeSurfaceTop;
+        if (blockBuffer[0] == cachedTungGrass && nativeSurfaceTop != null) {
+            blockBuffer[0] = nativeSurfaceTop;
         }
-        if (zoneBlocks[1] == cachedTungDirt && nativeSurfaceFiller != null) {
-            zoneBlocks[1] = nativeSurfaceFiller;
+        if (blockBuffer[1] == cachedTungDirt && nativeSurfaceFiller != null) {
+            blockBuffer[1] = nativeSurfaceFiller;
         }
 
-        this.topBlock = zoneBlocks[0];
-        this.fillerBlock = zoneBlocks[1];
+        this.topBlock = blockBuffer[0];
+        this.fillerBlock = blockBuffer[1];
 
         // Call the parent implementation which uses topBlock and fillerBlock
         this.genBiomeTerrain(world, random, blocks, meta, x, z, noise);
@@ -279,44 +279,39 @@ public class ParameterizedBiome extends BiomeGenBase {
     }
 
     /**
-     * Returns [topBlock, fillerBlock] for the given zone type at a specific position.
-     * For pure zones, returns uniform surface.
-     * For hybrid zones, uses fine-scale mix noise to choose primary or secondary surface.
+     * Fills out[0]=topBlock, out[1]=fillerBlock for the given zone at a position.
+     * For pure zones: uniform surface.
+     * For hybrid zones: fine-scale mix noise chooses primary or secondary surface.
      */
-    private static Block[] getBlocksForPosition(ZoneType zone, long worldSeed, int x, int z) {
+    private static void fillBlocksForPosition(Block[] out, ZoneType zone, long worldSeed, int x, int z) {
         if (zone.isHybrid()) {
             double mixValue = ZoneResolver.sampleMixNoise(worldSeed, x, z);
-            double mixRate = zone.secondaryMixRate();
-            if (mixValue < mixRate) {
-                // Secondary (exotic) surface — 30-40% of blocks
-                return getBlocksForZone(zone.pureVariant());
+            if (mixValue < zone.secondaryMixRate()) {
+                fillBlocksForZone(out, zone.pureVariant());
             } else {
-                // Primary (tung) surface — 60-70% of blocks
-                return new Block[]{ cachedTungGrass, cachedTungDirt };
+                out[0] = cachedTungGrass;
+                out[1] = cachedTungDirt;
             }
+            return;
         }
-        return getBlocksForZone(zone);
+        fillBlocksForZone(out, zone);
     }
 
     /**
-     * Returns [topBlock, fillerBlock] for the given pure zone type.
+     * Fills out[0]=topBlock, out[1]=fillerBlock for the given pure zone type.
      */
-    private static Block[] getBlocksForZone(ZoneType zone) {
+    private static void fillBlocksForZone(Block[] out, ZoneType zone) {
         switch (zone) {
             case NETHER:
-                return new Block[]{ cachedNetherrack, cachedSoulSand };
+                out[0] = cachedNetherrack; out[1] = cachedSoulSand; break;
             case GLASS:
-                return new Block[]{ cachedGlass, cachedIce };
+                out[0] = cachedGlass; out[1] = cachedIce; break;
             case CRYSTAL:
-                return new Block[]{ cachedQuartzBlock, cachedQuartzFiller };
+                out[0] = cachedQuartzBlock; out[1] = cachedQuartzFiller; break;
             case MUSHROOM:
-                return new Block[]{ cachedMycelium, cachedDirt };
-            case TUNG:
-            case PURPLE:
-            case WHITE:
-            case YELLOW:
+                out[0] = cachedMycelium; out[1] = cachedDirt; break;
             default:
-                return new Block[]{ cachedTungGrass, cachedTungDirt };
+                out[0] = cachedTungGrass; out[1] = cachedTungDirt; break;
         }
     }
 
@@ -461,6 +456,9 @@ public class ParameterizedBiome extends BiomeGenBase {
      */
     private static int getColorForZone(ZoneType zone, BiomeDefinition def) {
         if (zone == ZoneType.TUNG) {
+            if (def.grassColor() != -1) {
+                return def.grassColor();
+            }
             ColorScheme scheme = def.colorScheme();
             if (scheme != null && !scheme.isDynamic() && scheme.baseColor() != -1) {
                 return scheme.baseColor();
@@ -525,6 +523,10 @@ public class ParameterizedBiome extends BiomeGenBase {
         if (stripped.startsWith("purple_")) return "purple";
         if (stripped.startsWith("white_"))  return "white";
         if (stripped.startsWith("yellow_")) return "yellow";
+        if (stripped.startsWith("blue_"))   return "blue";
+        if (stripped.startsWith("green_"))  return "green";
+        if (stripped.startsWith("orange_")) return "orange";
+        if (stripped.startsWith("red_"))    return "red";
         if (stripped.startsWith("tung_"))   return "tung";
         return null;
     }
@@ -1109,47 +1111,27 @@ public class ParameterizedBiome extends BiomeGenBase {
      */
     private static boolean shouldEnableZoneVariation(BiomeDefinition def) {
         ColorScheme scheme = def.colorScheme();
-
-        // Already-specialized biomes: don't vary them further
-        if (scheme == ColorScheme.NETHER || scheme == ColorScheme.DEAD) {
-            return false;
-        }
-
-        // CHROMATIC biomes are the prime candidates
-        if (scheme == ColorScheme.CHROMATIC) {
-            return true;
-        }
-
-        // Standard Tung-family biomes: enable zones for the rich sub-biome experience
-        if (scheme == ColorScheme.TUNG) {
-            return true;
-        }
-
-        // Other single-color biomes: enable to get surface variation
-        return true;
+        return scheme != ColorScheme.NETHER && scheme != ColorScheme.DEAD;
     }
 
 
-    /**
-     * Resolves an entity class from its string identifier.
-     * Handles both vanilla (minecraft:*) and mod (bicbiome:*) entities.
-     */
     @SuppressWarnings("unchecked")
+    private static final Map<String, Class> ENTITY_CLASSES = new HashMap<String, Class>();
+    static {
+        ENTITY_CLASSES.put("minecraft:zombie_pigman", EntityPigZombie.class);
+        ENTITY_CLASSES.put("minecraft:ghast",         EntityGhast.class);
+        ENTITY_CLASSES.put("minecraft:blaze",         EntityBlaze.class);
+        ENTITY_CLASSES.put("minecraft:magma_cube",    EntityMagmaCube.class);
+        ENTITY_CLASSES.put("bicbiome:tung_monster",   EntityTungMonster.class);
+        ENTITY_CLASSES.put("bicbiome:tung_soul_eater",EntityTungSoulEater.class);
+        ENTITY_CLASSES.put("bicbiome:wonderer",       EntityWonderer.class);
+        ENTITY_CLASSES.put("bicbiome:ninja",          EntityNinja.class);
+        ENTITY_CLASSES.put("bicbiome:tung_boss",      EntityTungBoss.class);
+    }
+
     private static Class resolveEntityClass(String entityId) {
         if (entityId == null) return null;
-
-        // Vanilla entities
-        if ("minecraft:zombie_pigman".equals(entityId)) return EntityPigZombie.class;
-        if ("minecraft:ghast".equals(entityId))         return EntityGhast.class;
-        if ("minecraft:blaze".equals(entityId))         return EntityBlaze.class;
-        if ("minecraft:magma_cube".equals(entityId))    return EntityMagmaCube.class;
-        // Mod entities
-        if ("bicbiome:tung_monster".equals(entityId))     return EntityTungMonster.class;
-        if ("bicbiome:tung_soul_eater".equals(entityId))  return EntityTungSoulEater.class;
-        if ("bicbiome:wonderer".equals(entityId))          return EntityWonderer.class;
-        if ("bicbiome:ninja".equals(entityId))             return EntityNinja.class;
-        if ("bicbiome:tung_boss".equals(entityId))         return EntityTungBoss.class;
-        return null;
+        return ENTITY_CLASSES.get(entityId);
     }
 
     // =========================================================================
