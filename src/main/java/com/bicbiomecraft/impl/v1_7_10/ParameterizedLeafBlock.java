@@ -9,7 +9,9 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+import net.minecraftforge.common.IShearable;
 
+import java.util.ArrayList;
 import java.util.Random;
 
 /**
@@ -20,7 +22,7 @@ import java.util.Random;
  * reference, which also extends Block rather than BlockLeaves) and replicating the
  * decay, drip-water particles, and shearing from that reference class.
  */
-public class ParameterizedLeafBlock extends Block {
+public class ParameterizedLeafBlock extends Block implements IShearable {
 
     private final TreeDefinition tree;
 
@@ -63,6 +65,12 @@ public class ParameterizedLeafBlock extends Block {
         return true;
     }
 
+    public ArrayList<ItemStack> onSheared(ItemStack item, IBlockAccess world, int x, int y, int z, int fortune) {
+        ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
+        drops.add(new ItemStack(this, 1, world.getBlockMetadata(x, y, z)));
+        return drops;
+    }
+
     // -------------------------------------------------------------------------
     // Decay — mirrors TungLeaf.updateTick / beginLeavesDecay
     // -------------------------------------------------------------------------
@@ -73,7 +81,6 @@ public class ParameterizedLeafBlock extends Block {
         if ((meta & 8) == 0) {
             world.setBlockMetadataWithNotify(x, y, z, meta | 8, 4);
         }
-        world.setBlockMetadataWithNotify(x, y, z, world.getBlockMetadata(x, y, z) | 8, 4);
     }
 
     @Override
@@ -172,15 +179,17 @@ public class ParameterizedLeafBlock extends Block {
                     x + rand.nextFloat(), y - 0.05D, z + rand.nextFloat(),
                     0.0D, 0.0D, 0.0D);
         }
-        if (rand.nextInt(4) == 0) {
-            world.spawnParticle("flame",
-                    x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
-                    0.0D, 0.0D, 0.0D);
-        }
-        if (rand.nextInt(4) == 0) {
-            world.spawnParticle("smoke",
-                    x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
-                    0.0D, 0.0D, 0.0D);
+        if (tree.id().contains("nether")) {
+            if (rand.nextInt(4) == 0) {
+                world.spawnParticle("flame",
+                        x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
+                        0.0D, 0.0D, 0.0D);
+            }
+            if (rand.nextInt(4) == 0) {
+                world.spawnParticle("smoke",
+                        x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
+                        0.0D, 0.0D, 0.0D);
+            }
         }
     }
 

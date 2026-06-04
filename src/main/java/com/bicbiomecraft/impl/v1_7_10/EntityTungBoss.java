@@ -21,7 +21,7 @@ import net.minecraft.world.World;
  * Drops: Tung Sword, Tung Ingot, Diamond (rare).
  * Does NOT naturally spawn (registered without addSpawn).
  */
-public class EntityTungBoss extends EntityMob {
+public class EntityTungBoss extends EntityMob implements net.minecraft.entity.boss.IBossDisplayData {
 
     private static final int DW_CHARGE = 17;
 
@@ -80,6 +80,8 @@ public class EntityTungBoss extends EntityMob {
     public void onLivingUpdate() {
         super.onLivingUpdate();
 
+        net.minecraft.entity.boss.BossStatus.setBossStatus(this, true);
+
         if (this.worldObj.isRemote) {
             return;
         }
@@ -105,7 +107,6 @@ public class EntityTungBoss extends EntityMob {
         this.motionX *= 0.8D;
         this.motionY *= 0.8D;
         this.motionZ *= 0.8D;
-        this.moveEntity(this.motionX, this.motionY, this.motionZ);
 
         // --- Attack logic ---
         EntityLivingBase target = this.getAttackTarget();
@@ -136,6 +137,14 @@ public class EntityTungBoss extends EntityMob {
         }
     }
 
+    @Override
+    public void moveEntityWithHeading(float strafe, float forward) {
+        // Flying mob — no gravity, no ground friction.
+        // Movement is handled by motionX/Y/Z set in onLivingUpdate.
+        this.fallDistance = 0.0F;
+        this.moveEntity(this.motionX, this.motionY, this.motionZ);
+    }
+
     private void fireAtTarget(EntityLivingBase target) {
         double dx = target.posX - this.posX;
         double dy = target.boundingBox.minY + (double)(target.height / 2.0F)
@@ -163,6 +172,18 @@ public class EntityTungBoss extends EntityMob {
 
     public boolean isCharging() {
         return this.dataWatcher.getWatchableObjectByte(DW_CHARGE) == 1;
+    }
+
+    // -------------------------------------------------------------------------
+    // IBossDisplayData
+    // -------------------------------------------------------------------------
+
+    @Override
+    public net.minecraft.util.IChatComponent func_145748_c_() {
+        if (this.hasCustomNameTag()) {
+            return new net.minecraft.util.ChatComponentText(this.getCustomNameTag());
+        }
+        return new net.minecraft.util.ChatComponentText("Tung Boss");
     }
 
     // -------------------------------------------------------------------------

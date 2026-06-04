@@ -16,8 +16,9 @@ import net.minecraft.world.World;
  *
  * Consolidated from: EntityWonderer (V7.0)
  * Stats: 20 HP, 7–21 damage (min 7, uses random 7+rand.nextInt(15) on hit), 0.22 speed.
- * AI: wander, look idle, avoid player (looks passive), attacks on collide.
- * Targets: players AND villagers.
+ * AI: wanders and looks idle (appears passive), attacks when player gets within
+ *      5 blocks or when hit from any range. Retaliates via EntityAIHurtByTarget.
+ * Targets: players (within 5 blocks) AND villagers.
  * Sounds: iron golem hurt/death.
  * Drops: iron ingot, red flower.
  * Does NOT despawn.
@@ -31,18 +32,16 @@ public class EntityWonderer extends EntityMob {
         super(world);
         this.setSize(0.6F, 1.8F);
 
-        // AI tasks (registered in constructor per 1.7.10 pattern)
-        // Wanderer looks passive — no visible pursuit AI.
         this.tasks.addTask(1, new EntityAISwimming(this));
-        // Attack on collide (EntityAIAttackOnCollide does melee when in range).
         this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntityPlayer.class, 1.0D, false));
-        this.tasks.addTask(2, new EntityAIAttackOnCollide(this, EntityVillager.class, 1.0D, false));
-        // Wander and look idle make it appear passive.
+        this.tasks.addTask(3, new EntityAIAttackOnCollide(this, EntityVillager.class, 1.0D, false));
         this.tasks.addTask(4, new EntityAIWander(this, 0.22D));
         this.tasks.addTask(5, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
         this.tasks.addTask(6, new EntityAILookIdle(this));
 
-        // Target players and villagers.
+        // Retaliate when hit from any range — this is the primary aggro trigger.
+        this.targetTasks.addTask(0, new EntityAIHurtByTarget(this, false));
+        // Only notice players/villagers within followRange (5 blocks) — the surprise.
         this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, 0, true));
         this.targetTasks.addTask(2, new EntityAINearestAttackableTarget(this, EntityVillager.class, 0, false));
     }
@@ -58,7 +57,7 @@ public class EntityWonderer extends EntityMob {
         this.getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0.22D);
         // Base attack — overridden per-hit to produce the 7–21 range.
         this.getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(7.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(30.0D);
+        this.getEntityAttribute(SharedMonsterAttributes.followRange).setBaseValue(5.0D);
         this.getEntityAttribute(SharedMonsterAttributes.knockbackResistance).setBaseValue(0.0D);
     }
 

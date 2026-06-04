@@ -1,7 +1,5 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
-import com.bicbiomecraft.data.TurretDefinition;
-import com.bicbiomecraft.data.TurretDefinitions;
 import cpw.mods.fml.common.registry.EntityRegistry;
 
 /**
@@ -96,20 +94,17 @@ public class ModEntities {
     // -------------------------------------------------------------------------
 
     private static void registerTurrets() {
-        // All 12 turret variants share EntityTungTurret.class.
-        // They are differentiated at spawn time by which TurretDefinition is
-        // passed to the constructor; the entity name encodes the variant.
-        for (TurretDefinition def : TurretDefinitions.ALL) {
-            // Strip the "bicbiome:" namespace prefix for the entity name.
-            String name = def.id().contains(":") ? def.id().split(":")[1] : def.id();
-            EntityRegistry.registerModEntity(
-                    EntityTungTurret.class,
-                    name,
-                    nextId++,
-                    BicBiomeCraft.instance,
-                    64, 20, false  // low update frequency — turrets are stationary
-            );
-        }
+        // Single registration — Forge 1.7.10's classMap is class→ID, so
+        // registering the same class 12 times just overwrites the mapping.
+        // Turret variant is determined by TurretDefinition stored in NBT,
+        // not by separate entity IDs.
+        EntityRegistry.registerModEntity(
+                EntityTungTurret.class,
+                "TungTurret",
+                nextId++,
+                BicBiomeCraft.instance,
+                64, 20, false  // low update frequency — turrets are stationary
+        );
     }
 
     // -------------------------------------------------------------------------

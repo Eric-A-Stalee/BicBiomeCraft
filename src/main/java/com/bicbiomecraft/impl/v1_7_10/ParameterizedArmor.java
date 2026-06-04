@@ -1,6 +1,8 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.MaterialDefinition;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
@@ -27,22 +29,30 @@ public class ParameterizedArmor extends ItemArmor {
         this.setTextureName("bicbiomecraft:" + baseName + TEXTURE_NAMES[armorSlot]);
     }
 
+    private static final Map<String, ArmorMaterial> ARMOR_MATERIAL_CACHE = new HashMap<String, ArmorMaterial>();
+
     private static ArmorMaterial createArmorMaterial(MaterialDefinition mat) {
+        ArmorMaterial cached = ARMOR_MATERIAL_CACHE.get(mat.id());
+        if (cached != null) {
+            return cached;
+        }
         MaterialDefinition.ArmorStats stats = mat.armorStats();
-        return EnumHelper.addArmorMaterial(
+        ArmorMaterial created = EnumHelper.addArmorMaterial(
             mat.id() + "_armor",
             stats.durability(),
             new int[]{stats.helmet(), stats.chestplate(), stats.leggings(), stats.boots()},
             stats.enchantability()
         );
+        ARMOR_MATERIAL_CACHE.put(mat.id(), created);
+        return created;
     }
 
     @Override
     public String getArmorTexture(ItemStack stack, Entity entity, int slot, String type) {
         String baseName = material.id().replace("bicbiome:", "");
         if (this.armorType == 2) {
-            return "bicbiome:textures/armor/" + baseName + "_2.png";
+            return "bicbiomecraft:textures/armor/" + baseName + "_2.png";
         }
-        return "bicbiome:textures/armor/" + baseName + "_1.png";
+        return "bicbiomecraft:textures/armor/" + baseName + "_1.png";
     }
 }

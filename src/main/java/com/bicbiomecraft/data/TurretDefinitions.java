@@ -87,4 +87,18 @@ public final class TurretDefinitions {
         FIRE_T1, FIRE_T2, FIRE_T3,
         GLASS_T1, GLASS_T2, GLASS_T3
     };
+
+    /**
+     * Looks up a TurretDefinition by its string ID.
+     * @return the matching definition, or null if not found.
+     */
+    public static TurretDefinition byId(String id) {
+        if (id == null) return null;
+        for (int i = 0; i < ALL.length; i++) {
+            if (ALL[i].id().equals(id)) {
+                return ALL[i];
+            }
+        }
+        return null;
+    }
 }

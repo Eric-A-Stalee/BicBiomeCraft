@@ -1,6 +1,7 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.TurretDefinition;
+import com.bicbiomecraft.data.TurretDefinitions;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.monster.EntityMob;
@@ -42,7 +43,7 @@ import java.util.List;
 public class EntityTungTurret extends EntityMob {
 
     /** The definition that drives this turret instance's behaviour. */
-    private final TurretDefinition definition;
+    private TurretDefinition definition;
 
     private int fireCooldown = 0;
 
@@ -60,7 +61,7 @@ public class EntityTungTurret extends EntityMob {
      * constructor in all real spawn paths.
      */
     public EntityTungTurret(World world) {
-        this(world, com.bicbiomecraft.data.TurretDefinitions.NORMAL_T1);
+        this(world, TurretDefinitions.NORMAL_T1);
     }
 
     // -------------------------------------------------------------------------
@@ -219,11 +220,29 @@ public class EntityTungTurret extends EntityMob {
     @Override
     public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
-        // definition is final — deserialization into the correct subtype
-        // is handled at construction time by ModEntities mapping def IDs
-        // to specific EntityTungTurret subclass factories.
-        // For now just restore the cooldown.
         this.fireCooldown = tag.getInteger("FireCooldown");
+
+        // Restore the correct definition from saved NBT.
+        // The no-arg constructor defaults to NORMAL_T1, so we must
+        // overwrite it with the actual variant that was saved.
+        if (tag.hasKey("TurretDefId")) {
+            TurretDefinition restored = TurretDefinitions.byId(tag.getString("TurretDefId"));
+            if (restored != null) {
+                this.definition = restored;
+            }
+        }
+
+        // Re-apply definition-driven attributes — applyEntityAttributes()
+        // already ran with the default definition before NBT was read.
+        this.getEntityAttribute(SharedMonsterAttributes.maxHealth)
+                .setBaseValue(definition.health());
+        this.getEntityAttribute(SharedMonsterAttributes.followRange)
+                .setBaseValue(definition.targetRange());
+        // Heal to new max if current health exceeds it (shouldn't happen,
+        // but guards against data mismatch).
+        if (this.getHealth() > this.getMaxHealth()) {
+            this.setHealth(this.getMaxHealth());
+        }
     }
 
     // -------------------------------------------------------------------------

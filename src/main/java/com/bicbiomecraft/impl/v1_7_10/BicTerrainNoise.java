@@ -128,10 +128,6 @@ public final class BicTerrainNoise {
                     // Below first threshold - fully in first zone
                     return values[0];
                 }
-                // In transition between zones i-1 and i
-                float prevThreshold = (i == 1) ? -1.0f : THRESHOLDS[i - 2];
-                float zoneCenter = (prevThreshold + THRESHOLDS[i - 1]) * 0.5f;
-                float nextCenter = (THRESHOLDS[i - 1] + THRESHOLDS[i]) * 0.5f;
 
                 if (noise < THRESHOLDS[i - 1]) {
                     return values[i - 1];

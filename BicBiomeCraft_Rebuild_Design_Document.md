@@ -781,7 +781,16 @@ public record TreeDefinition(
 > - 6 entity classes (Ninja, TungBoss 5000 HP, TungMonster, TungSoulEater, TungTurret, Wonderer)
 > - Turret model (`ModelTurret`) and renderers
 >
-> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate; all zone types active with correct surfaces/trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Mod is close to original V7.0 author's intent.
+> **Code review fixes (2026-06-04):**
+> - `ParameterizedLeafBlock`: flame/smoke particles now nether-only (was all leaves); `IShearable` interface added for shear harvesting; duplicate metadata write in `beginLeavesDecay` removed
+> - `ParameterizedArmor`: texture domain fixed (`bicbiome:` → `bicbiomecraft:`); `ArmorMaterial` cached to prevent duplicate enum creation per slot
+> - `EntityTungTurret`: single entity registration (was 12× same class overwriting Forge classMap); definition restored from NBT via `TurretDefinitions.byId()` on world load
+> - `EntityTungBoss`: `IBossDisplayData` implemented for health bar; `moveEntityWithHeading` overridden for proper gravity-free flying
+> - `EntityTungSoulEater`: same `moveEntityWithHeading` gravity fix
+> - `EntityWonderer`: disguise mechanic fixed — `followRange` reduced from 30 to 5 blocks, `EntityAIHurtByTarget` added for retaliation; now passive until player is within 5 blocks or attacks first
+> - Dead code removed: `SubBiomeOverlay` block-scanning remnants, `BicTerrainNoise` unused interpolation variables, `ClientProxy` unregistered projectile renderer
+>
+> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate; all zone types active with correct surfaces/trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Mod is close to original V7.0 author's intent.
 
 **Goals:**
 - Implement all factories for 1.7.10
@@ -1131,6 +1140,41 @@ Several improvements were made after the initial flood-fill implementation reach
 
 **Bug fixes.** `BicTerrainNoise` had a `>> 16` shift bug causing terrain noise to be near-zero everywhere (fixed). `BicChunkProvider` had a bare instance initializer `{}` block calling `TerrainGen.getModdedMapGen()`, which caused `NoClassDefFoundError` at classload time (moved into constructor). Death biome surface was not applying zone-disabled definitions' `surfaceBlockA/B` values (fixed via `Block.getBlockFromName()`). GLASS, GEOMETRIC_PILLAR, and GEOMETRIC_TRIANGLE zones were excluded from `shouldEnableZoneVariation()` (exclusions removed). TUNG zones used a hardcoded `0x99FFFF` fallback instead of `definition.colorScheme().baseColor()` (fixed).
 
+### Zone-Specific Decoration Rate Coverage (Extension Point)
+
+`BiomeDefinitions.forZone(BiomeType, ZoneType)` looks up a zone-specific definition by matching `(BiomeType, ColorScheme)`. When a match exists, zone-specific vegetation rates override the archetype's base rates during `decorate()`. When no match exists (`forZone()` returns null), the archetype's base rates apply uniformly to all zones.
+
+The `forZone()` lookup is the designated extension point: adding a new `BiomeDefinition` with the right `(BiomeType, ColorScheme)` pair is all that's needed to give a zone its own decoration profile. No code changes required.
+
+**Current coverage:**
+
+| Archetype | Zone Coverage | Notes |
+|-----------|--------------|-------|
+| MEGA_JUNGLE | **Full** (6/6) | Tung, Nether, Glass, Purple, White, Yellow — all from V7.0 active classes |
+| GEOMETRIC_PILLAR | **Full** (6/6) | All 6 from V7.0 active classes |
+| GEOMETRIC_TRIANGLE | **Full** (6/6) | All 6 from V7.0 active classes |
+| GRASSLAND | Partial (3/6) | Has Tung, Purple, Yellow. Missing: Nether, Glass, White |
+| FOREST | Partial (3/6) | Has Purple, White, Yellow. Missing: Tung(!), Nether, Glass |
+| MOUNTAIN | Partial (2/6) | Has Tung, Purple. Missing: Nether, Glass, White, Yellow |
+| JUNGLE | Base only | Only Tung. No V7.0 color variants existed |
+| SWAMP | Base only | Only Tung (+ dead-code Swamp). No color variants |
+| HILLS | Base only | Only Orange (no ZoneType maps to Orange) |
+| ISLAND | Base only | Only Green (no ZoneType maps to Green) |
+| MEADOW | Base only | Only Tung |
+| SAVANNA | Base only | Only Tung |
+| WASTELAND | Base only | Only Yellow |
+| GLACIER | Base only | Only Glass |
+| RAINFOREST | Base only | Only Purple |
+| ALL_TREES | Base only | Only Chromatic |
+| WINTER | Base only | Only White |
+| DEATH | N/A | Zone variation disabled (fixed nether surface) |
+
+**Effect of missing coverage:** In a JUNGLE biome with a NETHER zone, the surface is netherrack and trees are nether-colored, but vegetation density (80 trees, 20 grass, 70 reeds) matches the lush Tung Jungle — because no `(JUNGLE, NETHER)` definition exists to provide sparse rates. Contrast with MEGA_JUNGLE, where the Nether variant has grass=1, reeds=0.
+
+**Extension plan:** Future definitions can be added to `BiomeDefinitions` for any `(BiomeType, ColorScheme)` gap above. Priority targets are archetypes where the visual mismatch is most noticeable — e.g., JUNGLE/NETHER (lush reeds on netherrack) and FOREST/NETHER (flowers on netherrack). These definitions need only specify vegetation rates; surface blocks and tree colors are already handled by the zone system.
+
+Note: HILLS, ISLAND, and SWAMP have ColorSchemes (Orange, Green, Green) that don't correspond to any ZoneType's `colorScheme()` field, so their base definitions are never matched by `forZone()`. This is correct — their base rates are set directly in the constructor, and `forZone()` is purely additive for zone-specific overrides.
+
 ---
 
 ## Appendix A: Commands for Claude Code
@@ -1205,6 +1249,7 @@ should not change.
 ## Appendix C: Recent Git History (as of 2026-06-04)
 
 ```
+XXXXXXX Full code review: leaf/armor/turret/boss/wonderer bug fixes, dead code cleanup
 XXXXXXX Code review fixes: race condition, dead code, sky color, structures, weight rebalance
 6b8a989 Update all docs and memory for session state preservation
 8daf54c Fix zone storage race conditions + F3 reads actual blocks
@@ -1229,6 +1274,6 @@ b6b1cfd Sub-biome variation system, custom terrain, dictionaries, name fixes
 0ddb902 Fix crashes, textures, and biome registration philosophy
 ```
 
-*Document Version: 1.2 (updated 2026-06-04)*
+*Document Version: 1.3 (updated 2026-06-04)*
 *Created: Design conversation with Claude*
 *For use with: Claude Code implementation*

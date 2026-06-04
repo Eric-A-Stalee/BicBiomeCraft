@@ -47,10 +47,6 @@ public class ClientProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityTungTurret.class,
             new RenderTurret());
 
-        // ---- Projectiles ----
-        RenderingRegistry.registerEntityRenderingHandler(ParameterizedProjectile.class,
-            new RenderProjectile());
-
         // ---- F3 Debug Overlay ----
         MinecraftForge.EVENT_BUS.register(new SubBiomeOverlay());
     }

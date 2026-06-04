@@ -109,7 +109,6 @@ public class EntityTungSoulEater extends EntityMob {
         this.motionX *= 0.8D;
         this.motionY *= 0.8D;
         this.motionZ *= 0.8D;
-        this.moveEntity(this.motionX, this.motionY, this.motionZ);
 
         // --- Attack logic ---
         EntityLivingBase target = this.getAttackTarget();
@@ -142,6 +141,14 @@ public class EntityTungSoulEater extends EntityMob {
             attackTimer = 0;
             setChargeState(false);
         }
+    }
+
+    @Override
+    public void moveEntityWithHeading(float strafe, float forward) {
+        // Flying mob — no gravity, no ground friction.
+        // Movement is handled by motionX/Y/Z set in onLivingUpdate.
+        this.fallDistance = 0.0F;
+        this.moveEntity(this.motionX, this.motionY, this.motionZ);
     }
 
     private void fireAtTarget(EntityLivingBase target) {
