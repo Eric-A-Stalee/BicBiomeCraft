@@ -136,8 +136,8 @@ public class ModBiomes {
                 continue;
             }
 
-            // --- Register base variant (SURFACE) ---
-            ParameterizedBiome baseBiome = new ParameterizedBiome(nextId++, def, TerrainProfile.SURFACE);
+            // --- Register base variant ---
+            ParameterizedBiome baseBiome = new ParameterizedBiome(nextId++, def, def.type().baseProfile());
             ALL_BIOMES.add(baseBiome);
 
             BiomeManager.BiomeType managerType = mapToManagerType(def.type());

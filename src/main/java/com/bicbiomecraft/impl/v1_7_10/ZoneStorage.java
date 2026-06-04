@@ -8,6 +8,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraft.world.biome.BiomeGenBase;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.Map;
@@ -45,8 +46,16 @@ public class ZoneStorage extends WorldSavedData {
      */
     private static final int MAX_RADIUS = 32;
 
-    /** ZoneType values cached for ordinal lookup during NBT deserialization. */
+    /** ZoneType values cached for ordinal lookup during legacy NBT deserialization. */
     private static final ZoneType[] ZONE_VALUES = ZoneType.values();
+
+    /** Name→ZoneType lookup for name-based NBT deserialization. */
+    private static final Map<String, ZoneType> ZONE_BY_NAME = new HashMap<String, ZoneType>();
+    static {
+        for (ZoneType z : ZONE_VALUES) {
+            ZONE_BY_NAME.put(z.name(), z);
+        }
+    }
 
     // =========================================================================
     // Constructors (WorldSavedData requires a String constructor)
@@ -135,10 +144,13 @@ public class ZoneStorage extends WorldSavedData {
         ZoneType zone = ZoneResolver.getZone(world.getSeed(), blockX, blockZ, archetype);
 
         // CRITICAL: Store this chunk's zone IMMEDIATELY, before flood-fill.
-        // This prevents a race where re-entrant terrain generation for this same
-        // chunk (or a neighbor's flood-fill) could overwrite with a different zone.
-        // The zone used for block placement MUST be the zone that gets stored.
-        setZone(chunkX, chunkZ, zone);
+        // putIfAbsent ensures first writer wins if two threads race to assign
+        // the same chunk — the second thread sees the existing zone and returns it.
+        ZoneType raceWinner = chunkZones.putIfAbsent(key(chunkX, chunkZ), zone);
+        if (raceWinner != null) {
+            return raceWinner;
+        }
+        markDirty();
 
         // Flood-fill: assign this zone to connected neighbor chunks of the same biome.
         // floodFillZone will skip any chunk that already has a stored zone (including
@@ -211,8 +223,9 @@ public class ZoneStorage extends WorldSavedData {
                 continue;
             }
 
-            // Assign zone to this chunk (safe — we checked containsKey above)
-            chunkZones.put(current, zone);
+            // Assign zone to this chunk — putIfAbsent closes the TOCTOU gap
+            // between the containsKey check above and this write.
+            chunkZones.putIfAbsent(current, zone);
 
             // Queue 4 cardinal neighbors
             for (int[] dir : directions) {
@@ -244,13 +257,26 @@ public class ZoneStorage extends WorldSavedData {
 
         int[] xs = nbt.getIntArray("chunkX");
         int[] zs = nbt.getIntArray("chunkZ");
-        int[] zones = nbt.getIntArray("zone");
 
-        int count = Math.min(xs.length, Math.min(zs.length, zones.length));
-        for (int i = 0; i < count; i++) {
-            int ordinal = zones[i];
-            if (ordinal >= 0 && ordinal < ZONE_VALUES.length) {
-                chunkZones.put(key(xs[i], zs[i]), ZONE_VALUES[ordinal]);
+        // Name-based format (v2): zone names stored as semicolon-delimited string
+        if (nbt.hasKey("zoneNames")) {
+            String[] names = nbt.getString("zoneNames").split(";", -1);
+            int count = Math.min(xs.length, Math.min(zs.length, names.length));
+            for (int i = 0; i < count; i++) {
+                ZoneType zone = ZONE_BY_NAME.get(names[i]);
+                if (zone != null) {
+                    chunkZones.put(key(xs[i], zs[i]), zone);
+                }
+            }
+        } else if (nbt.hasKey("zone")) {
+            // Legacy ordinal-based format (v1): fall back for pre-existing saves
+            int[] zones = nbt.getIntArray("zone");
+            int count = Math.min(xs.length, Math.min(zs.length, zones.length));
+            for (int i = 0; i < count; i++) {
+                int ordinal = zones[i];
+                if (ordinal >= 0 && ordinal < ZONE_VALUES.length) {
+                    chunkZones.put(key(xs[i], zs[i]), ZONE_VALUES[ordinal]);
+                }
             }
         }
     }
@@ -264,18 +290,19 @@ public class ZoneStorage extends WorldSavedData {
         int size = entries.length;
         int[] xs = new int[size];
         int[] zs = new int[size];
-        int[] zones = new int[size];
+        StringBuilder names = new StringBuilder();
 
         for (int i = 0; i < size; i++) {
             long k = entries[i].getKey();
             xs[i] = keyX(k);
             zs[i] = keyZ(k);
-            zones[i] = entries[i].getValue().ordinal();
+            if (i > 0) names.append(';');
+            names.append(entries[i].getValue().name());
         }
 
         nbt.setIntArray("chunkX", xs);
         nbt.setIntArray("chunkZ", zs);
-        nbt.setIntArray("zone", zones);
+        nbt.setString("zoneNames", names.toString());
     }
 
     // =========================================================================

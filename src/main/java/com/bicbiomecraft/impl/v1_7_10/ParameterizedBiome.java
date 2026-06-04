@@ -543,17 +543,10 @@ public class ParameterizedBiome extends BiomeGenBase {
         return resolveTreeDefinition(treeId);
     }
 
-    /**
-     * Resolves a TreeDefinition by its id string. Scans TreeDefinitions.ALL for a match.
-     * Falls back to TUNG_NORMAL if no match is found.
-     */
     private static TreeDefinition resolveTreeDefinition(String id) {
         if (id != null) {
-            for (TreeDefinition def : TreeDefinitions.ALL) {
-                if (id.equals(def.id())) {
-                    return def;
-                }
-            }
+            TreeDefinition def = TreeDefinitions.byId(id);
+            if (def != null) return def;
         }
         return TreeDefinitions.TUNG_NORMAL;
     }

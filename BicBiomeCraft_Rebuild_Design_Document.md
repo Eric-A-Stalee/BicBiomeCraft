@@ -219,6 +219,7 @@ public record TerrainProfile(
 In the current implementation, each archetype registers:
 - `TerrainProfile.SURFACE` (baseHeight 0.1, heightVariation 0.3) — base weight 10
 - `TerrainProfile.HILLS` (baseHeight 0.2, heightVariation 1.7) — weight 5 (less common)
+- `TerrainProfile.ISLAND` (baseHeight -0.8, heightVariation 0.3) — used by ISLAND archetype; generates below-sea-level terrain matching V7.0's `BiomeGenTungFIsland`
 
 ### F3 Debug Overlay (IMPLEMENTED)
 
@@ -805,7 +806,7 @@ public record TreeDefinition(
 > V7.0's BiomeGenTungDMountain was originally folded into MOUNTAIN but has distinct gameplay identity (sand surface, cacti, no rain, sparse trees). Now registered as its own biome in DESERT climate with CHROMATIC ColorScheme and warm-biased zone weights. 19 base + 17 hills = 36 IDs.
 >
 > **Data-driven biome config (2026-06-04):**
-> `BiomeType` enum expanded to carry 6 configuration fields: `climateCategory`, `generationWeight`, `hugeTreeChance`, `baseTreeId`, `hillsProfile`, `zoneWeights`. Removed ~540 lines of switch statements from ZoneResolver, ModBiomes, ParameterizedBiome. Zone weight tables consolidated into `ZoneWeightTables.java`, `ZoneWeight` promoted to its own class. Adding a new BiomeType is now one constructor line.
+> `BiomeType` enum expanded to carry 7 configuration fields: `climateCategory`, `generationWeight`, `hugeTreeChance`, `baseTreeId`, `hillsProfile`, `zoneWeights`, `baseProfile`. Removed ~540 lines of switch statements from ZoneResolver, ModBiomes, ParameterizedBiome. Zone weight tables consolidated into `ZoneWeightTables.java`, `ZoneWeight` promoted to its own class. Adding a new BiomeType is now one constructor line.
 >
 > **Tree generation fixes (2026-06-04):**
 > Pillar trees root through water to ocean floor. Triangle/shrub trees get soil check (no more floating trees). Ice removed from soil check (no trees on frozen rivers). Sand/sandstone added to soil check for desert biomes.
@@ -893,7 +894,13 @@ public record TreeDefinition(
 > - Dead `wasStored` variable removed from genTerrainBlocks
 > - Design doc Part 13: added Entity Class Resolution and Nether Ore Generation deferred items
 >
-> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate with correct surfaces; 16 zone types active with correct trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Tiered nether mob spawns. Data-driven biome configuration. Tinted tree block system for new cosmetic zones. 252 unique biome x zone combinations from 36 registered IDs. Mod is close to original V7.0 author's intent with targeted corrections.
+> **Code review fixes (2026-06-04, fourth review session):**
+> - `TerrainProfile.ISLAND` added (baseHeight -0.8, heightVariation 0.3) matching V7.0's `BiomeGenTungFIsland`. `BiomeType` gained a `baseProfile` field (7th constructor parameter) — all archetypes use `TerrainProfile.SURFACE` except ISLAND which uses `TerrainProfile.ISLAND`. `ModBiomes` reads `def.type().baseProfile()` instead of hardcoded `TerrainProfile.SURFACE`. Island biome now generates actual below-sea-level island terrain.
+> - `ZoneStorage` zone data now serialized as zone names (semicolon-delimited string in `"zoneNames"` NBT key) instead of ordinal integers. `readFromNBT` reads names first, falls back to legacy ordinal `"zone"` array for pre-existing saves. Enum reordering no longer corrupts saved zone data.
+> - `ZoneStorage.getOrAssignZone()` and `floodFillZone()` now use `ConcurrentHashMap.putIfAbsent()` instead of `containsKey()`+`put()`, closing the TOCTOU race condition gap. First writer wins if two threads race to assign the same chunk.
+> - `TreeDefinitions` gained a static `BY_ID` HashMap and `byId(String)` method. `ParameterizedBiome.resolveTreeDefinition()` uses the map instead of linear scan of `TreeDefinitions.ALL` (called up to 100 times per chunk in dense biomes), making tree lookup O(1).
+>
+> **Result:** Mod compiles, loads, and runs in Minecraft 1.7.10 with Forge 10.13.4.1614. All biomes generate with correct surfaces; 16 zone types active with correct trees/decoration; F3 overlay shows server-authoritative zone; items craftable. Boss displays health bar. Turret variants persist across saves. Tiered nether mob spawns. Data-driven biome configuration. Tinted tree block system for new cosmetic zones. 252 unique biome x zone combinations from 36 registered IDs. Island biome generates below-sea-level terrain. Mod is close to original V7.0 author's intent with targeted corrections.
 
 **Goals:**
 - Implement all factories for 1.7.10
