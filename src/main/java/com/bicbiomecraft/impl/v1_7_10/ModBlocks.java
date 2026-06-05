@@ -183,5 +183,25 @@ public class ModBlocks {
         public String getItemStackDisplayName(ItemStack stack) {
             return this.block.getLocalizedName();
         }
+
+        /**
+         * Returns tint color for inventory rendering. In 1.8.9, item tinting
+         * is controlled by Item.getColorFromItemStack, not Block.colorMultiplier.
+         * Delegates to the block's getTintColor() for tinted tree blocks.
+         */
+        @Override
+        @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
+        public int getColorFromItemStack(ItemStack stack, int renderPass) {
+            if (this.block instanceof ParameterizedLogBlock) {
+                return ((ParameterizedLogBlock) this.block).getTintColor();
+            }
+            if (this.block instanceof ParameterizedLeafBlock) {
+                return ((ParameterizedLeafBlock) this.block).getTintColor();
+            }
+            if (this.block instanceof ParameterizedSaplingBlock) {
+                return ((ParameterizedSaplingBlock) this.block).getTintColor();
+            }
+            return super.getColorFromItemStack(stack, renderPass);
+        }
     }
 }

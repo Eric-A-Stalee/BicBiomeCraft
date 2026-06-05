@@ -161,9 +161,16 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             // axis=y and axis=none use X0_Y0 (no rotation)
         }
 
+        // Detect if this is an item model request (models/item/ path)
+        boolean isItemModel = modelLocation.getResourcePath().startsWith("models/item/")
+                           || modelLocation.getResourcePath().startsWith("item/");
+
         if (isLog) {
             return loadTintedLogModel(config, rotation);
         } else if (handledSaplingPaths.contains(path)) {
+            if (isItemModel) {
+                return loadTintedSaplingItemModel(config);
+            }
             return loadTintedSaplingModel(config);
         } else {
             return loadTintedLeafModel(config);
@@ -203,6 +210,7 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         ));
     }
 
+    /** Block model for saplings placed in-world: cross shape with tintindex. */
     private IModel loadTintedSaplingModel(TextureConfig config) throws java.io.IOException {
         ResourceLocation baseModelLoc = new ResourceLocation("bicbiomecraft", "block/tinted_cross");
         IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
@@ -210,6 +218,16 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         return new TextureOverrideModel(baseModel, ImmutableMap.of(
             "cross", config.texture1
         ));
+    }
+
+    /** Item model for saplings in inventory: flat sprite like vanilla saplings. */
+    private IModel loadTintedSaplingItemModel(TextureConfig config) throws java.io.IOException {
+        ResourceLocation baseModelLoc = new ResourceLocation("builtin/generated");
+        IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
+
+        return new TextureOverrideModel(baseModel, ImmutableMap.of(
+            "layer0", config.texture1
+        ), false);
     }
 
     @Override
@@ -237,10 +255,16 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
     private static final class TextureOverrideModel implements IModel {
         private final IModel delegate;
         private final ImmutableMap<String, String> textureOverrides;
+        private final boolean applyBlockTransforms;
 
         TextureOverrideModel(IModel delegate, ImmutableMap<String, String> textureOverrides) {
+            this(delegate, textureOverrides, true);
+        }
+
+        TextureOverrideModel(IModel delegate, ImmutableMap<String, String> textureOverrides, boolean applyBlockTransforms) {
             this.delegate = delegate;
             this.textureOverrides = textureOverrides;
+            this.applyBlockTransforms = applyBlockTransforms;
         }
 
         @Override
@@ -268,10 +292,12 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             } else {
                 baked = delegate.bake(state, format, bakedTextureGetter);
             }
-            // Wrap with thirdperson display transform so items render at correct
-            // scale in hand. Dynamic models bypass ModelBakery parent resolution,
-            // so their item models have no thirdperson transform and render oversized.
-            return new TransformFixedBakedModel(baked);
+            if (applyBlockTransforms) {
+                // Wrap with thirdperson display transform so block items render at
+                // correct scale in hand. Skip for item-style models (saplings).
+                return new TransformFixedBakedModel(baked);
+            }
+            return baked;
         }
 
         @Override
