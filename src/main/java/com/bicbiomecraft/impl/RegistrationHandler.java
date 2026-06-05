@@ -19,7 +19,8 @@ import net.minecraftforge.registries.RegisterEvent;
  * Migrated from 1.18.2:
  * - RegistryEvent.Register<T> removed -> RegisterEvent
  * - ColorHandlerEvent -> RegisterColorHandlersEvent
- * - ModelRegistryEvent -> ModelEvent.RegisterGeometryLoaders
+ * - ModelRegistryEvent -> ModelEvent.RegisterGeometryLoaders (early registration)
+ * - ModelBakeEvent -> ModelEvent.ModifyBakingResult (bake-time injection, in TintedBlockModelLoader)
  * - setRegistryName() removed -> RegisterEvent.register(key, name, supplier)
  */
 public class RegistrationHandler {

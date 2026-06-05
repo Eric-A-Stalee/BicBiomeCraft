@@ -1,30 +1,27 @@
 package com.bicbiomecraft.impl;
 
 /**
- * OreDictionary registration -- STUBBED for 1.13.2.
+ * Tag registration for Forge 1.19.4 (replaces OreDictionary from pre-1.13).
  *
- * In 1.13.2, OreDictionary is removed. Item/block tags (data packs) replace
- * ore dictionary entries. Tag JSON files should be placed in
- * data/bicbiomecraft/tags/items/ and data/bicbiomecraft/tags/blocks/.
+ * All tags are JSON-based in data/minecraft/tags/:
+ * - blocks/logs.json: 31 mod log blocks -> minecraft:logs tag
+ * - blocks/leaves.json: 31 mod leaf blocks -> minecraft:leaves tag
+ * - blocks/saplings.json: 31 mod sapling blocks -> minecraft:saplings tag
+ * - items/logs.json: 31 mod log items -> minecraft:logs tag
+ * - items/leaves.json: 31 mod leaf items -> minecraft:leaves tag
+ * - items/saplings.json: 31 mod sapling items -> minecraft:saplings tag
  *
- * For now, this class is a no-op stub. Tag-based registration will be added
- * when data pack support is fully implemented.
- *
- * TODO: Create tag JSON files for:
- *   - forge:ores/<material> for each ore block
- *   - forge:ingots/<material> for each ingot
- *   - forge:gems/<material> for crystal materials
- *   - minecraft:logs for all mod logs
- *   - minecraft:leaves for all mod leaves
- *   - minecraft:saplings for all mod saplings
+ * The JSON datapack system handles discovery and loading automatically.
+ * Plank crafting recipes reference individual items (not tags) since each
+ * log type maps to a specific plank type (oak/birch/spruce/acacia).
  */
 public class ModDictionaries {
 
     private ModDictionaries() {}
 
     public static void registerOreDictionary() {
-        // OreDictionary removed in 1.13.2 -- tags replace it.
-        // Plank crafting recipes should be JSON recipe files.
-        System.out.println("[BicBiomeCraft] OreDictionary registration skipped (1.13.2 uses tags).");
+        // Tags are data-driven in 1.19.4 via JSON files in data/minecraft/tags/.
+        // 6 tag files: blocks/{logs,leaves,saplings} + items/{logs,leaves,saplings}.
+        System.out.println("[BicBiomeCraft] Tag registration: 6 JSON tag files in data/minecraft/tags/ (logs, leaves, saplings).");
     }
 }

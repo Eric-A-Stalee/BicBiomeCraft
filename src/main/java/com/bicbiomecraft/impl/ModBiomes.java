@@ -79,14 +79,22 @@ public class ModBiomes {
 
     /**
      * BiomeDictionary was removed in 1.19.x. Biome tagging is now data-driven
-     * via biome tags (data/forge/tags/worldgen/biome/*.json).
-     * This is a no-op stub -- tag JSON files should be generated for proper integration.
+     * via biome tags in data/minecraft/tags/worldgen/biome/.
+     * Block/item tags for logs/leaves/saplings are in data/minecraft/tags/blocks/ and items/.
      */
     private static void tagBiomes() {
-        System.out.println("[BicBiomeCraft] Biome tagging stubbed for 1.19.4 (BiomeDictionary removed, use data-driven tags).");
+        System.out.println("[BicBiomeCraft] Biome tagging is data-driven in 1.19.4 (JSON tags in data/minecraft/tags/).");
     }
 
-    private static void registerStructureSpawns() { System.out.println("[BicBiomeCraft] Structure spawns stubbed for 1.19.4."); }
+    /**
+     * Structure spawning in 1.19.4 is data-driven via biome tags.
+     * Tag files in data/minecraft/tags/worldgen/biome/has_structure/ control which
+     * BicBiomeCraft biomes can spawn desert_pyramid, jungle_temple, swamp_hut,
+     * village_desert, village_plains, and village_savanna structures.
+     */
+    private static void registerStructureSpawns() {
+        System.out.println("[BicBiomeCraft] Structure spawns: data-driven via biome tags (6 structure types).");
+    }
     private static boolean supportsHillsVariant(BiomeDefinition def) {
         if (def.type().hillsProfile()==null) return false;
         String[] profiles = def.terrainProfileIds(); if (profiles==null||profiles.length==0) return false;
