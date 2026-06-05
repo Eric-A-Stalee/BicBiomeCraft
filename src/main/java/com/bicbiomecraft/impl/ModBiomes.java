@@ -168,11 +168,10 @@ public class ModBiomes {
         System.out.println("[BicBiomeCraft] Tagged " + ALL_PB.size() + " biomes with BiomeDictionary types.");
     }
 
-    @SuppressWarnings("unchecked")
     private static void registerStructureSpawns() {
-        // Structure spawning is per-biome via ConfiguredStructureFeatures in 1.16.5.
-        // Stubbed -- structures should be added via biome generation settings.
-        System.out.println("[BicBiomeCraft] Structure spawns stubbed for 1.16.5.");
+        // Structure spawning is per-biome via BiomeGenerationSettings.Builder.addStructureStart()
+        // in ParameterizedBiome.buildBiome(). No post-registration needed.
+        System.out.println("[BicBiomeCraft] Structure spawns registered via BiomeGenerationSettings (jungle temples, witch huts, villages, desert pyramids).");
     }
 
     // -------------------------------------------------------------------------

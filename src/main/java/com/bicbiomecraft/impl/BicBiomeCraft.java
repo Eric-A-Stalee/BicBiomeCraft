@@ -40,6 +40,12 @@ public class BicBiomeCraft {
         modBus.addListener(this::clientSetup);
 
         modBus.register(new RegistrationHandler());
+
+        // Register tinted model loader on the mod event bus (client only).
+        // Must happen early so it receives ModelBakeEvent during resource loading.
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+            ClientProxy.registerTintedModelLoader(modBus);
+        }
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {

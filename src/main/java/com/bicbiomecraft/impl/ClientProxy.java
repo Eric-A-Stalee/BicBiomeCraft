@@ -24,8 +24,28 @@ import net.minecraftforge.common.MinecraftForge;
  */
 public class ClientProxy {
 
+    /** Singleton instance of the tinted model loader for event bus registration. */
+    private static TintedBlockModelLoader tintedModelLoader;
+
+    /**
+     * Register the TintedBlockModelLoader on the mod event bus.
+     * In 1.16.5, ModelBakeEvent fires on the mod bus (not Forge bus).
+     * The loader subscribes via @SubscribeEvent and programmatically injects
+     * baked models into the registry -- no JSON model files needed.
+     */
+    public static void registerTintedModelLoader(net.minecraftforge.eventbus.api.IEventBus modBus) {
+        tintedModelLoader = new TintedBlockModelLoader();
+        modBus.register(tintedModelLoader);
+        tintedModelLoader.register();
+    }
+
+    /**
+     * Legacy no-arg entry point kept for RegistrationHandler.registerModels().
+     * The actual registration now happens via registerTintedModelLoader(IEventBus)
+     * called from BicBiomeCraft constructor.
+     */
     public static void registerTintedModelLoader() {
-        new TintedBlockModelLoader().register();
+        // No-op: registration handled by registerTintedModelLoader(IEventBus)
     }
 
     public static void registerModels() {

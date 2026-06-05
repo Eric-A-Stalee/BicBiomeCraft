@@ -15,6 +15,8 @@ import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.entity.EntityClassification;
+import net.minecraft.entity.EntityType;
 import net.minecraft.util.RegistryKey;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
@@ -24,8 +26,11 @@ import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.BiomeAmbience;
 import net.minecraft.world.biome.BiomeGenerationSettings;
 import net.minecraft.world.biome.MobSpawnInfo;
+import net.minecraft.world.gen.feature.structure.StructureFeatures;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
@@ -97,9 +102,23 @@ public class ParameterizedBiome {
             .foliageColorOverride(scaleColor(grassColor, 0.90));
 
         MobSpawnInfo.Builder spawns = new MobSpawnInfo.Builder();
+        addSpawnEntries(spawns, definition.monsterSpawns(), EntityClassification.MONSTER);
+        addSpawnEntries(spawns, definition.creatureSpawns(), EntityClassification.CREATURE);
+        addSpawnEntries(spawns, definition.waterCreatureSpawns(), EntityClassification.WATER_CREATURE);
 
         BiomeGenerationSettings.Builder generation = new BiomeGenerationSettings.Builder()
             .surfaceBuilder(net.minecraft.world.gen.surfacebuilders.ConfiguredSurfaceBuilders.GRASS);
+
+        // Register vanilla structures based on BiomeType archetype.
+        // In 1.16.5, structures are added via BiomeGenerationSettings.Builder.addStructureStart()
+        // using pre-configured constants from StructureFeatures.
+        // Mapping matches vanilla biome behavior:
+        //   JUNGLE, MEGA_JUNGLE, RAINFOREST -> jungle temples
+        //   SWAMP                           -> witch huts
+        //   GRASSLAND, MEADOW, HILLS        -> villages (plains style)
+        //   SAVANNA                         -> villages (savanna style)
+        //   DESERT_MOUNTAIN                 -> desert temples + villages (desert style)
+        addStructuresForType(generation, definition.type());
 
         return new Biome.Builder()
             .precipitation(precipitation)
@@ -145,6 +164,101 @@ public class ParameterizedBiome {
             default:
                 return Biome.Category.PLAINS;
         }
+    }
+
+    // =========================================================================
+    // Structure registration
+    // =========================================================================
+
+    /**
+     * Registers vanilla structure features on the BiomeGenerationSettings builder
+     * based on the BiomeType archetype.
+     *
+     * In 1.16.5, structures are pre-configured constants in StructureFeatures.
+     * Village variants are already configured with their jigsaw pool references,
+     * so no manual VillageConfig is needed (unlike 1.15.2).
+     *
+     * This replaces:
+     * - 1.15.2: this.addStructure(Feature.JUNGLE_TEMPLE.withConfiguration(...))
+     * - 1.12.2: BicScatteredFeature reflection hack
+     */
+    private static void addStructuresForType(BiomeGenerationSettings.Builder generation, BiomeType type) {
+        switch (type) {
+            case JUNGLE:
+            case MEGA_JUNGLE:
+            case RAINFOREST:
+                generation.addStructureStart(StructureFeatures.JUNGLE_TEMPLE);
+                break;
+
+            case SWAMP:
+                generation.addStructureStart(StructureFeatures.SWAMP_HUT);
+                break;
+
+            case GRASSLAND:
+            case MEADOW:
+            case HILLS:
+                generation.addStructureStart(StructureFeatures.VILLAGE_PLAINS);
+                break;
+
+            case SAVANNA:
+                generation.addStructureStart(StructureFeatures.VILLAGE_SAVANNA);
+                break;
+
+            case DESERT_MOUNTAIN:
+                generation.addStructureStart(StructureFeatures.DESERT_PYRAMID);
+                generation.addStructureStart(StructureFeatures.VILLAGE_DESERT);
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    // =========================================================================
+    // Spawn registration from BiomeDefinition data
+    // =========================================================================
+
+    /**
+     * Resolves entity IDs from BiomeDefinition spawn entries to EntityType instances
+     * and adds them to the MobSpawnInfo builder.
+     *
+     * Handles ID remapping:
+     *   - "bicbiome:" prefix -> "bicbiomecraft:" (mod namespace)
+     *   - Vanilla entity IDs resolve via ForgeRegistries
+     */
+    private static void addSpawnEntries(MobSpawnInfo.Builder builder,
+            List<BiomeDefinition.SpawnEntry> entries, EntityClassification category) {
+        if (entries == null || entries.isEmpty()) return;
+        for (BiomeDefinition.SpawnEntry entry : entries) {
+            EntityType<?> entityType = resolveEntityType(entry.entityId());
+            if (entityType != null) {
+                builder.addSpawn(category, new MobSpawnInfo.Spawners(
+                    entityType, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
+            }
+        }
+    }
+
+    /**
+     * Resolves a string entity ID to an EntityType instance.
+     * Handles "bicbiome:" -> "bicbiomecraft:" namespace remapping.
+     * Returns null (with warning) if the entity type cannot be found.
+     */
+    private static EntityType<?> resolveEntityType(String entityId) {
+        if (entityId == null) return null;
+        // Normalize "bicbiome:" to "bicbiomecraft:" (data layer uses short prefix)
+        if (entityId.startsWith("bicbiome:")) {
+            entityId = BicBiomeCraft.MODID + ":" + entityId.substring("bicbiome:".length());
+        }
+        ResourceLocation rl = new ResourceLocation(entityId);
+        EntityType<?> type = ForgeRegistries.ENTITIES.getValue(rl);
+        if (type == null || type == EntityType.PIG) {
+            // ForgeRegistries returns PIG as default for unknown IDs
+            if (!"minecraft:pig".equals(entityId)) {
+                System.err.println("[BicBiomeCraft] WARNING: Entity not found for spawn: " + entityId);
+                return null;
+            }
+        }
+        return type;
     }
 
     // =========================================================================
