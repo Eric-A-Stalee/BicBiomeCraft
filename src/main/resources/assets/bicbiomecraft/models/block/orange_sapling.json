@@ -1,0 +1,6 @@
+{
+    "parent": "bicbiomecraft:block/tinted_cross",
+    "textures": {
+        "cross": "minecraft:blocks/sapling_oak"
+    }
+}

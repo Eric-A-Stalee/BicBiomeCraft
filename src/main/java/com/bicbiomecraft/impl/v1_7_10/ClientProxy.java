@@ -44,6 +44,7 @@ public class ClientProxy {
     public static void registerModels() {
         registerBlockModels();
         registerItemModels();
+        TintedBlockModelLoader.registerSaplingModels();
     }
 
     // -------------------------------------------------------------------------
@@ -199,7 +200,7 @@ public class ClientProxy {
     // -------------------------------------------------------------------------
 
     /**
-     * Register IBlockColor handlers for tinted tree blocks.
+     * Register IBlockColor handlers for tinted tree blocks (logs, leaves, saplings).
      * Tinted variants (blue, green, orange, red) reuse vanilla textures
      * and apply color at runtime via tintindex, matching the original mod's
      * approach of coloring vanilla oak/birch textures programmatically.
@@ -281,6 +282,9 @@ public class ClientProxy {
                 tintedLeaves.toArray(new Block[0])
             );
         }
+
+        // Sapling tinting
+        TintedBlockModelLoader.registerSaplingColors();
     }
 
     // -------------------------------------------------------------------------

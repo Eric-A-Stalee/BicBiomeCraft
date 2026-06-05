@@ -744,7 +744,7 @@ public class ParameterizedBiome extends Biome {
         }
 
         // Suppress vanilla tree generation — we handle it ourselves below
-        this.theBiomeDecorator.treesPerChunk = 0;
+        this.theBiomeDecorator.treesPerChunk = -1;
         super.decorate(world, random, pos);
 
         // Restore all decorator fields

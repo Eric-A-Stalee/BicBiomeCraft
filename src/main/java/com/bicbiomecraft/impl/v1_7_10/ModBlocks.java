@@ -48,11 +48,15 @@ public class ModBlocks {
     /** One leaf block per unique tree colour (NORMAL shape only). */
     public static Block[] leafBlocks;
 
+    /** One sapling block per unique tree colour (NORMAL shape only, where saplingId is defined). */
+    public static Block[] saplingBlocks;
+
     // -------------------------------------------------------------------------
 
     public static void registerAll() {
         registerOreBlocks();
         registerTreeBlocks();
+        registerSaplingBlocks();
     }
 
     // -------------------------------------------------------------------------
@@ -124,6 +128,40 @@ public class ModBlocks {
 
             logBlocks[idx]  = log;
             leafBlocks[idx] = leaf;
+            idx++;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Sapling blocks — one per unique tree colour with a saplingId
+    // -------------------------------------------------------------------------
+
+    private static void registerSaplingBlocks() {
+        // Count unique sapling IDs
+        java.util.Set<String> uniqueSaplingIds = new java.util.LinkedHashSet<String>();
+        for (TreeDefinition tree : TreeDefinitions.ALL) {
+            if (tree.shape() != TreeShape.NORMAL) continue;
+            if (tree.saplingId() == null) continue;
+            uniqueSaplingIds.add(tree.saplingId());
+        }
+
+        saplingBlocks = new Block[uniqueSaplingIds.size()];
+
+        int idx = 0;
+        for (TreeDefinition tree : TreeDefinitions.ALL) {
+            if (tree.shape() != TreeShape.NORMAL) continue;
+            if (tree.saplingId() == null) continue;
+            if (REGISTRY.containsKey(tree.saplingId())) continue;
+
+            Block sapling = new ParameterizedSaplingBlock(tree);
+            String baseName = stripNamespace(tree.id()).replace("_tree", "");
+            String saplingName = baseName + "_sapling";
+
+            sapling.setRegistryName(saplingName);
+            GameRegistry.register(sapling);
+            REGISTRY.put(tree.saplingId(), sapling);
+
+            saplingBlocks[idx] = sapling;
             idx++;
         }
     }
