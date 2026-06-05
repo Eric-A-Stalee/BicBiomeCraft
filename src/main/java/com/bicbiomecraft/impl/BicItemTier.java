@@ -1,16 +1,14 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.MaterialDefinition;
-import net.minecraft.item.IItemTier;
-import net.minecraft.item.crafting.Ingredient;
+import net.minecraft.world.item.Tier;
+import net.minecraft.world.item.crafting.Ingredient;
 
 /**
- * IItemTier implementation backed by MaterialDefinition data.
- *
- * Migrated to 1.16.5 official mappings:
- * - getRepairMaterial() -> getRepairIngredient()
+ * Tier implementation backed by MaterialDefinition data.
+ * Migrated to 1.18.2: IItemTier -> Tier
  */
-public class BicItemTier implements IItemTier {
+public class BicItemTier implements Tier {
 
     private final MaterialDefinition material;
 

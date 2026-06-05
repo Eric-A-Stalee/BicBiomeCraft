@@ -1,22 +1,23 @@
 package com.bicbiomecraft.impl;
 
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.fml.network.NetworkRegistry;
-import net.minecraftforge.fml.network.simple.SimpleChannel;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
 
 /**
- * Main mod entry point for BicBiomeCraft on Forge 1.16.5.
+ * Main mod entry point for BicBiomeCraft on Forge 1.18.2.
  *
- * Migrated from 1.15.2:
- * - WorldType removed in 1.16.5 (replaced by world presets / DimensionType)
- * - Entity attributes registered via GlobalEntityTypeAttributes.put() in commonSetup
- * - ZombiePigmanEntity -> ZombifiedPiglinEntity (Nether Update)
+ * Migrated from 1.16.5:
+ * - ResourceLocation: net.minecraft.util -> net.minecraft.resources
+ * - SimpleChannel/NetworkRegistry: net.minecraftforge.fml.network -> net.minecraftforge.network
+ * - Entity attributes: GlobalEntityTypeAttributes removed -> EntityAttributeCreationEvent
+ * - World height: y=0-256 -> y=-64 to 320
  *
  * Original reference: com.tung.bicbiomecraft.Bicbiome (PoisenFox-1.7.10)
  */
@@ -25,7 +26,7 @@ public class BicBiomeCraft {
 
     public static final String MODID   = "bicbiomecraft";
     public static final String NAME    = "BicBiomeCraft";
-    public static final String VERSION = "8.0.0-1.16.5";
+    public static final String VERSION = "8.0.0-1.18.2";
 
     public static BicBiomeCraft instance;
     public static SimpleChannel NETWORK;
@@ -43,8 +44,6 @@ public class BicBiomeCraft {
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
-        // WorldType removed in 1.16.5
-
         NETWORK = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(MODID, "main"),
             () -> PROTOCOL_VERSION,
@@ -56,8 +55,8 @@ public class BicBiomeCraft {
 
         ModBiomes.registerAll();
 
-        // Entity attributes: 1.16.5 uses GlobalEntityTypeAttributes.put()
-        ModEntities.registerAttributes();
+        // Entity attributes registered via EntityAttributeCreationEvent in RegistrationHandler
+        // (GlobalEntityTypeAttributes.put() removed in 1.17+)
 
         ModRecipes.registerAll();
         ModDictionaries.registerOreDictionary();

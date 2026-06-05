@@ -1,12 +1,10 @@
 package com.bicbiomecraft.impl;
 
-import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.FriendlyByteBuf;
 
 /**
  * Network packet that carries a single chunk's zone assignment from server to client.
- *
- * Migrated to 1.13.2: SimpleChannel uses encode/decode/handle static methods
- * instead of implementing IMessage/IMessageHandler interfaces.
+ * Migrated to 1.18.2: PacketBuffer -> FriendlyByteBuf
  */
 public class ZoneSyncMessage {
 
@@ -23,13 +21,13 @@ public class ZoneSyncMessage {
         this.zoneOrdinal = zoneOrdinal;
     }
 
-    public static void encode(ZoneSyncMessage msg, PacketBuffer buf) {
+    public static void encode(ZoneSyncMessage msg, FriendlyByteBuf buf) {
         buf.writeInt(msg.chunkX);
         buf.writeInt(msg.chunkZ);
         buf.writeInt(msg.zoneOrdinal);
     }
 
-    public static ZoneSyncMessage decode(PacketBuffer buf) {
+    public static ZoneSyncMessage decode(FriendlyByteBuf buf) {
         ZoneSyncMessage msg = new ZoneSyncMessage();
         msg.chunkX = buf.readInt();
         msg.chunkZ = buf.readInt();

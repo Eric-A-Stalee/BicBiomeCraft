@@ -1,42 +1,20 @@
 package com.bicbiomecraft.impl;
 
-import net.minecraft.client.renderer.entity.EntityRendererManager;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.ResourceLocation;
 
-/**
- * Renderer for all turret variants.
- * Migrated to 1.16.5: getEntityTexture -> getTextureLocation
- */
-@SuppressWarnings({"unchecked", "rawtypes"})
+@SuppressWarnings({"unchecked","rawtypes"})
 public class RenderTurret extends MobRenderer {
-
-    private static final ResourceLocation TEXTURE_NORMAL =
-        new ResourceLocation("bicbiomecraft", "textures/entity/turret.png");
-    private static final ResourceLocation TEXTURE_EXPLOSIVE =
-        new ResourceLocation("bicbiomecraft", "textures/entity/turret_explosive.png");
-    private static final ResourceLocation TEXTURE_FIRE =
-        new ResourceLocation("bicbiomecraft", "textures/entity/turret_fire.png");
-    private static final ResourceLocation TEXTURE_GLASS =
-        new ResourceLocation("bicbiomecraft", "textures/entity/turret_glass.png");
-
-    public RenderTurret(EntityRendererManager manager) {
-        super(manager, new ModelTurret(), 0.3F);
-    }
-
-    @Override
-    public ResourceLocation getTextureLocation(net.minecraft.entity.Entity entity) {
-        if (entity instanceof EntityTungTurret) {
-            EntityTungTurret turret = (EntityTungTurret) entity;
-            if (turret.getDefinition() != null) {
-                switch (turret.getDefinition().type()) {
-                    case EXPLOSIVE: return TEXTURE_EXPLOSIVE;
-                    case FIRE: return TEXTURE_FIRE;
-                    case GLASS: return TEXTURE_GLASS;
-                    case NORMAL: default: return TEXTURE_NORMAL;
-                }
-            }
-        }
+    private static final ResourceLocation TEXTURE_NORMAL = new ResourceLocation("bicbiomecraft","textures/entity/turret.png");
+    private static final ResourceLocation TEXTURE_EXPLOSIVE = new ResourceLocation("bicbiomecraft","textures/entity/turret_explosive.png");
+    private static final ResourceLocation TEXTURE_FIRE = new ResourceLocation("bicbiomecraft","textures/entity/turret_fire.png");
+    private static final ResourceLocation TEXTURE_GLASS = new ResourceLocation("bicbiomecraft","textures/entity/turret_glass.png");
+    public RenderTurret(EntityRendererProvider.Context context) { super(context, new ModelTurret(context.bakeLayer(ModelTurret.LAYER_LOCATION)), 0.3F); }
+    @Override public ResourceLocation getTextureLocation(net.minecraft.world.entity.Entity entity) {
+        if (entity instanceof EntityTungTurret) { EntityTungTurret t=(EntityTungTurret)entity;
+            if (t.getDefinition()!=null) switch(t.getDefinition().type()) {
+                case EXPLOSIVE: return TEXTURE_EXPLOSIVE; case FIRE: return TEXTURE_FIRE; case GLASS: return TEXTURE_GLASS; default: break; } }
         return TEXTURE_NORMAL;
     }
 }

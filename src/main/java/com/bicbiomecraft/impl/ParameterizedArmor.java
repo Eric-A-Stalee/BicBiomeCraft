@@ -3,47 +3,35 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.MaterialDefinition;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.entity.Entity;
-import net.minecraft.inventory.EquipmentSlotType;
-import net.minecraft.item.IArmorMaterial;
-import net.minecraft.item.Item;
-import net.minecraft.item.ArmorItem;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
-/**
- * One armor class for all materials and slots.
- * Migrated to 1.16.5 official mappings.
- */
 public class ParameterizedArmor extends ArmorItem {
-
     private final MaterialDefinition material;
-
-    private static final EquipmentSlotType[] SLOT_MAP = {
-        EquipmentSlotType.HEAD, EquipmentSlotType.CHEST,
-        EquipmentSlotType.LEGS, EquipmentSlotType.FEET
+    private static final EquipmentSlot[] SLOT_MAP = {
+        EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
-
-    private static final Map<String, IArmorMaterial> ARMOR_MATERIAL_CACHE = new HashMap<>();
+    private static final Map<String, ArmorMaterial> ARMOR_MATERIAL_CACHE = new HashMap<>();
 
     public ParameterizedArmor(MaterialDefinition material, int armorSlot) {
         super(getOrCreateMaterial(material), SLOT_MAP[armorSlot], new Item.Properties());
         this.material = material;
     }
-
-    private static IArmorMaterial getOrCreateMaterial(MaterialDefinition mat) {
-        IArmorMaterial cached = ARMOR_MATERIAL_CACHE.get(mat.id());
+    private static ArmorMaterial getOrCreateMaterial(MaterialDefinition mat) {
+        ArmorMaterial cached = ARMOR_MATERIAL_CACHE.get(mat.id());
         if (cached != null) return cached;
-        IArmorMaterial created = new BicArmorMaterial(mat);
+        ArmorMaterial created = new BicArmorMaterial(mat);
         ARMOR_MATERIAL_CACHE.put(mat.id(), created);
         return created;
     }
-
     @Override
-    public String getArmorTexture(ItemStack stack, Entity entity, EquipmentSlotType slot, String type) {
+    public String getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
         String baseName = material.id().replace("bicbiome:", "");
-        if (slot == EquipmentSlotType.LEGS) {
-            return "bicbiomecraft:textures/armor/" + baseName + "_2.png";
-        }
+        if (slot == EquipmentSlot.LEGS) return "bicbiomecraft:textures/armor/" + baseName + "_2.png";
         return "bicbiomecraft:textures/armor/" + baseName + "_1.png";
     }
 }

@@ -3,10 +3,10 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.ZoneType;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.world.World;
-import net.minecraft.world.server.ServerWorld;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 
 import java.util.HashSet;
 import java.util.Map;
@@ -15,12 +15,15 @@ import java.util.WeakHashMap;
 
 /**
  * Server-side zone sync via player tick polling.
- * Migrated to 1.16.5: getPosX/Z -> getX/Z, isRemote -> isClientSide,
- * getNetworkManager() -> getConnection()
+ * Migrated to 1.18.2:
+ * - ServerPlayerEntity -> ServerPlayer
+ * - World -> Level
+ * - ServerWorld -> ServerLevel
+ * - NetworkDirection: net.minecraftforge.fml.network -> net.minecraftforge.network
  */
 public class ZoneSyncEventHandler {
 
-    private final Map<ServerPlayerEntity, Set<Long>> sentChunks = new WeakHashMap<>();
+    private final Map<ServerPlayer, Set<Long>> sentChunks = new WeakHashMap<>();
 
     private static long packChunk(int cx, int cz) {
         return ((long) cx << 32) | (cz & 0xFFFFFFFFL);
@@ -29,13 +32,13 @@ public class ZoneSyncEventHandler {
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        if (!(event.player instanceof ServerPlayerEntity)) return;
+        if (!(event.player instanceof ServerPlayer)) return;
         if (BicBiomeCraft.NETWORK == null) return;
 
-        ServerPlayerEntity player = (ServerPlayerEntity) event.player;
-        World world = player.level;
+        ServerPlayer player = (ServerPlayer) event.player;
+        Level world = player.level;
         if (world == null || world.isClientSide || player.connection == null) return;
-        if (!(world instanceof ServerWorld)) return;
+        if (!(world instanceof ServerLevel)) return;
 
         Set<Long> sent = sentChunks.get(player);
         if (sent == null) {
