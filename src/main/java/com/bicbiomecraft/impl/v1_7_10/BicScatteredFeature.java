@@ -8,6 +8,7 @@ import net.minecraft.world.gen.structure.MapGenScatteredFeature;
 import net.minecraft.world.gen.structure.StructureStart;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -30,8 +31,18 @@ public class BicScatteredFeature extends MapGenScatteredFeature {
     @SuppressWarnings("unchecked")
     public static void addBiomesToList(List<BiomeGenBase> biomes) {
         try {
-            Field field = MapGenScatteredFeature.class.getDeclaredField("biomelist");
+            Field field;
+            try {
+                field = MapGenScatteredFeature.class.getDeclaredField("biomelist");
+            } catch (NoSuchFieldException e) {
+                // Fallback to SRG name in obfuscated environments
+                field = MapGenScatteredFeature.class.getDeclaredField("field_75061_e");
+            }
             field.setAccessible(true);
+            // Remove final modifier so we can replace the fixed-size Arrays.asList
+            Field modifiersField = Field.class.getDeclaredField("modifiers");
+            modifiersField.setAccessible(true);
+            modifiersField.setInt(field, field.getModifiers() & ~Modifier.FINAL);
             List<BiomeGenBase> current = (List<BiomeGenBase>) field.get(null);
             ArrayList<BiomeGenBase> mutable = new ArrayList<BiomeGenBase>(current);
             mutable.addAll(biomes);
