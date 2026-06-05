@@ -93,7 +93,24 @@ public class ModBiomes {
             }
         }
     }
-    private static void registerStructureSpawns() { System.out.println("[BicBiomeCraft] Structure spawns stubbed for 1.18.2."); }
+    private static void registerStructureSpawns() {
+        // In 1.18.2, structures are bound to biomes via BiomeTags (HAS_JUNGLE_TEMPLE, etc.).
+        // Our biomes are added to vanilla structure tags via JSON:
+        //   data/minecraft/tags/worldgen/biome/has_structure/jungle_temple.json
+        //   data/minecraft/tags/worldgen/biome/has_structure/swamp_hut.json
+        //   data/minecraft/tags/worldgen/biome/has_structure/village_plains.json
+        //   data/minecraft/tags/worldgen/biome/has_structure/village_savanna.json
+        //   data/minecraft/tags/worldgen/biome/has_structure/village_desert.json
+        //   data/minecraft/tags/worldgen/biome/has_structure/desert_pyramid.json
+        //
+        // Mapping by BiomeType:
+        //   JUNGLE/MEGA_JUNGLE/RAINFOREST -> jungle_temple
+        //   SWAMP                         -> swamp_hut
+        //   GRASSLAND/MEADOW/HILLS        -> village_plains
+        //   SAVANNA                        -> village_savanna
+        //   DESERT_MOUNTAIN                -> desert_pyramid + village_desert
+        System.out.println("[BicBiomeCraft] Structure spawns: data-driven via biome tags (1.18.2).");
+    }
     private static boolean supportsHillsVariant(BiomeDefinition def) {
         if (def.type().hillsProfile()==null) return false;
         String[] profiles = def.terrainProfileIds(); if (profiles==null||profiles.length==0) return false;

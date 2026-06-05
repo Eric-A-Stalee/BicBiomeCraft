@@ -7,13 +7,17 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSpecialEffects;
 import net.minecraft.world.level.biome.BiomeGenerationSettings;
 import net.minecraft.world.level.biome.MobSpawnSettings;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ParameterizedBiome {
@@ -47,6 +51,9 @@ public class ParameterizedBiome {
             .skyColor(getSkyColor(definition.temperature()))
             .grassColorOverride(grassColor).foliageColorOverride(scaleColor(grassColor, 0.90));
         MobSpawnSettings.Builder spawns = new MobSpawnSettings.Builder();
+        addSpawnEntries(spawns, definition.monsterSpawns(), MobCategory.MONSTER);
+        addSpawnEntries(spawns, definition.creatureSpawns(), MobCategory.CREATURE);
+        addSpawnEntries(spawns, definition.waterCreatureSpawns(), MobCategory.WATER_CREATURE);
         BiomeGenerationSettings.Builder generation = new BiomeGenerationSettings.Builder();
         return new Biome.BiomeBuilder()
             .precipitation(precipitation)
@@ -57,6 +64,53 @@ public class ParameterizedBiome {
             .mobSpawnSettings(spawns.build())
             .generationSettings(generation.build())
             .build();
+    }
+
+    /**
+     * Resolves entity IDs from BiomeDefinition spawn entries to EntityType instances
+     * and adds them to the MobSpawnSettings builder.
+     *
+     * Handles ID remapping:
+     *   - "bicbiome:" prefix -> "bicbiomecraft:" (mod namespace)
+     *   - "minecraft:zombie_pigman" -> "minecraft:zombified_piglin" (renamed in 1.16)
+     */
+    private static void addSpawnEntries(MobSpawnSettings.Builder builder,
+            List<BiomeDefinition.SpawnEntry> entries, MobCategory category) {
+        if (entries == null || entries.isEmpty()) return;
+        for (BiomeDefinition.SpawnEntry entry : entries) {
+            EntityType<?> entityType = resolveEntityType(entry.entityId());
+            if (entityType != null) {
+                builder.addSpawn(category, new MobSpawnSettings.SpawnerData(
+                    entityType, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
+            }
+        }
+    }
+
+    /** ID remapping table for entities renamed between MC versions */
+    private static final Map<String, String> ENTITY_ID_REMAP = new HashMap<>();
+    static {
+        ENTITY_ID_REMAP.put("minecraft:zombie_pigman", "minecraft:zombified_piglin");
+    }
+
+    private static EntityType<?> resolveEntityType(String entityId) {
+        if (entityId == null) return null;
+        // Apply version remaps
+        String remapped = ENTITY_ID_REMAP.get(entityId);
+        if (remapped != null) entityId = remapped;
+        // Normalize "bicbiome:" to "bicbiomecraft:" (data layer uses short prefix)
+        if (entityId.startsWith("bicbiome:")) {
+            entityId = BicBiomeCraft.MODID + ":" + entityId.substring("bicbiome:".length());
+        }
+        ResourceLocation rl = new ResourceLocation(entityId);
+        EntityType<?> type = ForgeRegistries.ENTITIES.getValue(rl);
+        if (type == null || type == EntityType.PIG) {
+            // ForgeRegistries returns PIG as default for unknown IDs
+            if (!"minecraft:pig".equals(entityId)) {
+                System.err.println("[BicBiomeCraft] WARNING: Entity not found for spawn: " + entityId);
+                return null;
+            }
+        }
+        return type;
     }
     private static int getSkyColor(float temperature) {
         float t = temperature / 3.0F; t = Math.max(-1.0F, Math.min(1.0F, t));

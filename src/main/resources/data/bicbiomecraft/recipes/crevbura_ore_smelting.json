@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "bicbiomecraft:crevbura_ore"
+  },
+  "result": "bicbiomecraft:crevbura_ingot",
+  "experience": 1.0,
+  "cookingtime": 200
+}
