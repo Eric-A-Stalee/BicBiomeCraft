@@ -549,12 +549,23 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
 
             int height = rand.nextInt(3) + this.baseHeight;
 
-            Block[] origSoil = new Block[4];
             int[][] footprint = {{x, z}, {x + 1, z}, {x, z + 1}, {x + 1, z + 1}};
+
+            // Verify all 4 footprint positions have valid soil before modifying anything
             for (int i = 0; i < 4; i++) {
                 BlockPos soilPos = new BlockPos(footprint[i][0], y - 1, footprint[i][1]);
                 Block b = world.getBlockState(soilPos).getBlock();
-                if (b != Blocks.GRASS && b != Blocks.DIRT && isSoilBlock(world, soilPos)) {
+                if (b != Blocks.GRASS && b != Blocks.DIRT && !isSoilBlock(world, soilPos)) {
+                    return false;
+                }
+            }
+
+            // Convert non-standard soil to dirt, saving originals for restore on failure
+            Block[] origSoil = new Block[4];
+            for (int i = 0; i < 4; i++) {
+                BlockPos soilPos = new BlockPos(footprint[i][0], y - 1, footprint[i][1]);
+                Block b = world.getBlockState(soilPos).getBlock();
+                if (b != Blocks.GRASS && b != Blocks.DIRT) {
                     origSoil[i] = b;
                     world.setBlockState(soilPos, Blocks.DIRT.getDefaultState(), 0);
                 }
