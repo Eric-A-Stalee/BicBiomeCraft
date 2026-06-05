@@ -8,9 +8,13 @@ import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockLog;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.client.renderer.block.statemap.StateMapperBase;
 import net.minecraft.item.Item;
 import net.minecraftforge.client.model.ModelLoader;
+import net.minecraftforge.client.model.ModelLoaderRegistry;
 import net.minecraftforge.fml.client.registry.IRenderFactory;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.model.ModelBiped;
@@ -18,18 +22,27 @@ import net.minecraft.client.model.ModelZombie;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.common.MinecraftForge;
 
 /**
  * Client-side registration for entity renderers, block/item models, and keybindings.
  *
- * Migrated to 1.8.9: RenderingRegistry.registerEntityRenderingHandler now takes
- * an IRenderFactory instead of a Render instance directly. Each factory creates
- * the renderer when the render manager is available.
+ * Migrated to 1.8.9: ModelResourceLocation at net.minecraft.client.resources.model.
+ * IRenderFactory registration before init. Model registration during preInit.
  *
- * Model registration must happen during preInit (before model baking).
+ * In 1.8.9, block color tinting is handled via colorMultiplier()/getRenderColor()
+ * on the block classes themselves (ParameterizedLogBlock, ParameterizedLeafBlock,
+ * ParameterizedSaplingBlock), not via IBlockColor/IItemColor which was added in 1.9.
  */
 public class ClientProxy {
+
+    /**
+     * Register the TintedBlockModelLoader so it can intercept model requests
+     * for tinted vanilla tree blocks. Must be called early in preInit, before
+     * any model baking occurs.
+     */
+    public static void registerTintedModelLoader() {
+        ModelLoaderRegistry.registerLoader(new TintedBlockModelLoader());
+    }
 
     /**
      * Register model resource locations for all blocks and items.
@@ -64,15 +77,67 @@ public class ClientProxy {
             String baseName = stripNamespace(tree.id()).replace("_tree", "");
 
             Block log = ModBlocks.get(tree.logBlockId());
-            if (log != null) {
-                registerBlockModel(log, baseName + "_log");
-            }
-
             Block leaf = ModBlocks.get(tree.leafBlockId());
-            if (leaf != null) {
-                registerBlockModel(leaf, baseName + "_leaf");
+
+            Block sapling = ModBlocks.get(tree.saplingId());
+
+            if (tree.vanillaTreeType() != null && tree.isTinted()) {
+                if (log != null) {
+                    registerTintedLogStateMapper(log, baseName + "_log");
+                    registerBlockModel(log, baseName + "_log");
+                }
+                if (leaf != null) {
+                    registerTintedLeafStateMapper(leaf, baseName + "_leaf");
+                    registerBlockModel(leaf, baseName + "_leaf");
+                }
+            } else {
+                if (log != null) {
+                    registerBlockModel(log, baseName + "_log");
+                }
+                if (leaf != null) {
+                    registerBlockModel(leaf, baseName + "_leaf");
+                }
+            }
+            // ALL saplings use dynamic models (tinted vanilla sapling texture)
+            if (sapling != null) {
+                registerTintedLeafStateMapper(sapling, baseName + "_sapling");
+                registerBlockModel(sapling, baseName + "_sapling");
             }
         }
+    }
+
+    /**
+     * Registers a custom state mapper for a tinted log block.
+     * Maps all axis variants (y, x, z, none) to the same model name,
+     * which TintedBlockModelLoader will intercept and generate.
+     */
+    private static void registerTintedLogStateMapper(final Block block, final String modelName) {
+        ModelLoader.setCustomStateMapper(block, new StateMapperBase() {
+            @Override
+            protected ModelResourceLocation getModelResourceLocation(IBlockState state) {
+                BlockLog.EnumAxis axis = (BlockLog.EnumAxis) state.getValue(BlockLog.LOG_AXIS);
+                return new ModelResourceLocation(
+                    BicBiomeCraft.MODID + ":" + modelName,
+                    "axis=" + axis.getName()
+                );
+            }
+        });
+    }
+
+    /**
+     * Registers a custom state mapper for a tinted leaf block.
+     * Leaf blocks have no interesting state variants -- maps to "normal".
+     */
+    private static void registerTintedLeafStateMapper(final Block block, final String modelName) {
+        ModelLoader.setCustomStateMapper(block, new StateMapperBase() {
+            @Override
+            protected ModelResourceLocation getModelResourceLocation(IBlockState state) {
+                return new ModelResourceLocation(
+                    BicBiomeCraft.MODID + ":" + modelName,
+                    "normal"
+                );
+            }
+        });
     }
 
     private static void registerBlockModel(Block block, String registryName) {
@@ -183,7 +248,6 @@ public class ClientProxy {
                     return new RenderProjectile(manager);
                 }
             });
-
     }
 
     // -------------------------------------------------------------------------

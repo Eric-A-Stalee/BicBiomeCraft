@@ -207,4 +207,25 @@ public enum ZoneType {
 
     /** Grass rendering color for this zone. Distinct from ColorScheme.baseColor(). */
     public int grassColor() { return grassColor; }
+
+    /** Returns the characteristic color for a tree family name, for sapling tinting. */
+    public static int colorForFamily(String treeId) {
+        for (ZoneType z : values()) {
+            if (treeId.contains(z.treeFamily())) return z.grassColor();
+        }
+        return 0xFFFFFF;
+    }
+
+    /**
+     * Whether this is a tinted zone — one that uses vanilla textures with a color
+     * tint applied at runtime, rather than custom textures. These zones need the
+     * TintedBlockModelLoader to generate models with tintindex:0 and vanilla
+     * texture references.
+     *
+     * BLUE, GREEN, ORANGE, RED are tinted zones. All others use custom textures
+     * (TUNG, PURPLE, WHITE, YELLOW) or exotic surfaces (NETHER, GLASS, etc.).
+     */
+    public boolean isTintedZone() {
+        return this == BLUE || this == GREEN || this == ORANGE || this == RED;
+    }
 }

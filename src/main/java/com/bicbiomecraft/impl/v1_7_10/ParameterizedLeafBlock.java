@@ -8,9 +8,10 @@ import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumWorldBlockLayer;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumParticleTypes;
-import net.minecraft.util.EnumWorldBlockLayer;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.IShearable;
@@ -59,6 +60,78 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
         return 0xFFFFFF;
     }
 
+    /**
+     * Returns the tint color for this leaf block.
+     * Called by IBlockColor registration in ClientProxy (1.9.4+).
+     */
+    public int getTintColor() {
+        if (tree.isTinted()) {
+            return tree.tintColor();
+        }
+        return 0xFFFFFF;
+    }
+
+    /**
+     * Returns the vanilla tree type for this leaf block, or null if custom-textured.
+     * Used by TintedBlockModelLoader to select the correct vanilla texture.
+     */
+    public String getVanillaTreeType() {
+        return tree.vanillaTreeType();
+    }
+
+    /**
+     * Constructs a localized display name.
+     *
+     * For tinted vanilla tree blocks (vanillaTreeType set): composes the name from
+     * our translated color key + vanilla's translated leaves name. E.g., in English:
+     *   bicbiomecraft.color.blue ("Blue") + tile.leaves.spruce.name ("Spruce Leaves")
+     *   = "Blue Spruce Leaves"
+     * This localizes automatically because both parts reference upstream translations.
+     *
+     * For custom-textured blocks (tung, nether, etc.): falls through to the standard
+     * I18n lookup which uses our lang file entries (tile.tung_leaf.name=Tung Leaves).
+     */
+    @Override
+    @SuppressWarnings("deprecation")
+    public String getLocalizedName() {
+        // Tinted vanilla blocks: compose from vanilla color + vanilla leaf name
+        String vanillaType = tree.vanillaTreeType();
+        if (vanillaType != null && tree.isTinted()) {
+            String colorName = StatCollector.translateToLocal(getColorKeyFromTint(tree.tintColor())).trim();
+            String vanillaLeafName = StatCollector.translateToLocal("tile.leaves." + vanillaType + ".name").trim();
+            return colorName + " " + vanillaLeafName;
+        }
+        // Color blocks (purple, white, yellow): compose "{Color} Oak Leaves"
+        // Theme blocks (glass, nether, tung): fall through to lang file
+        String colorKey = getCustomBlockColorKey();
+        if (colorKey != null) {
+            String name = StatCollector.translateToLocal(colorKey).trim();
+            return name + " " + StatCollector.translateToLocal("tile.leaves.oak.name").trim();
+        }
+        return super.getLocalizedName();
+    }
+
+    private String getCustomBlockColorKey() {
+        String id = tree.id();
+        if (id.contains("purple")) return "item.fireworksCharge.purple";
+        if (id.contains("white"))  return "item.fireworksCharge.white";
+        if (id.contains("yellow")) return "item.fireworksCharge.yellow";
+        return null;
+    }
+
+    private static String getColorKeyFromTint(int tint) {
+        switch (tint) {
+            case 0xAA00FF: return "item.fireworksCharge.purple";
+            case 0xEEEEFF: return "item.fireworksCharge.white";
+            case 0xFFFF00: return "item.fireworksCharge.yellow";
+            case 0x4488FF: return "item.fireworksCharge.blue";
+            case 0x66CC00: return "item.fireworksCharge.green";
+            case 0xFF8800: return "item.fireworksCharge.orange";
+            case 0xCC3300: return "item.fireworksCharge.red";
+            default:       return "item.fireworksCharge.white";
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Leaf properties
     // -------------------------------------------------------------------------
@@ -95,7 +168,6 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
 
     @Override
     public void beginLeavesDecay(World world, BlockPos pos) {
-        IBlockState state = world.getBlockState(pos);
         // In 1.8.9, leaf decay is handled differently via BlockLeaves.
         // Since we extend Block directly, we handle it manually.
         // Mark the block for update to trigger decay check.
@@ -188,6 +260,12 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     // -------------------------------------------------------------------------
     // Drop behaviour
     // -------------------------------------------------------------------------
+
+    @Override
+    public Item getItemDropped(IBlockState state, Random rand, int fortune) {
+        Block sapling = ModBlocks.get(tree.saplingId());
+        return sapling != null ? Item.getItemFromBlock(sapling) : Item.getItemFromBlock(this);
+    }
 
     @Override
     public int quantityDropped(Random rand) {

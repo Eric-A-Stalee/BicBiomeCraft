@@ -13,12 +13,12 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.common.MinecraftForge;
 
 /**
- * Main mod entry point for BicBiomeCraft on Forge 1.7.10.
+ * Main mod entry point for BicBiomeCraft on Forge 1.8.9.
  *
  * FML lifecycle:
- *   preInit  — blocks and items must be registered before biomes/entities
- *   init     — biomes, entities, recipes, event bus listeners
- *   postInit — world gen registration, cross-mod compat
+ *   preInit  -- blocks and items must be registered before biomes/entities
+ *   init     -- biomes, entities, recipes, event bus listeners
+ *   postInit -- world gen registration, cross-mod compat
  *
  * Original reference: com.tung.bicbiomecraft.Bicbiome (PoisenFox-1.7.10)
  */
@@ -29,7 +29,7 @@ public class BicBiomeCraft {
     public static final String NAME    = "BicBiomeCraft";
     public static final String VERSION = "8.0.0-1.8.9";
 
-    /** FML-injected singleton — used by EntityRegistry.registerModEntity. */
+    /** FML-injected singleton -- used by EntityRegistry.registerModEntity. */
     @Instance(MODID)
     public static BicBiomeCraft instance;
 
@@ -38,7 +38,7 @@ public class BicBiomeCraft {
 
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
-        // WorldType must be registered early — before any world creation/loading
+        // WorldType must be registered early -- before any world creation/loading
         BicWorldType.register();
 
         // Network channel for zone sync (server pushes chunk zones to client)
@@ -53,9 +53,11 @@ public class BicBiomeCraft {
         ModItems.registerAll();
 
         // Client-side registration must happen during preInit in 1.8.9:
+        // - TintedBlockModelLoader (before model baking)
         // - Model resource locations (before model baking)
         // - Entity renderer factories (IRenderFactory, consumed before init)
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
+            ClientProxy.registerTintedModelLoader();
             ClientProxy.registerModels();
             ClientProxy.registerRenderers();
         }
@@ -69,13 +71,9 @@ public class BicBiomeCraft {
         ModDictionaries.registerOreDictionary();
 
         // Register the sub-biome spawn handler on the Forge event bus.
-        // This filters nether mob spawns to only occur in NETHER zone positions
-        // within our biomes, enabling position-dependent mob variation.
         MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
 
-        // Register zone sync handler — polls server ZoneStorage each tick
-        // and pushes unsent zones to nearby players. Uses FML bus because
-        // TickEvent.PlayerTickEvent is an FML event, not a Forge event.
+        // Register zone sync handler -- uses FML bus for TickEvent.
         FMLCommonHandler.instance().bus().register(new ZoneSyncEventHandler());
 
         // Register F3 debug overlay on the client side.
