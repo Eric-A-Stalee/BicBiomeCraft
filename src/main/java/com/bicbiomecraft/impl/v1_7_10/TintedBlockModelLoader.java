@@ -1,8 +1,12 @@
 package com.bicbiomecraft.impl.v1_7_10;
 
 import com.google.common.collect.ImmutableMap;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
+import net.minecraft.client.resources.model.IBakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.client.resources.model.ModelRotation;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.vertex.VertexFormat;
 import net.minecraft.client.resources.IResourceManager;
@@ -110,19 +114,33 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         // No-op: our models are generated programmatically
     }
 
+    /**
+     * Strips 1.8.9 path prefixes to get the bare block name.
+     * ModelLoaderRegistry.getActualLocation prepends "models/" to model paths,
+     * and getItemLocation prepends "item/" to item model paths.
+     * Blockstate JSON model references come through as "models/block/<name>".
+     */
+    private static String stripPathPrefixes(String path) {
+        if (path.startsWith("models/block/")) return path.substring(13);
+        if (path.startsWith("models/item/"))  return path.substring(12);
+        if (path.startsWith("item/"))         return path.substring(5);
+        if (path.startsWith("block/"))        return path.substring(6);
+        return path;
+    }
+
     @Override
     public boolean accepts(ResourceLocation modelLocation) {
         if (!"bicbiomecraft".equals(modelLocation.getResourceDomain())) {
             return false;
         }
-        String path = modelLocation.getResourcePath();
+        String path = stripPathPrefixes(modelLocation.getResourcePath());
         return handledLogPaths.contains(path) || handledLeafPaths.contains(path) || handledSaplingPaths.contains(path);
     }
 
     @Override
     public IModel loadModel(ResourceLocation modelLocation) throws java.io.IOException {
-        String path = modelLocation.getResourcePath();
-        System.out.println("[TintedLoader] loadModel: " + modelLocation);
+        String path = stripPathPrefixes(modelLocation.getResourcePath());
+        System.out.println("[TintedLoader] loadModel: " + modelLocation + " (path=" + path + ")");
 
         TextureConfig config = configMap.get(path);
         if (config == null) {
@@ -153,66 +171,45 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
     }
 
     /**
-     * Loads the tinted_cube_column base model, retextures it with vanilla log textures,
-     * and wraps it with axis rotation if needed.
+     * Loads the cube_column base model and wraps it with texture overrides.
+     * Uses vanilla block/cube_column (which has proper display transforms via parent chain)
+     * instead of our custom tinted_cube_column, to preserve hand/GUI sizing.
      */
     private IModel loadTintedLogModel(TextureConfig config, final ModelRotation rotation) throws java.io.IOException {
-        ResourceLocation baseModelLoc = new ResourceLocation("bicbiomecraft", "block/tinted_cube_column");
-        System.out.println("[TintedLoader] loading base log model: " + baseModelLoc);
+        ResourceLocation baseModelLoc = new ResourceLocation("minecraft", "block/cube_column");
         IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
-        System.out.println("[TintedLoader] base log model loaded: " + baseModel.getClass().getName());
 
-        IModel retextured;
-        if (baseModel instanceof IRetexturableModel) {
-            retextured = ((IRetexturableModel) baseModel).retexture(ImmutableMap.of(
-                "side", config.texture1,
-                "end", config.texture2
-            ));
-        } else {
-            System.err.println("[BicBiomeCraft] WARNING: tinted_cube_column model is not retexturable");
-            retextured = baseModel;
+        ImmutableMap<String, String> texMap = ImmutableMap.of(
+            "side", config.texture1,
+            "end", config.texture2
+        );
+
+        IModel result = new TextureOverrideModel(baseModel, texMap);
+        if (rotation != ModelRotation.X0_Y0) {
+            result = new RotatedModelWrapper(result, rotation);
         }
-
-        // If no rotation needed, return the model directly
-        if (rotation == ModelRotation.X0_Y0) {
-            return retextured;
-        }
-
-        // Wrap with rotation
-        return new RotatedModelWrapper(retextured, rotation);
+        return result;
     }
 
     /**
-     * Loads the block/leaves base model and retextures it with vanilla leaf textures.
+     * Loads the block/leaves base model with texture overrides.
      */
     private IModel loadTintedLeafModel(TextureConfig config) throws java.io.IOException {
         ResourceLocation baseModelLoc = new ResourceLocation("minecraft", "block/leaves");
-        System.out.println("[TintedLoader] loading base leaf model: " + baseModelLoc);
         IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
-        System.out.println("[TintedLoader] base leaf model loaded: " + baseModel.getClass().getName());
 
-        if (baseModel instanceof IRetexturableModel) {
-            return ((IRetexturableModel) baseModel).retexture(ImmutableMap.of(
-                "all", config.texture1
-            ));
-        }
-
-        System.err.println("[BicBiomeCraft] WARNING: block/leaves model is not retexturable");
-        return baseModel;
+        return new TextureOverrideModel(baseModel, ImmutableMap.of(
+            "all", config.texture1
+        ));
     }
 
     private IModel loadTintedSaplingModel(TextureConfig config) throws java.io.IOException {
-        ResourceLocation baseModelLoc = new ResourceLocation("minecraft", "block/cross");
+        ResourceLocation baseModelLoc = new ResourceLocation("bicbiomecraft", "block/tinted_cross");
         IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
 
-        if (baseModel instanceof IRetexturableModel) {
-            return ((IRetexturableModel) baseModel).retexture(ImmutableMap.of(
-                "cross", config.texture1
-            ));
-        }
-
-        System.err.println("[BicBiomeCraft] WARNING: block/cross model is not retexturable");
-        return baseModel;
+        return new TextureOverrideModel(baseModel, ImmutableMap.of(
+            "cross", config.texture1
+        ));
     }
 
     @Override
@@ -229,6 +226,109 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             this.texture1 = texture1;
             this.texture2 = texture2;
         }
+    }
+
+    /**
+     * Wraps an IModel to swap texture lookups at bake time.
+     * Unlike IRetexturableModel.retexture(), this preserves the full parent chain
+     * (and therefore display transforms) because it delegates bake() to the original
+     * model and only intercepts the texture getter function.
+     */
+    private static final class TextureOverrideModel implements IModel {
+        private final IModel delegate;
+        private final ImmutableMap<String, String> textureOverrides;
+
+        TextureOverrideModel(IModel delegate, ImmutableMap<String, String> textureOverrides) {
+            this.delegate = delegate;
+            this.textureOverrides = textureOverrides;
+        }
+
+        @Override
+        public Collection<ResourceLocation> getDependencies() {
+            return delegate.getDependencies();
+        }
+
+        @Override
+        public Collection<ResourceLocation> getTextures() {
+            // Include both original textures and our override textures
+            Set<ResourceLocation> textures = new HashSet<ResourceLocation>(delegate.getTextures());
+            for (String tex : textureOverrides.values()) {
+                textures.add(new ResourceLocation(tex));
+            }
+            return textures;
+        }
+
+        @Override
+        public net.minecraftforge.client.model.IFlexibleBakedModel bake(IModelState state, VertexFormat format,
+                                final Function<ResourceLocation, TextureAtlasSprite> bakedTextureGetter) {
+            net.minecraftforge.client.model.IFlexibleBakedModel baked;
+            if (delegate instanceof IRetexturableModel) {
+                IModel retextured = ((IRetexturableModel) delegate).retexture(textureOverrides);
+                baked = retextured.bake(state, format, bakedTextureGetter);
+            } else {
+                baked = delegate.bake(state, format, bakedTextureGetter);
+            }
+            // Wrap with thirdperson display transform so items render at correct
+            // scale in hand. Dynamic models bypass ModelBakery parent resolution,
+            // so their item models have no thirdperson transform and render oversized.
+            return new TransformFixedBakedModel(baked);
+        }
+
+        @Override
+        public IModelState getDefaultState() {
+            return delegate.getDefaultState();
+        }
+    }
+
+    /**
+     * Thirdperson display transform matching vanilla item/oak_log.json.
+     * In 1.8.9, block item models need an explicit thirdperson transform
+     * to render at the correct scale in hand. Without it, blocks render
+     * at full 1:1 scale which looks oversized.
+     */
+    @SuppressWarnings("deprecation")
+    private static final ItemCameraTransforms BLOCK_ITEM_TRANSFORMS = new ItemCameraTransforms(
+        new net.minecraft.client.renderer.block.model.ItemTransformVec3f(
+            new org.lwjgl.util.vector.Vector3f(10, -45, 170),
+            new org.lwjgl.util.vector.Vector3f(0, 1.5f / 16f, -2.75f / 16f),
+            new org.lwjgl.util.vector.Vector3f(0.375f, 0.375f, 0.375f)),  // thirdperson
+        net.minecraft.client.renderer.block.model.ItemTransformVec3f.DEFAULT,  // firstperson
+        net.minecraft.client.renderer.block.model.ItemTransformVec3f.DEFAULT,  // head
+        net.minecraft.client.renderer.block.model.ItemTransformVec3f.DEFAULT,  // gui
+        net.minecraft.client.renderer.block.model.ItemTransformVec3f.DEFAULT,  // ground
+        net.minecraft.client.renderer.block.model.ItemTransformVec3f.DEFAULT   // fixed
+    );
+
+    /**
+     * Wraps a baked model to override its display transforms with the standard
+     * block transforms. Delegates all quad/texture methods to the inner model.
+     */
+    private static final class TransformFixedBakedModel implements net.minecraftforge.client.model.IFlexibleBakedModel {
+        private final net.minecraftforge.client.model.IFlexibleBakedModel inner;
+
+        TransformFixedBakedModel(net.minecraftforge.client.model.IFlexibleBakedModel inner) {
+            this.inner = inner;
+        }
+
+        @Override
+        public java.util.List<BakedQuad> getFaceQuads(EnumFacing face) { return inner.getFaceQuads(face); }
+        @Override
+        public java.util.List<BakedQuad> getGeneralQuads() { return inner.getGeneralQuads(); }
+        @Override
+        public boolean isAmbientOcclusion() { return inner.isAmbientOcclusion(); }
+        @Override
+        public boolean isGui3d() { return true; }
+        @Override
+        public boolean isBuiltInRenderer() { return inner.isBuiltInRenderer(); }
+        @Override
+        public TextureAtlasSprite getParticleTexture() { return inner.getParticleTexture(); }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public ItemCameraTransforms getItemCameraTransforms() { return BLOCK_ITEM_TRANSFORMS; }
+
+        @Override
+        public VertexFormat getFormat() { return inner.getFormat(); }
     }
 
     /**
@@ -257,7 +357,6 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         @Override
         public net.minecraftforge.client.model.IFlexibleBakedModel bake(IModelState state, VertexFormat format,
                                 Function<ResourceLocation, TextureAtlasSprite> bakedTextureGetter) {
-            // Bake with our rotation state instead of the delegate's default
             return delegate.bake(rotation, format, bakedTextureGetter);
         }
 

@@ -119,6 +119,18 @@ tile.orange_leaf.name=Orange Oak Leaves
 tile.red_log.name=Red Oak Wood
 tile.red_leaf.name=Red Oak Leaves
 
+# === Saplings ===
+tile.tung_sapling.name=Tung Sapling
+tile.nether_sapling.name=Nether Sapling
+tile.glass_sapling.name=Glass Sapling
+tile.purple_sapling.name=Purple Sapling
+tile.white_sapling.name=White Sapling
+tile.yellow_sapling.name=Yellow Sapling
+tile.blue_sapling.name=Blue Sapling
+tile.green_sapling.name=Green Sapling
+tile.orange_sapling.name=Orange Sapling
+tile.red_sapling.name=Red Sapling
+
 # === Staffs ===
 item.bongika_staff.name=Bongika Staff
 item.warsong_bongika_staff.name=Warsong Bongika Staff
@@ -140,6 +152,13 @@ entity.bicbiomecraft.tung_boss.name=Tung
 entity.bicbiomecraft.wonderer.name=Wonderer
 entity.bicbiomecraft.ninja.name=Ninja
 entity.bicbiomecraft.giant_ninja.name=Giant Ninja
+
+# === Mod-specific color names (no vanilla translation key available) ===
+bicbiomecraft.color.nether=Nether
+bicbiomecraft.color.tung=Tung
+bicbiomecraft.blocktype.wood=Wood
+bicbiomecraft.blocktype.leaves=Leaves
+bicbiomecraft.blocktype.sapling=Sapling
 
 # === Mod-specific color names (no vanilla translation key available) ===
 bicbiomecraft.color.nether=Nether

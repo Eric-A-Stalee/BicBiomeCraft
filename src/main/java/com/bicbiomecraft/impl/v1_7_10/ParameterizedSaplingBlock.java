@@ -2,11 +2,14 @@ package com.bicbiomecraft.impl.v1_7_10;
 
 import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.ZoneType;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.block.BlockBush;
 import net.minecraft.block.IGrowable;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.StatCollector;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.gen.feature.WorldGenAbstractTree;
 import net.minecraftforge.event.terraingen.TerrainGen;
@@ -26,6 +29,18 @@ public class ParameterizedSaplingBlock extends BlockBush implements IGrowable {
     }
 
     public TreeDefinition getTree() { return tree; }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public int colorMultiplier(IBlockAccess world, BlockPos pos, int renderPass) {
+        return getTintColor();
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public int getRenderColor(IBlockState state) {
+        return getTintColor();
+    }
 
     public int getTintColor() {
         // All saplings are tinted — no custom sapling textures exist.

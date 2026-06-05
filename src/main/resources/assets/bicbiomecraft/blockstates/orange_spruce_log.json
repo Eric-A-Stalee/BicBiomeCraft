@@ -1,0 +1,8 @@
+{
+    "variants": {
+        "axis=y": { "model": "bicbiomecraft:orange_spruce_log" },
+        "axis=x": { "model": "bicbiomecraft:orange_spruce_log", "x": 90, "y": 90 },
+        "axis=z": { "model": "bicbiomecraft:orange_spruce_log", "x": 90 },
+        "axis=none": { "model": "bicbiomecraft:orange_spruce_log" }
+    }
+}
