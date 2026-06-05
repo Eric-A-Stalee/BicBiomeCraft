@@ -5,5 +5,7 @@ public enum TreeShape {
     HUGE,
     SHRUB,
     PILLAR,
-    TRIANGLE
+    TRIANGLE,
+    ACACIA,
+    SPRUCE
 }
