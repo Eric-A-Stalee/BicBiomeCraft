@@ -1,28 +1,24 @@
 modLoader="javafml"
-loaderVersion="[31,)"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
 
 [[mods]]
-modId="bicbiomecraft"
-version="8.0.0-1.15.2"
-displayName="BicBiomeCraft"
-authors="PoisenFox, EricAStalee"
-description='''
-BicBiomeCraft adds 19 unique biome archetypes with 16 sub-biome zone types,
-custom mobs, ores, trees, and terrain generation. Every biome features
-position-based zone variation for surface blocks, mob spawns, tree colors,
-and grass/foliage tinting.
-'''
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description='''${mod_description}'''
 
 [[dependencies.bicbiomecraft]]
     modId="forge"
     mandatory=true
-    versionRange="[31,)"
+    versionRange="${forge_version_range}"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.bicbiomecraft]]
     modId="minecraft"
     mandatory=true
-    versionRange="[1.15.2]"
+    versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"

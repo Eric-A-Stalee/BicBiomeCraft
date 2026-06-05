@@ -19,10 +19,12 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Per-world persistent storage that maps chunk coordinates to ZoneType.
  *
- * Migrated to 1.13.2:
- * - readFromNBT -> read(CompoundNBT)
- * - writeToNBT -> write(CompoundNBT)
- * - getPerWorldStorage -> getMapStorage().func_212426_a()
+ * Migrated to 1.16.5 official mappings:
+ * - read() -> load()
+ * - write() -> save()
+ * - isRemote -> isClientSide
+ * - getSeed() -> getSeed() (unchanged)
+ * - getSavedData() -> getDataStorage()
  */
 public class ZoneStorage extends WorldSavedData {
 
@@ -31,22 +33,17 @@ public class ZoneStorage extends WorldSavedData {
     private static final boolean DEBUG_FLOODFILL =
             Boolean.getBoolean("bicbiome.debug.floodfill");
 
-    private final Map<Long, ZoneType> chunkZones = new ConcurrentHashMap<Long, ZoneType>();
+    private final Map<Long, ZoneType> chunkZones = new ConcurrentHashMap<>();
 
     private static final int MAX_RADIUS = 32;
-
     private static final ZoneType[] ZONE_VALUES = ZoneType.values();
 
-    private static final Map<String, ZoneType> ZONE_BY_NAME = new HashMap<String, ZoneType>();
+    private static final Map<String, ZoneType> ZONE_BY_NAME = new HashMap<>();
     static {
         for (ZoneType z : ZONE_VALUES) {
             ZONE_BY_NAME.put(z.name(), z);
         }
     }
-
-    // =========================================================================
-    // Constructors
-    // =========================================================================
 
     public ZoneStorage() {
         super(DATA_NAME);
@@ -56,25 +53,12 @@ public class ZoneStorage extends WorldSavedData {
         super(name);
     }
 
-    // =========================================================================
-    // Chunk coordinate packing
-    // =========================================================================
-
     private static long key(int chunkX, int chunkZ) {
         return ((long) chunkX << 32) | (chunkZ & 0xFFFFFFFFL);
     }
 
-    private static int keyX(long key) {
-        return (int) (key >> 32);
-    }
-
-    private static int keyZ(long key) {
-        return (int) (key & 0xFFFFFFFFL);
-    }
-
-    // =========================================================================
-    // Zone lookup and assignment
-    // =========================================================================
+    private static int keyX(long key) { return (int) (key >> 32); }
+    private static int keyZ(long key) { return (int) (key & 0xFFFFFFFFL); }
 
     public ZoneType getZone(int chunkX, int chunkZ) {
         return chunkZones.get(key(chunkX, chunkZ));
@@ -82,34 +66,30 @@ public class ZoneStorage extends WorldSavedData {
 
     public void setZone(int chunkX, int chunkZ, ZoneType zone) {
         chunkZones.put(key(chunkX, chunkZ), zone);
-        markDirty();
+        setDirty();
     }
-
-    // =========================================================================
-    // Public API: get-or-assign with flood-fill
-    // =========================================================================
 
     public ZoneType getOrAssignZone(World world, int chunkX, int chunkZ, BiomeType archetype) {
         ZoneType existing = getZone(chunkX, chunkZ);
-        if (existing != null) {
-            return existing;
-        }
+        if (existing != null) return existing;
 
-        if (world.isRemote) {
+        if (world.isClientSide) {
             int blockX = chunkX * 16 + 8;
             int blockZ = chunkZ * 16 + 8;
-            return ZoneResolver.getZone(world.getSeed(), blockX, blockZ, archetype);
+            // Client-side: use biome seed from server world if available, else 0
+            long seed = (world instanceof net.minecraft.world.server.ServerWorld)
+                ? ((net.minecraft.world.server.ServerWorld) world).getSeed() : 0L;
+            return ZoneResolver.getZone(seed, blockX, blockZ, archetype);
         }
 
         int blockX = chunkX * 16 + 8;
         int blockZ = chunkZ * 16 + 8;
-        ZoneType zone = ZoneResolver.getZone(world.getSeed(), blockX, blockZ, archetype);
+        long worldSeed = ((net.minecraft.world.server.ServerWorld) world).getSeed();
+        ZoneType zone = ZoneResolver.getZone(worldSeed, blockX, blockZ, archetype);
 
         ZoneType raceWinner = chunkZones.putIfAbsent(key(chunkX, chunkZ), zone);
-        if (raceWinner != null) {
-            return raceWinner;
-        }
-        markDirty();
+        if (raceWinner != null) return raceWinner;
+        setDirty();
 
         if (DEBUG_FLOODFILL) {
             long t0 = System.nanoTime();
@@ -134,8 +114,8 @@ public class ZoneStorage extends WorldSavedData {
 
     private void floodFillZone(World world, int startX, int startZ,
                                ZoneType zone, BiomeType archetype) {
-        Queue<Long> queue = new LinkedList<Long>();
-        Set<Long> visited = new HashSet<Long>();
+        Queue<Long> queue = new LinkedList<>();
+        Set<Long> visited = new HashSet<>();
 
         long startKey = key(startX, startZ);
         queue.add(startKey);
@@ -148,24 +128,14 @@ public class ZoneStorage extends WorldSavedData {
             int cx = keyX(current);
             int cz = keyZ(current);
 
-            if (Math.abs(cx - startX) > MAX_RADIUS || Math.abs(cz - startZ) > MAX_RADIUS) {
-                continue;
-            }
-
-            if (current != startKey && chunkZones.containsKey(current)) {
-                continue;
-            }
+            if (Math.abs(cx - startX) > MAX_RADIUS || Math.abs(cz - startZ) > MAX_RADIUS) continue;
+            if (current != startKey && chunkZones.containsKey(current)) continue;
 
             if (current != startKey) {
                 Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(cx * 16 + 8, 0, cz * 16 + 8));
-                if (!(biome instanceof ParameterizedBiome)) {
-                    continue;
-                }
-                ParameterizedBiome pb = (ParameterizedBiome) biome;
-                if (pb.getDefinition().type() != archetype) {
-                    continue;
-                }
-
+                ParameterizedBiome pb = ParameterizedBiome.getByBiome(biome);
+                if (pb == null) continue;
+                if (pb.getDefinition().type() != archetype) continue;
                 chunkZones.putIfAbsent(current, zone);
             }
 
@@ -180,20 +150,14 @@ public class ZoneStorage extends WorldSavedData {
             }
         }
 
-        markDirty();
+        setDirty();
     }
 
-    // =========================================================================
-    // NBT serialization (1.13.2: read/write instead of readFromNBT/writeToNBT)
-    // =========================================================================
-
     @Override
-    public void read(CompoundNBT nbt) {
+    public void load(CompoundNBT nbt) {
         chunkZones.clear();
 
-        if (!nbt.contains("chunkX")) {
-            return;
-        }
+        if (!nbt.contains("chunkX")) return;
 
         int[] xs = nbt.getIntArray("chunkX");
         int[] zs = nbt.getIntArray("chunkZ");
@@ -221,7 +185,7 @@ public class ZoneStorage extends WorldSavedData {
 
     @Override
     @SuppressWarnings("unchecked")
-    public CompoundNBT write(CompoundNBT nbt) {
+    public CompoundNBT save(CompoundNBT nbt) {
         Map.Entry<Long, ZoneType>[] entries = chunkZones.entrySet().toArray(new Map.Entry[0]);
         int size = entries.length;
         int[] xs = new int[size];
@@ -242,17 +206,11 @@ public class ZoneStorage extends WorldSavedData {
         return nbt;
     }
 
-    // =========================================================================
-    // World accessor (1.14.4: ServerWorld.getSavedData())
-    // =========================================================================
-
     public static ZoneStorage get(World world) {
         if (world instanceof net.minecraft.world.server.ServerWorld) {
             net.minecraft.world.server.ServerWorld serverWorld = (net.minecraft.world.server.ServerWorld) world;
-            return serverWorld.getSavedData().getOrCreate(ZoneStorage::new, DATA_NAME);
+            return serverWorld.getDataStorage().computeIfAbsent(ZoneStorage::new, DATA_NAME);
         }
-        // Client-side: use a static fallback instance
-        // (zone data is synced from server via ZoneSyncMessage packets)
         return getClientInstance();
     }
 

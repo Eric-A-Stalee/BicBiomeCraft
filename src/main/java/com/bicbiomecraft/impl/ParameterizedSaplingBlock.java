@@ -17,21 +17,18 @@ import java.util.Random;
 
 /**
  * Sapling block for all tree variants.
- *
- * Migrated to 1.15.2:
- * - tick() takes ServerWorld instead of World
- * - IGrowable.grow() takes ServerWorld instead of World
- * - IGrowable.canUseBonemeal() takes World (unchanged)
+ * Migrated to 1.16.5: tick -> randomTick, canGrow -> isValidBonemealTarget,
+ * canUseBonemeal -> isBonemealSuccess, grow -> performBonemeal
  */
 public class ParameterizedSaplingBlock extends BushBlock implements IGrowable {
 
     private final TreeDefinition tree;
 
     public ParameterizedSaplingBlock(TreeDefinition tree) {
-        super(Block.Properties.create(Material.PLANTS)
-            .doesNotBlockMovement()
-            .sound(SoundType.PLANT)
-            .tickRandomly());
+        super(Block.Properties.of(Material.PLANT)
+            .noCollission()
+            .sound(SoundType.GRASS)
+            .randomTicks());
         this.tree = tree;
     }
 
@@ -46,12 +43,11 @@ public class ParameterizedSaplingBlock extends BushBlock implements IGrowable {
         return tree.vanillaTreeType();
     }
 
-    // 1.15.2: tick() takes ServerWorld instead of World
     @Override
-    public void tick(BlockState state, ServerWorld world, BlockPos pos, Random rand) {
-        if (!world.isRemote) {
-            super.tick(state, world, pos, rand);
-            if (world.getLight(pos.up()) >= 9 && rand.nextInt(7) == 0) {
+    public void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random rand) {
+        if (!world.isClientSide) {
+            super.randomTick(state, world, pos, rand);
+            if (world.getMaxLocalRawBrightness(pos.above()) >= 9 && rand.nextInt(7) == 0) {
                 growTree(world, pos, rand);
             }
         }
@@ -61,24 +57,22 @@ public class ParameterizedSaplingBlock extends BushBlock implements IGrowable {
         world.removeBlock(pos, false);
         ParameterizedTreeGenerator gen = new ParameterizedTreeGenerator(tree);
         if (!gen.generateTree(world, rand, pos)) {
-            world.setBlockState(pos, this.getDefaultState());
+            world.setBlockAndUpdate(pos, this.defaultBlockState());
         }
     }
 
-    // IGrowable: canGrow takes IBlockReader
     @Override
-    public boolean canGrow(IBlockReader world, BlockPos pos, BlockState state, boolean isClient) {
+    public boolean isValidBonemealTarget(IBlockReader world, BlockPos pos, BlockState state, boolean isClient) {
         return true;
     }
 
     @Override
-    public boolean canUseBonemeal(World world, Random rand, BlockPos pos, BlockState state) {
+    public boolean isBonemealSuccess(World world, Random rand, BlockPos pos, BlockState state) {
         return rand.nextFloat() < 0.45f;
     }
 
-    // 1.15.2: grow() takes ServerWorld instead of World
     @Override
-    public void grow(ServerWorld world, Random rand, BlockPos pos, BlockState state) {
+    public void performBonemeal(ServerWorld world, Random rand, BlockPos pos, BlockState state) {
         growTree(world, pos, rand);
     }
 }

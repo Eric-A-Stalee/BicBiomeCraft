@@ -1,19 +1,18 @@
 package com.bicbiomecraft.impl;
 
 import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.ai.attributes.AttributeModifierMap;
+import net.minecraft.entity.ai.attributes.Attributes;
 import net.minecraft.entity.ai.goal.*;
 import net.minecraft.entity.monster.MonsterEntity;
 import net.minecraft.entity.merchant.villager.VillagerEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.Items;
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 
 /**
- * Wonderer -- disguised hostile. Migrated to 1.13.2.
+ * Wonderer -- disguised hostile. Migrated to 1.16.5 official mappings.
  */
 public class EntityWonderer extends MonsterEntity {
 
@@ -27,46 +26,43 @@ public class EntityWonderer extends MonsterEntity {
         this.goalSelector.addGoal(5, new LookAtGoal(this, PlayerEntity.class, 8.0F));
         this.goalSelector.addGoal(6, new LookRandomlyGoal(this));
         this.targetSelector.addGoal(0, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(1, new NearestAttackableTargetGoal(this, PlayerEntity.class, true));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal(this, VillagerEntity.class, false));
+        this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, PlayerEntity.class, true));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, VillagerEntity.class, false));
+    }
+
+    public static AttributeModifierMap.MutableAttribute createAttributes() {
+        return MonsterEntity.createMonsterAttributes()
+            .add(Attributes.MAX_HEALTH, 20.0D)
+            .add(Attributes.MOVEMENT_SPEED, 0.22D)
+            .add(Attributes.ATTACK_DAMAGE, 7.0D)
+            .add(Attributes.FOLLOW_RANGE, 5.0D);
     }
 
     @Override
-    protected void registerAttributes() {
-        super.registerAttributes();
-        this.getAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(20.0D);
-        this.getAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(0.22D);
-        this.getAttribute(SharedMonsterAttributes.ATTACK_DAMAGE).setBaseValue(7.0D);
-        this.getAttribute(SharedMonsterAttributes.FOLLOW_RANGE).setBaseValue(5.0D);
-    }
-
-    @Override
-    public boolean attackEntityAsMob(net.minecraft.entity.Entity target) {
-        float damage = 7.0F + this.rand.nextInt(15);
-        boolean hit = target.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
+    public boolean doHurtTarget(net.minecraft.entity.Entity target) {
+        float damage = 7.0F + this.random.nextInt(15);
+        boolean hit = target.hurt(DamageSource.mobAttack(this), damage);
         if (hit) {
-            target.addVelocity(
-                -Math.sin(this.rotationYaw * (float)Math.PI / 180.0F) * 0.5F,
+            target.push(
+                -Math.sin(this.yRot * (float)Math.PI / 180.0F) * 0.5F,
                 0.1D,
-                 Math.cos(this.rotationYaw * (float)Math.PI / 180.0F) * 0.5F);
+                 Math.cos(this.yRot * (float)Math.PI / 180.0F) * 0.5F);
         }
         return hit;
     }
 
-    // TODO: Convert drops to loot table
-
     @Override
     protected net.minecraft.util.SoundEvent getAmbientSound() { return null; }
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound(DamageSource src) { return net.minecraft.util.SoundEvents.ENTITY_IRON_GOLEM_HURT; }
+    protected net.minecraft.util.SoundEvent getHurtSound(DamageSource src) { return net.minecraft.util.SoundEvents.IRON_GOLEM_HURT; }
     @Override
-    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.util.SoundEvents.ENTITY_IRON_GOLEM_DEATH; }
+    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.util.SoundEvents.IRON_GOLEM_DEATH; }
 
     @Override
-    public boolean canDespawn(double distanceToClosestPlayer) { return false; }
+    public boolean removeWhenFarAway(double distanceToClosestPlayer) { return false; }
 
     @Override
-    public void writeAdditional(CompoundNBT tag) { super.writeAdditional(tag); }
+    public void addAdditionalSaveData(CompoundNBT tag) { super.addAdditionalSaveData(tag); }
     @Override
-    public void readAdditional(CompoundNBT tag) { super.readAdditional(tag); }
+    public void readAdditionalSaveData(CompoundNBT tag) { super.readAdditionalSaveData(tag); }
 }

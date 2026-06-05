@@ -6,7 +6,7 @@ import net.minecraft.util.ResourceLocation;
 
 /**
  * Renderer for all turret variants.
- * Migrated to 1.15.2: getEntityTexture takes typed parameter.
+ * Migrated to 1.16.5: getEntityTexture -> getTextureLocation
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 public class RenderTurret extends MobRenderer {
@@ -25,20 +25,15 @@ public class RenderTurret extends MobRenderer {
     }
 
     @Override
-    public ResourceLocation getEntityTexture(net.minecraft.entity.Entity entity) {
+    public ResourceLocation getTextureLocation(net.minecraft.entity.Entity entity) {
         if (entity instanceof EntityTungTurret) {
             EntityTungTurret turret = (EntityTungTurret) entity;
             if (turret.getDefinition() != null) {
                 switch (turret.getDefinition().type()) {
-                    case EXPLOSIVE:
-                        return TEXTURE_EXPLOSIVE;
-                    case FIRE:
-                        return TEXTURE_FIRE;
-                    case GLASS:
-                        return TEXTURE_GLASS;
-                    case NORMAL:
-                    default:
-                        return TEXTURE_NORMAL;
+                    case EXPLOSIVE: return TEXTURE_EXPLOSIVE;
+                    case FIRE: return TEXTURE_FIRE;
+                    case GLASS: return TEXTURE_GLASS;
+                    case NORMAL: default: return TEXTURE_NORMAL;
                 }
             }
         }

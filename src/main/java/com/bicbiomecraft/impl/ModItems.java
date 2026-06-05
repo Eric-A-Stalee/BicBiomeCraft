@@ -14,69 +14,50 @@ import java.util.Map;
 
 /**
  * Registers all mod items driven by data definitions.
- *
- * In 1.12.2, item registration is event-driven via RegistryEvent.Register<Item>.
- * The IForgeRegistry is passed in from RegistrationHandler.
- *
- * Consolidated from: 113 individual Item* classes in the original
- * PoisenFox-1.7.10 source (SkinkiumSword, TungPick, ItemTungArmor, etc.).
+ * Migrated to 1.16.5 official mappings.
  */
 public class ModItems {
 
-    // Flat registry: plain name (no namespace) -> Item instance
-    private static final Map<String, Item> REGISTRY = new HashMap<String, Item>();
+    private static final Map<String, Item> REGISTRY = new HashMap<>();
 
-    // -------------------------------------------------------------------------
-
-    /**
-     * Called from RegistrationHandler during RegistryEvent.Register<Item>.
-     */
     public static void registerAll(IForgeRegistry<Item> registry) {
         registerBlockItems(registry);
         registerMaterialItems(registry);
         registerStaffs(registry);
     }
 
-    // -------------------------------------------------------------------------
-    // ItemBlocks for all registered blocks (1.12.2 requires separate registration)
-    // -------------------------------------------------------------------------
-
     private static void registerBlockItems(IForgeRegistry<Item> registry) {
-        // Ore blocks
         if (ModBlocks.oreBlocks != null) {
             for (Block block : ModBlocks.oreBlocks) {
                 if (block != null) {
-                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
+                    BlockItem itemBlock = new BlockItem(block, new Item.Properties());
                     itemBlock.setRegistryName(block.getRegistryName());
                     registry.register(itemBlock);
                 }
             }
         }
-        // Log blocks: use NamedItemBlock for localized names
         if (ModBlocks.logBlocks != null) {
             for (Block block : ModBlocks.logBlocks) {
                 if (block != null) {
-                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
+                    BlockItem itemBlock = new BlockItem(block, new Item.Properties());
                     itemBlock.setRegistryName(block.getRegistryName());
                     registry.register(itemBlock);
                 }
             }
         }
-        // Leaf blocks: use NamedItemBlock for localized names
         if (ModBlocks.leafBlocks != null) {
             for (Block block : ModBlocks.leafBlocks) {
                 if (block != null) {
-                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
+                    BlockItem itemBlock = new BlockItem(block, new Item.Properties());
                     itemBlock.setRegistryName(block.getRegistryName());
                     registry.register(itemBlock);
                 }
             }
         }
-        // Sapling blocks: use NamedItemBlock for localized names
         if (ModBlocks.saplingBlocks != null) {
             for (Block block : ModBlocks.saplingBlocks) {
                 if (block != null) {
-                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
+                    BlockItem itemBlock = new BlockItem(block, new Item.Properties());
                     itemBlock.setRegistryName(block.getRegistryName());
                     registry.register(itemBlock);
                 }
@@ -84,14 +65,9 @@ public class ModItems {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Per-material tools, armor and ingots
-    // -------------------------------------------------------------------------
-
     private static void registerMaterialItems(IForgeRegistry<Item> registry) {
         for (MaterialDefinition mat : MaterialDefinitions.ALL) {
             String base = stripNamespace(mat.id());
-
             register(registry, new ParameterizedSword(mat),      base + "_sword");
             register(registry, new ParameterizedPickaxe(mat),    base + "_pickaxe");
             register(registry, new ParameterizedAxe(mat),        base + "_axe");
@@ -105,20 +81,12 @@ public class ModItems {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Staffs
-    // -------------------------------------------------------------------------
-
     private static void registerStaffs(IForgeRegistry<Item> registry) {
         for (StaffDefinition staff : StaffDefinitions.ALL) {
             String name = stripNamespace(staff.id());
             register(registry, new ParameterizedStaff(staff), name);
         }
     }
-
-    // -------------------------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------------------------
 
     private static void register(IForgeRegistry<Item> registry, Item item, String name) {
         item.setRegistryName(BicBiomeCraft.MODID, name);

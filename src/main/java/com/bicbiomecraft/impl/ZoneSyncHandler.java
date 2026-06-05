@@ -9,16 +9,7 @@ import java.util.function.Supplier;
 
 /**
  * Client-side handler for zone sync packets.
- *
- * Receives (chunkX, chunkZ, zoneOrdinal) from the server and stores it in
- * the client's ZoneStorage. This runs on the Netty I/O thread, so the actual
- * storage write is scheduled to the client main thread via enqueueWork.
- *
- * When a zone changes (server correction overriding client Voronoi guess),
- * triggers a chunk re-render so grass/foliage colors update immediately.
- *
- * Migrated to 1.13.2: SimpleChannel uses a static handle method with
- * Supplier<NetworkEvent.Context> instead of IMessageHandler.
+ * Migrated to 1.16.5: markBlockRangeForRenderUpdate -> setBlocksDirty
  */
 public class ZoneSyncHandler {
 
@@ -29,7 +20,7 @@ public class ZoneSyncHandler {
             return;
         }
         ctx.get().enqueueWork(() -> {
-            ClientWorld world = Minecraft.getInstance().world;
+            ClientWorld world = Minecraft.getInstance().level;
             if (world != null) {
                 ZoneType zone = values[msg.zoneOrdinal];
                 ZoneStorage storage = ZoneStorage.get(world);
@@ -38,7 +29,7 @@ public class ZoneSyncHandler {
                 if (prev != zone) {
                     int bx = msg.chunkX * 16;
                     int bz = msg.chunkZ * 16;
-                    Minecraft.getInstance().worldRenderer.markBlockRangeForRenderUpdate(
+                    Minecraft.getInstance().levelRenderer.setBlocksDirty(
                         bx, 0, bz, bx + 15, 255, bz + 15);
                 }
             }

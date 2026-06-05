@@ -22,16 +22,9 @@ import net.minecraftforge.event.entity.player.ArrowNockEvent;
 
 /**
  * One staff class for all 12 staff weapons.
- *
- * Migrated to 1.13.2:
- * - Item constructor requires Item.Properties
- * - maxStackSize set via Properties
- * - setMaxDamage via Properties
- * - capabilities -> isCreativeMode access changed
- * - clearMatchingItems removed -- use consume/shrink
- * - getMaxItemUseDuration -> getUseDuration
- * - getItemUseAction -> getUseAction
- * - itemRand -> random
+ * Migrated to 1.16.5: group() -> tab(), maxStackSize() -> stacksTo(),
+ * defaultMaxDamage() -> defaultDurability(), getUseDuration unchanged,
+ * getSizeInventory -> getContainerSize, getStackInSlot -> getItem
  */
 public class ParameterizedStaff extends Item {
 
@@ -44,17 +37,13 @@ public class ParameterizedStaff extends Item {
 
     private static Item.Properties buildProperties(StaffDefinition definition) {
         Item.Properties props = new Item.Properties()
-            .group(ItemGroup.COMBAT)
-            .maxStackSize(1);
+            .tab(ItemGroup.TAB_COMBAT)
+            .stacksTo(1);
         if (definition.maxDurability() > 0) {
-            props = props.defaultMaxDamage(definition.maxDurability());
+            props = props.defaultDurability(definition.maxDurability());
         }
         return props;
     }
-
-    // -------------------------------------------------------------------------
-    // Bow mechanics
-    // -------------------------------------------------------------------------
 
     @Override
     public int getUseDuration(ItemStack stack) {
@@ -62,16 +51,15 @@ public class ParameterizedStaff extends Item {
     }
 
     @Override
-    public UseAction getUseAction(ItemStack stack) {
+    public UseAction getUseAnimation(ItemStack stack) {
         return UseAction.BOW;
     }
 
     @Override
-    public ActionResult<ItemStack> onItemRightClick(World world,
-                                                     PlayerEntity player, Hand hand) {
-        ItemStack stack = player.getHeldItem(hand);
-        boolean hasAmmo = player.isCreative()
-                || player.inventory.hasItemStack(new ItemStack(Items.COAL));
+    public ActionResult<ItemStack> use(World world, PlayerEntity player, Hand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        boolean hasAmmo = player.abilities.instabuild
+                || player.inventory.contains(new ItemStack(Items.COAL));
 
         ArrowNockEvent event = new ArrowNockEvent(player, stack, hand, world, hasAmmo);
         MinecraftForge.EVENT_BUS.post(event);
@@ -80,47 +68,37 @@ public class ParameterizedStaff extends Item {
         }
 
         if (hasAmmo) {
-            player.setActiveHand(hand);
-            return new ActionResult<ItemStack>(ActionResultType.SUCCESS, stack);
+            player.startUsingItem(hand);
+            return new ActionResult<>(ActionResultType.SUCCESS, stack);
         }
-        return new ActionResult<ItemStack>(ActionResultType.FAIL, stack);
+        return new ActionResult<>(ActionResultType.FAIL, stack);
     }
 
     @Override
-    public void onPlayerStoppedUsing(ItemStack stack, World world,
-                                      LivingEntity entityLiving, int timeLeft) {
+    public void releaseUsing(ItemStack stack, World world, LivingEntity entityLiving, int timeLeft) {
         if (!(entityLiving instanceof PlayerEntity)) return;
         PlayerEntity player = (PlayerEntity) entityLiving;
 
         int chargeTime = this.getUseDuration(stack) - timeLeft;
 
-        boolean hasAmmo = player.isCreative()
-                || player.inventory.hasItemStack(new ItemStack(Items.COAL));
+        boolean hasAmmo = player.abilities.instabuild
+                || player.inventory.contains(new ItemStack(Items.COAL));
         ArrowLooseEvent event = new ArrowLooseEvent(player, stack, world, chargeTime, hasAmmo);
         MinecraftForge.EVENT_BUS.post(event);
-        if (event.isCanceled()) {
-            return;
-        }
+        if (event.isCanceled()) return;
         chargeTime = event.getCharge();
 
-        boolean infiniteAmmo = player.isCreative()
-                || EnchantmentHelper.getEnchantmentLevel(Enchantments.INFINITY, stack) > 0;
+        boolean infiniteAmmo = player.abilities.instabuild
+                || EnchantmentHelper.getItemEnchantmentLevel(Enchantments.INFINITY_ARROWS, stack) > 0;
 
-        if (!infiniteAmmo && !player.inventory.hasItemStack(new ItemStack(Items.COAL))) {
-            return;
-        }
+        if (!infiniteAmmo && !player.inventory.contains(new ItemStack(Items.COAL))) return;
 
         float charge = (float) chargeTime / 20.0F;
         charge = (charge * charge + charge * 2.0F) / 3.0F;
+        if ((double) charge < 0.1D) return;
+        if (charge > 1.0F) charge = 1.0F;
 
-        if ((double) charge < 0.1D) {
-            return;
-        }
-        if (charge > 1.0F) {
-            charge = 1.0F;
-        }
-
-        if (!world.isRemote) {
+        if (!world.isClientSide) {
             com.bicbiomecraft.data.ProjectileDefinition projDef = null;
             for (com.bicbiomecraft.data.ProjectileDefinition pd
                     : com.bicbiomecraft.data.ProjectileDefinitions.ALL) {
@@ -132,32 +110,31 @@ public class ParameterizedStaff extends Item {
             ParameterizedProjectile arrow = new ParameterizedProjectile(
                     world, player, charge * 2.0F, projDef);
             if (charge == 1.0F) {
-                arrow.setIsCritical(true);
+                arrow.setCritArrow(true);
             }
-            int power = EnchantmentHelper.getEnchantmentLevel(Enchantments.POWER, stack);
+            int power = EnchantmentHelper.getItemEnchantmentLevel(Enchantments.POWER_ARROWS, stack);
             if (power > 0) {
-                arrow.setDamage(arrow.getDamage() + power * 0.5D + 0.5D);
+                arrow.setBaseDamage(arrow.getBaseDamage() + power * 0.5D + 0.5D);
             }
-            int punch = EnchantmentHelper.getEnchantmentLevel(Enchantments.PUNCH, stack);
+            int punch = EnchantmentHelper.getItemEnchantmentLevel(Enchantments.PUNCH_ARROWS, stack);
             if (punch > 0) {
-                arrow.setKnockbackStrength(punch);
+                arrow.setKnockback(punch);
             }
-            if (EnchantmentHelper.getEnchantmentLevel(Enchantments.FLAME, stack) > 0) {
-                arrow.setFire(100);
+            if (EnchantmentHelper.getItemEnchantmentLevel(Enchantments.FLAMING_ARROWS, stack) > 0) {
+                arrow.setSecondsOnFire(100);
             }
-            world.addEntity(arrow);
+            world.addFreshEntity(arrow);
         }
 
-        stack.damageItem(1, player, (p) -> p.sendBreakAnimation(net.minecraft.util.Hand.MAIN_HAND));
-        world.playSound(null, player.getPosX(), player.getPosY(), player.getPosZ(),
-                SoundEvents.ENTITY_ARROW_SHOOT,
+        stack.hurtAndBreak(1, player, (p) -> p.broadcastBreakEvent(Hand.MAIN_HAND));
+        world.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ARROW_SHOOT,
                 SoundCategory.PLAYERS, 1.0F,
                 1.0F / (new java.util.Random().nextFloat() * 0.4F + 1.2F) + charge * 0.5F);
 
         if (!infiniteAmmo) {
-            // Consume one coal from inventory
-            for (int i = 0; i < player.inventory.getSizeInventory(); i++) {
-                ItemStack slot = player.inventory.getStackInSlot(i);
+            for (int i = 0; i < player.inventory.getContainerSize(); i++) {
+                ItemStack slot = player.inventory.getItem(i);
                 if (slot.getItem() == Items.COAL) {
                     slot.shrink(1);
                     break;
@@ -166,10 +143,8 @@ public class ParameterizedStaff extends Item {
         }
     }
 
-    // -------------------------------------------------------------------------
-
     @Override
-    public int getItemEnchantability() {
+    public int getEnchantmentValue() {
         return 1;
     }
 

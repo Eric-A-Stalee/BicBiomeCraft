@@ -7,7 +7,6 @@ import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
 import net.minecraft.block.Block;
 import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
 import net.minecraftforge.registries.IForgeRegistry;
 
 import java.util.HashMap;
@@ -15,43 +14,21 @@ import java.util.Map;
 
 /**
  * Registers all mod blocks driven by data definitions.
- *
- * In 1.12.2, block registration is event-driven via RegistryEvent.Register<Block>.
- * The IForgeRegistry is passed in from RegistrationHandler.
- *
- * Consolidated from: 56 individual Block* classes spread across the original
- * PoisenFox-1.7.10 source (BlockSkinkium, Yellowlog, YellowLeaf, etc.).
+ * Migrated to 1.16.5: Block.Properties.create() -> Block.Properties.of()
  */
 public class ModBlocks {
 
-    // Flat registry: string key -> Block instance
-    private static final Map<String, Block> REGISTRY = new HashMap<String, Block>();
+    private static final Map<String, Block> REGISTRY = new HashMap<>();
 
-    /** One ore block per MaterialDefinition entry. */
     public static Block[] oreBlocks;
-
-    /** One log block per unique tree colour (NORMAL shape only). */
     public static Block[] logBlocks;
-
-    /** One leaf block per unique tree colour (NORMAL shape only). */
     public static Block[] leafBlocks;
-
-    /** One sapling block per unique tree colour (NORMAL shape only). */
     public static Block[] saplingBlocks;
 
-    // -------------------------------------------------------------------------
-
-    /**
-     * Called from RegistrationHandler during RegistryEvent.Register<Block>.
-     */
     public static void registerAll(IForgeRegistry<Block> registry) {
         registerOreBlocks(registry);
         registerTreeBlocks(registry);
     }
-
-    // -------------------------------------------------------------------------
-    // Ore blocks
-    // -------------------------------------------------------------------------
 
     private static void registerOreBlocks(IForgeRegistry<Block> registry) {
         MaterialDefinition[] mats = MaterialDefinitions.ALL;
@@ -60,9 +37,7 @@ public class ModBlocks {
         for (int i = 0; i < mats.length; i++) {
             MaterialDefinition mat = mats[i];
             Block ore = new ParameterizedOreBlock(mat);
-
             String name = stripNamespace(mat.id()) + "_ore";
-
             ore.setRegistryName(BicBiomeCraft.MODID, name);
             registry.register(ore);
             REGISTRY.put(mat.id() + "_ore", ore);
@@ -70,12 +45,8 @@ public class ModBlocks {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Tree blocks -- log, leaf, and sapling per colour variant
-    // -------------------------------------------------------------------------
-
     private static void registerTreeBlocks(IForgeRegistry<Block> registry) {
-        java.util.Set<String> uniqueLogIds = new java.util.LinkedHashSet<String>();
+        java.util.Set<String> uniqueLogIds = new java.util.LinkedHashSet<>();
         for (TreeDefinition tree : TreeDefinitions.ALL) {
             if (tree.shape() != TreeShape.NORMAL) continue;
             uniqueLogIds.add(tree.logBlockId());
@@ -105,9 +76,6 @@ public class ModBlocks {
             REGISTRY.put(tree.logBlockId(),  log);
             REGISTRY.put(tree.leafBlockId(), leaf);
 
-            // Saplings: all trees get saplings. Tinted ones use vanilla textures
-            // with tint via TintedBlockModelLoader. Custom ones also use tinted
-            // vanilla oak sapling texture (no custom sapling art exists).
             Block sapling = new ParameterizedSaplingBlock(tree);
             String saplingName = baseName + "_sapling";
             sapling.setRegistryName(BicBiomeCraft.MODID, saplingName);
@@ -123,10 +91,6 @@ public class ModBlocks {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------------------------
-
     private static String stripNamespace(String id) {
         int colon = id.indexOf(':');
         return colon >= 0 ? id.substring(colon + 1) : id;
@@ -140,14 +104,9 @@ public class ModBlocks {
         return block;
     }
 
-    /**
-     * BlockItem subclass for mod blocks.
-     * In 1.13.2, BlockItem requires (Block, Item.Properties).
-     * Display name comes from the block's translation key.
-     */
     public static class NamedItemBlock extends BlockItem {
         public NamedItemBlock(Block block) {
-            super(block, new net.minecraft.item.Item.Properties().group(net.minecraft.item.ItemGroup.BUILDING_BLOCKS));
+            super(block, new net.minecraft.item.Item.Properties().tab(net.minecraft.item.ItemGroup.TAB_BUILDING_BLOCKS));
         }
     }
 }

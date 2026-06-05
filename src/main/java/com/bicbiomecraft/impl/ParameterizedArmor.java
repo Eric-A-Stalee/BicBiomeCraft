@@ -12,20 +12,18 @@ import net.minecraft.item.ItemStack;
 
 /**
  * One armor class for all materials and slots.
- * Migrated to 1.13.2: IArmorMaterial replaces EnumHelper.addArmorMaterial().
+ * Migrated to 1.16.5 official mappings.
  */
 public class ParameterizedArmor extends ArmorItem {
 
     private final MaterialDefinition material;
-    private static final String[] SLOT_NAMES = {"helmet", "chestplate", "leggings", "boots"};
 
-    /** Maps slot index (0=head,1=chest,2=legs,3=feet) to EquipmentSlotType. */
     private static final EquipmentSlotType[] SLOT_MAP = {
         EquipmentSlotType.HEAD, EquipmentSlotType.CHEST,
         EquipmentSlotType.LEGS, EquipmentSlotType.FEET
     };
 
-    private static final Map<String, IArmorMaterial> ARMOR_MATERIAL_CACHE = new HashMap<String, IArmorMaterial>();
+    private static final Map<String, IArmorMaterial> ARMOR_MATERIAL_CACHE = new HashMap<>();
 
     public ParameterizedArmor(MaterialDefinition material, int armorSlot) {
         super(getOrCreateMaterial(material), SLOT_MAP[armorSlot], new Item.Properties());
@@ -34,9 +32,7 @@ public class ParameterizedArmor extends ArmorItem {
 
     private static IArmorMaterial getOrCreateMaterial(MaterialDefinition mat) {
         IArmorMaterial cached = ARMOR_MATERIAL_CACHE.get(mat.id());
-        if (cached != null) {
-            return cached;
-        }
+        if (cached != null) return cached;
         IArmorMaterial created = new BicArmorMaterial(mat);
         ARMOR_MATERIAL_CACHE.put(mat.id(), created);
         return created;

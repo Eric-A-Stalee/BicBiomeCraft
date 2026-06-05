@@ -1,17 +1,15 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.MaterialDefinition;
-import com.bicbiomecraft.data.SpecialEffect;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.SwordItem;
-import net.minecraft.potion.Potion;
 import net.minecraft.potion.EffectInstance;
 
 /**
- * One sword class that handles all 8 material variants.
- * Migrated to 1.13.2: IItemTier replaces EnumHelper.addToolMaterial().
+ * One sword class for all 8 material variants.
+ * Migrated to 1.16.5: hitEntity() -> hurtEnemy(), addPotionEffect() -> addEffect()
  */
 public class ParameterizedSword extends SwordItem {
 
@@ -23,8 +21,8 @@ public class ParameterizedSword extends SwordItem {
     }
 
     @Override
-    public boolean hitEntity(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        boolean result = super.hitEntity(stack, target, attacker);
+    public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        boolean result = super.hurtEnemy(stack, target, attacker);
         applyWeaponEffect(target);
         return result;
     }
@@ -32,10 +30,10 @@ public class ParameterizedSword extends SwordItem {
     private void applyWeaponEffect(LivingEntity target) {
         switch (material.weaponEffect()) {
             case FIRE:
-                target.setFire(5);
+                target.setSecondsOnFire(5);
                 break;
             case WITHER:
-                target.addPotionEffect(new EffectInstance(net.minecraft.potion.Effects.WITHER, 100, 1));
+                target.addEffect(new EffectInstance(net.minecraft.potion.Effects.WITHER, 100, 1));
                 break;
             default:
                 break;

@@ -6,18 +6,14 @@ import net.minecraft.item.ItemGroup;
 
 /**
  * Ingot/crystal item for each material.
- * Consolidated from: ItemTungIngot, ItemHarmuraIngot, ItemSkinkiumCrystal, etc.
- *
- * Migrated to 1.13.2: Item constructor requires Item.Properties.
- * setUnlocalizedName -> translationKey via properties not available; use
- * registry name for translation key lookup.
+ * Migrated to 1.16.5: ItemGroup.MATERIALS -> ItemGroup.TAB_MATERIALS
  */
 public class ParameterizedIngot extends Item {
 
     private final MaterialDefinition material;
 
     public ParameterizedIngot(MaterialDefinition material) {
-        super(new Item.Properties().group(ItemGroup.MATERIALS).maxStackSize(64));
+        super(new Item.Properties().tab(ItemGroup.TAB_MATERIALS).stacksTo(64));
         this.material = material;
     }
 

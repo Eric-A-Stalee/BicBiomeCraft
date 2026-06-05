@@ -6,7 +6,9 @@ import net.minecraft.item.crafting.Ingredient;
 
 /**
  * IItemTier implementation backed by MaterialDefinition data.
- * Replaces EnumHelper.addToolMaterial() which was removed in 1.13.
+ *
+ * Migrated to 1.16.5 official mappings:
+ * - getRepairMaterial() -> getRepairIngredient()
  */
 public class BicItemTier implements IItemTier {
 
@@ -17,32 +19,32 @@ public class BicItemTier implements IItemTier {
     }
 
     @Override
-    public int getMaxUses() {
+    public int getUses() {
         return material.durability();
     }
 
     @Override
-    public float getEfficiency() {
+    public float getSpeed() {
         return material.miningSpeed();
     }
 
     @Override
-    public float getAttackDamage() {
+    public float getAttackDamageBonus() {
         return material.attackDamage();
     }
 
     @Override
-    public int getHarvestLevel() {
+    public int getLevel() {
         return material.harvestLevel();
     }
 
     @Override
-    public int getEnchantability() {
+    public int getEnchantmentValue() {
         return material.enchantability();
     }
 
     @Override
-    public Ingredient getRepairMaterial() {
+    public Ingredient getRepairIngredient() {
         return Ingredient.EMPTY;
     }
 }

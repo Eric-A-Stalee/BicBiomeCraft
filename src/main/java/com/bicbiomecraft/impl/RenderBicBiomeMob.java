@@ -8,7 +8,7 @@ import net.minecraft.util.ResourceLocation;
 
 /**
  * Generic mob renderer for BicBiomeCraft entities.
- * Migrated to 1.15.2: getEntityTexture takes typed parameter.
+ * Migrated to 1.16.5: getEntityTexture -> getTextureLocation
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 public class RenderBicBiomeMob extends MobRenderer {
@@ -21,7 +21,7 @@ public class RenderBicBiomeMob extends MobRenderer {
     }
 
     @Override
-    public ResourceLocation getEntityTexture(net.minecraft.entity.Entity entity) {
+    public ResourceLocation getTextureLocation(net.minecraft.entity.Entity entity) {
         return texture;
     }
 }

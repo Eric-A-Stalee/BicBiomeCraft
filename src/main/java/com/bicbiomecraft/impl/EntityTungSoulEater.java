@@ -2,30 +2,31 @@ package com.bicbiomecraft.impl;
 
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.ai.attributes.AttributeModifierMap;
+import net.minecraft.entity.ai.attributes.Attributes;
 import net.minecraft.entity.ai.goal.*;
 import net.minecraft.entity.monster.MonsterEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.FireballEntity;
-import net.minecraft.item.Items;
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.vector.Vector3d;
 import net.minecraft.world.World;
 
 /**
  * Tung Soul Eater -- flying hostile that shoots ghast-style fireballs.
- * Migrated to 1.13.2: EntityType parameter, registerAttributes.
+ * Migrated to 1.16.5 official mappings.
  */
 public class EntityTungSoulEater extends MonsterEntity {
 
     public static EntityType<EntityTungSoulEater> TYPE;
 
     private static final DataParameter<Byte> DW_CHARGE =
-        EntityDataManager.createKey(EntityTungSoulEater.class, DataSerializers.BYTE);
+        EntityDataManager.defineId(EntityTungSoulEater.class, DataSerializers.BYTE);
 
     private int attackTimer = 0;
     private int attackCooldown = 0;
@@ -34,54 +35,52 @@ public class EntityTungSoulEater extends MonsterEntity {
 
     public EntityTungSoulEater(EntityType<? extends MonsterEntity> type, World world) {
         super(type, world);
-        // isImmuneToFire is now set in EntityType.Builder
-        this.targetSelector.addGoal(1, new NearestAttackableTargetGoal(this, PlayerEntity.class, true));
+        this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, PlayerEntity.class, true));
     }
 
     @Override
-    protected void registerData() {
-        super.registerData();
-        this.dataManager.register(DW_CHARGE, Byte.valueOf((byte) 0));
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(DW_CHARGE, Byte.valueOf((byte) 0));
+    }
+
+    public static AttributeModifierMap.MutableAttribute createAttributes() {
+        return MonsterEntity.createMonsterAttributes()
+            .add(Attributes.MAX_HEALTH, 50.0D)
+            .add(Attributes.MOVEMENT_SPEED, 0.8D)
+            .add(Attributes.FOLLOW_RANGE, 64.0D);
     }
 
     @Override
-    protected void registerAttributes() {
-        super.registerAttributes();
-        this.getAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(50.0D);
-        this.getAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(0.8D);
-        this.getAttribute(SharedMonsterAttributes.FOLLOW_RANGE).setBaseValue(64.0D);
-    }
-
-    @Override
-    public void livingTick() {
-        super.livingTick();
-        if (this.world.isRemote) return;
+    public void aiStep() {
+        super.aiStep();
+        if (this.level.isClientSide) return;
 
         if (--waypointChangeTicks <= 0) {
-            waypointChangeTicks = 20 + this.rand.nextInt(10);
-            targetX = this.getPosX() + (this.rand.nextFloat() * 2.0F - 1.0F) * 16.0F;
-            targetY = this.getPosY() + (this.rand.nextFloat() * 2.0F - 1.0F) * 16.0F;
-            targetZ = this.getPosZ() + (this.rand.nextFloat() * 2.0F - 1.0F) * 16.0F;
+            waypointChangeTicks = 20 + this.random.nextInt(10);
+            targetX = this.getX() + (this.random.nextFloat() * 2.0F - 1.0F) * 16.0F;
+            targetY = this.getY() + (this.random.nextFloat() * 2.0F - 1.0F) * 16.0F;
+            targetZ = this.getZ() + (this.random.nextFloat() * 2.0F - 1.0F) * 16.0F;
             targetY = Math.max(32.0D, Math.min(targetY, 200.0D));
         }
 
-        double dx = targetX - this.getPosX();
-        double dy = targetY - this.getPosY();
-        double dz = targetZ - this.getPosZ();
+        double dx = targetX - this.getX();
+        double dy = targetY - this.getY();
+        double dz = targetZ - this.getZ();
         double dist = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist > 1.0D) {
-            this.setMotion(this.getMotion().add((dx / dist) * 0.1D, (dy / dist) * 0.1D, (dz / dist) * 0.1D));
+            this.setDeltaMovement(this.getDeltaMovement().add((dx / dist) * 0.1D, (dy / dist) * 0.1D, (dz / dist) * 0.1D));
         }
-        this.setMotion(this.getMotion().scale(0.8D));
+        this.setDeltaMovement(this.getDeltaMovement().scale(0.8D));
 
-        LivingEntity target = this.getAttackTarget();
+        LivingEntity target = this.getTarget();
         if (target == null) {
-            target = this.world.getClosestPlayer(this.getPosX(), this.getPosY(), this.getPosZ(), 64.0D, null);
+            target = this.level.getNearestPlayer(this.getX(), this.getY(), this.getZ(), 64.0D, null);
         }
 
         if (attackCooldown > 0) { attackCooldown--; setChargeState(false); return; }
 
-        if (target != null && this.getDistanceSq(target) <= 64.0D * 64.0D) {
+        if (target != null && this.distanceToSqr(target) <= 64.0D * 64.0D) {
             attackTimer++;
             if (attackTimer >= 10) setChargeState(true);
             if (attackTimer >= 20) {
@@ -97,63 +96,61 @@ public class EntityTungSoulEater extends MonsterEntity {
     }
 
     @Override
-    public void travel(net.minecraft.util.math.Vec3d travelVec) {
+    public void travel(Vector3d travelVec) {
         this.fallDistance = 0.0F;
-        this.move(net.minecraft.entity.MoverType.SELF, this.getMotion());
+        this.move(net.minecraft.entity.MoverType.SELF, this.getDeltaMovement());
     }
 
     private void fireAtTarget(LivingEntity target) {
-        double dx = target.getPosX() - this.getPosX();
-        double dy = target.getBoundingBox().minY + (double)(target.getHeight() / 2.0F) - (this.getPosY() + (double)(this.getHeight() / 2.0F));
-        double dz = target.getPosZ() - this.getPosZ();
+        double dx = target.getX() - this.getX();
+        double dy = target.getBoundingBox().minY + (double)(target.getBbHeight() / 2.0F) - (this.getY() + (double)(this.getBbHeight() / 2.0F));
+        double dz = target.getZ() - this.getZ();
         double speed = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
-        FireballEntity fireball = new FireballEntity(this.world, this, dx / speed, dy / speed, dz / speed);
-        fireball.setPosition(
-            this.getPosX() + (dx / speed),
-            this.getPosY() + (double)(this.getHeight() / 2.0F) + 1.0D,
-            this.getPosZ() + (dz / speed));
-        this.world.addEntity(fireball);
-        this.playSound(net.minecraft.util.SoundEvents.ENTITY_GHAST_SHOOT, 1.0F, this.rand.nextFloat() * 0.2F + 0.85F);
+        FireballEntity fireball = new FireballEntity(this.level, this, dx / speed, dy / speed, dz / speed);
+        fireball.setPos(
+            this.getX() + (dx / speed),
+            this.getY() + (double)(this.getBbHeight() / 2.0F) + 1.0D,
+            this.getZ() + (dz / speed));
+        this.level.addFreshEntity(fireball);
+        this.playSound(net.minecraft.util.SoundEvents.GHAST_SHOOT, 1.0F, this.random.nextFloat() * 0.2F + 0.85F);
     }
 
     private void setChargeState(boolean charging) {
-        this.dataManager.set(DW_CHARGE, Byte.valueOf((byte)(charging ? 1 : 0)));
+        this.entityData.set(DW_CHARGE, Byte.valueOf((byte)(charging ? 1 : 0)));
     }
 
     public boolean isCharging() {
-        return this.dataManager.get(DW_CHARGE).byteValue() == 1;
+        return this.entityData.get(DW_CHARGE).byteValue() == 1;
     }
 
-    // TODO: Convert drops to loot table
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (source.isFire()) return false;
+        return super.hurt(source, amount);
+    }
 
     @Override
-    protected net.minecraft.util.SoundEvent getAmbientSound() { return net.minecraft.util.SoundEvents.ENTITY_GHAST_AMBIENT; }
+    protected net.minecraft.util.SoundEvent getAmbientSound() { return net.minecraft.util.SoundEvents.GHAST_AMBIENT; }
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound(DamageSource src) { return net.minecraft.util.SoundEvents.ENTITY_GHAST_SCREAM; }
+    protected net.minecraft.util.SoundEvent getHurtSound(DamageSource src) { return net.minecraft.util.SoundEvents.GHAST_SCREAM; }
     @Override
-    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.util.SoundEvents.ENTITY_GHAST_DEATH; }
+    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.util.SoundEvents.GHAST_DEATH; }
     @Override
     protected float getSoundVolume() { return 5.0F; }
 
     @Override
-    public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (source.isFireDamage()) return false;
-        return super.attackEntityFrom(source, amount);
-    }
+    public boolean removeWhenFarAway(double distanceToClosestPlayer) { return true; }
 
     @Override
-    public boolean canDespawn(double distanceToClosestPlayer) { return true; }
-
-    @Override
-    public void writeAdditional(CompoundNBT tag) {
-        super.writeAdditional(tag);
+    public void addAdditionalSaveData(CompoundNBT tag) {
+        super.addAdditionalSaveData(tag);
         tag.putInt("AttackTimer", this.attackTimer);
         tag.putInt("AttackCooldown", this.attackCooldown);
     }
 
     @Override
-    public void readAdditional(CompoundNBT tag) {
-        super.readAdditional(tag);
+    public void readAdditionalSaveData(CompoundNBT tag) {
+        super.readAdditionalSaveData(tag);
         this.attackTimer = tag.getInt("AttackTimer");
         this.attackCooldown = tag.getInt("AttackCooldown");
     }

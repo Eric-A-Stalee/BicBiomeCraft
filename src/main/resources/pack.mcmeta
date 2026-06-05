@@ -1,7 +1,7 @@
 {
     "pack": {
         "description": "BicBiomeCraft resources",
-        "pack_format": 5,
-        "_comment": "A pack_format of 5 requires json lang files and is used for 1.15.x"
+        "pack_format": 6,
+        "_comment": "A pack_format of 6 requires json lang files and is used for 1.16.x"
     }
 }

@@ -15,16 +15,12 @@ import java.util.WeakHashMap;
 
 /**
  * Server-side zone sync via player tick polling.
- *
- * ChunkWatchEvent.Watch is not reliably fired for zone data in all Forge
- * versions. Instead, each server tick we check the server's ZoneStorage for
- * zones near the player that haven't been sent yet. Tracks sent chunks per
- * player to avoid re-sending. Sends up to 32 new zones per tick per player.
+ * Migrated to 1.16.5: getPosX/Z -> getX/Z, isRemote -> isClientSide,
+ * getNetworkManager() -> getConnection()
  */
 public class ZoneSyncEventHandler {
 
-    private final Map<ServerPlayerEntity, Set<Long>> sentChunks =
-        new WeakHashMap<ServerPlayerEntity, Set<Long>>();
+    private final Map<ServerPlayerEntity, Set<Long>> sentChunks = new WeakHashMap<>();
 
     private static long packChunk(int cx, int cz) {
         return ((long) cx << 32) | (cz & 0xFFFFFFFFL);
@@ -37,19 +33,19 @@ public class ZoneSyncEventHandler {
         if (BicBiomeCraft.NETWORK == null) return;
 
         ServerPlayerEntity player = (ServerPlayerEntity) event.player;
-        World world = player.world;
-        if (world == null || world.isRemote || player.connection == null) return;
+        World world = player.level;
+        if (world == null || world.isClientSide || player.connection == null) return;
         if (!(world instanceof ServerWorld)) return;
 
         Set<Long> sent = sentChunks.get(player);
         if (sent == null) {
-            sent = new HashSet<Long>();
+            sent = new HashSet<>();
             sentChunks.put(player, sent);
         }
 
         ZoneStorage storage = ZoneStorage.get(world);
-        int playerChunkX = (int) player.getPosX() >> 4;
-        int playerChunkZ = (int) player.getPosZ() >> 4;
+        int playerChunkX = (int) player.getX() >> 4;
+        int playerChunkZ = (int) player.getZ() >> 4;
         int radius = 10;
         int count = 0;
 
@@ -64,7 +60,7 @@ public class ZoneSyncEventHandler {
                 if (zone != null) {
                     BicBiomeCraft.NETWORK.sendTo(
                         new ZoneSyncMessage(cx, cz, zone.ordinal()),
-                        player.connection.getNetworkManager(),
+                        player.connection.getConnection(),
                         NetworkDirection.PLAY_TO_CLIENT);
                     sent.add(key);
                     count++;

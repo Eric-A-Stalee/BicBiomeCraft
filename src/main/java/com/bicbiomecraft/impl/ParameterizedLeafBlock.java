@@ -11,57 +11,33 @@ import net.minecraft.block.Blocks;
 import net.minecraft.particles.ParticleTypes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.IItemProvider;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.IBlockReader;
-import net.minecraft.world.IWorld;
-import net.minecraft.world.IWorldReader;
 import net.minecraft.world.World;
-import net.minecraftforge.common.IShearable;
+import net.minecraft.world.server.ServerWorld;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Random;
 
 /**
  * One leaf block class for all tree color variants.
- *
- * Migrated to 1.13.2:
- * - Block constructor takes Block.Properties instead of Material
- * - isOpaqueCube is now final, use Properties instead
- * - randomDisplayTick -> animateTick
- * - updateTick -> tick
- * - getItemDropped returns IItemProvider
- * - quantityDropped signature: (BlockState, Random)
- * - setBlockToAir -> world.removeBlock(pos, false)
- * - dropBlockAsItemWithChance signature changed
- * - isLeaves/canSustainLeaves replaced by tag checks (BlockTags.LOGS/LEAVES)
- * - IShearable.onSheared takes IWorld instead of IBlockReader
- * - beginLeavesDecay removed
- * - getBlockLayer/isOpaqueCube replaced by Block.Properties
+ * Migrated to 1.16.5: IShearable removed from Forge 1.16.5,
+ * leaf decay via randomTick, noOcclusion for transparency.
  */
-public class ParameterizedLeafBlock extends Block implements IShearable {
+public class ParameterizedLeafBlock extends Block {
 
     private final TreeDefinition tree;
-
     private int[] leafDecayCache;
 
     public ParameterizedLeafBlock(TreeDefinition tree) {
-        super(Block.Properties.create(Material.LEAVES)
-            .hardnessAndResistance(0.2F)
-            .sound(SoundType.PLANT)
-            .tickRandomly());
+        super(Block.Properties.of(Material.LEAVES)
+            .strength(0.2F)
+            .sound(SoundType.GRASS)
+            .randomTicks()
+            .noOcclusion());
         this.tree = tree;
     }
 
-    // -------------------------------------------------------------------------
-    // Tint support
-    // -------------------------------------------------------------------------
-
     public int getTintColor() {
-        if (tree.isTinted()) {
-            return tree.tintColor();
-        }
+        if (tree.isTinted()) return tree.tintColor();
         return 0xFFFFFF;
     }
 
@@ -69,54 +45,18 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
         return tree.vanillaTreeType();
     }
 
-    // -------------------------------------------------------------------------
-    // Render layer -- In 1.15.2, render layers are set via RenderTypeLookup
-    // in client setup, not per-block override. See ClientProxy.
-    // -------------------------------------------------------------------------
-
-    // -------------------------------------------------------------------------
-    // Shearing
-    // -------------------------------------------------------------------------
-
     @Override
-    public boolean isShearable(ItemStack item, net.minecraft.world.IWorldReader world, BlockPos pos) {
-        return true;
-    }
+    public void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random rand) {
+        if (world.isClientSide) return;
 
-    @Override
-    public List<ItemStack> onSheared(ItemStack item, IWorld world, BlockPos pos, int fortune) {
-        ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
-        drops.add(new ItemStack(this));
-        return drops;
-    }
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        final int reach = 4, width = 32, area = width * width, half = width / 2, span = reach + 1;
 
-    // -------------------------------------------------------------------------
-    // Decay -- simplified for 1.13.2, using tag checks instead of removed methods
-    // -------------------------------------------------------------------------
+        if (leafDecayCache == null) leafDecayCache = new int[width * width * width];
 
-    @Override
-    public void tick(BlockState state, net.minecraft.world.server.ServerWorld world, BlockPos pos, Random rand) {
-        if (world.isRemote) return;
-
-        int x = pos.getX();
-        int y = pos.getY();
-        int z = pos.getZ();
-
-        final int reach  = 4;
-        final int width  = 32;
-        final int area   = width * width;
-        final int half   = width / 2;
-        final int span   = reach + 1;
-
-        if (leafDecayCache == null) {
-            leafDecayCache = new int[width * width * width];
-        }
-
-        BlockPos min = pos.add(-span, -span, -span);
-        BlockPos max = pos.add(span, span, span);
-        if (!world.isAreaLoaded(min, max)) {
-            return;
-        }
+        BlockPos min = pos.offset(-span, -span, -span);
+        BlockPos max = pos.offset(span, span, span);
+        if (!world.hasChunksAt(min, max)) return;
 
         boolean hasLog = false;
         for (int dx = -reach; dx <= reach; dx++) {
@@ -126,11 +66,9 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
                     BlockState checkState = world.getBlockState(checkPos);
                     Block b = checkState.getBlock();
                     int idx = (dx + half) * area + (dy + half) * width + (dz + half);
-                    // In 1.13.2, use tag checks instead of canSustainLeaves/isLeaves
-                    if (checkState.isIn(BlockTags.LOGS) || b instanceof ParameterizedLogBlock) {
-                        leafDecayCache[idx] = 0;
-                        hasLog = true;
-                    } else if (checkState.isIn(BlockTags.LEAVES) || b instanceof ParameterizedLeafBlock) {
+                    if (checkState.is(BlockTags.LOGS) || b instanceof ParameterizedLogBlock) {
+                        leafDecayCache[idx] = 0; hasLog = true;
+                    } else if (checkState.is(BlockTags.LEAVES) || b instanceof ParameterizedLeafBlock) {
                         leafDecayCache[idx] = -2;
                     } else {
                         leafDecayCache[idx] = -1;
@@ -139,84 +77,45 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
             }
         }
 
-        if (!hasLog) {
-            spawnDrops(state, world, pos);
-            world.removeBlock(pos, false);
-            return;
-        }
+        if (!hasLog) { dropResources(state, world, pos); world.removeBlock(pos, false); return; }
 
         for (int dist = 1; dist <= reach; dist++) {
-            for (int dx = -reach; dx <= reach; dx++) {
-                for (int dy = -reach; dy <= reach; dy++) {
+            for (int dx = -reach; dx <= reach; dx++)
+                for (int dy = -reach; dy <= reach; dy++)
                     for (int dz = -reach; dz <= reach; dz++) {
                         int idx = (dx + half) * area + (dy + half) * width + (dz + half);
                         if (leafDecayCache[idx] == dist - 1) {
-                            tryPropagate(leafDecayCache, dx - 1, dy, dz, half, area, width, dist);
-                            tryPropagate(leafDecayCache, dx + 1, dy, dz, half, area, width, dist);
-                            tryPropagate(leafDecayCache, dx, dy - 1, dz, half, area, width, dist);
-                            tryPropagate(leafDecayCache, dx, dy + 1, dz, half, area, width, dist);
-                            tryPropagate(leafDecayCache, dx, dy, dz - 1, half, area, width, dist);
-                            tryPropagate(leafDecayCache, dx, dy, dz + 1, half, area, width, dist);
+                            tryPropagate(leafDecayCache, dx-1,dy,dz,half,area,width,dist);
+                            tryPropagate(leafDecayCache, dx+1,dy,dz,half,area,width,dist);
+                            tryPropagate(leafDecayCache, dx,dy-1,dz,half,area,width,dist);
+                            tryPropagate(leafDecayCache, dx,dy+1,dz,half,area,width,dist);
+                            tryPropagate(leafDecayCache, dx,dy,dz-1,half,area,width,dist);
+                            tryPropagate(leafDecayCache, dx,dy,dz+1,half,area,width,dist);
                         }
                     }
-                }
-            }
         }
 
         int centerVal = leafDecayCache[half * area + half * width + half];
-        if (centerVal < 0) {
-            spawnDrops(state, world, pos);
-            world.removeBlock(pos, false);
-        }
+        if (centerVal < 0) { dropResources(state, world, pos); world.removeBlock(pos, false); }
     }
 
-    private static void tryPropagate(int[] cache, int dx, int dy, int dz,
-                                     int half, int area, int width, int dist) {
+    private static void tryPropagate(int[] cache, int dx, int dy, int dz, int half, int area, int width, int dist) {
         int idx = (dx + half) * area + (dy + half) * width + (dz + half);
-        if (idx >= 0 && idx < cache.length && cache[idx] == -2) {
-            cache[idx] = dist;
-        }
+        if (idx >= 0 && idx < cache.length && cache[idx] == -2) cache[idx] = dist;
     }
-
-    // -------------------------------------------------------------------------
-    // Drop behaviour -- in 1.14.4, drops are handled by loot tables.
-    // TODO: Create loot table JSON for leaf drops (sapling + rare apple).
-    // -------------------------------------------------------------------------
-
-    // -------------------------------------------------------------------------
-    // Visual -- drip particles (1.13.2: animateTick replaces randomDisplayTick)
-    // -------------------------------------------------------------------------
 
     @Override
     @OnlyIn(Dist.CLIENT)
     public void animateTick(BlockState state, World world, BlockPos pos, Random rand) {
-        int x = pos.getX();
-        int y = pos.getY();
-        int z = pos.getZ();
-        if (world.isRaining()
-                && !world.getBlockState(pos.down()).getMaterial().isSolid()
-                && rand.nextInt(15) == 1) {
-            world.addParticle(ParticleTypes.DRIPPING_WATER, false,
-                    x + rand.nextFloat(), y - 0.05D, z + rand.nextFloat(),
-                    0.0D, 0.0D, 0.0D);
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        if (world.isRaining() && !world.getBlockState(pos.below()).getMaterial().isSolid() && rand.nextInt(15) == 1) {
+            world.addParticle(ParticleTypes.DRIPPING_WATER, false, x + rand.nextFloat(), y - 0.05D, z + rand.nextFloat(), 0,0,0);
         }
         if (tree.id().contains("nether")) {
-            if (rand.nextInt(4) == 0) {
-                world.addParticle(ParticleTypes.FLAME, false,
-                        x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
-                        0.0D, 0.0D, 0.0D);
-            }
-            if (rand.nextInt(4) == 0) {
-                world.addParticle(ParticleTypes.SMOKE, false,
-                        x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
-                        0.0D, 0.0D, 0.0D);
-            }
+            if (rand.nextInt(4) == 0) world.addParticle(ParticleTypes.FLAME, false, x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(), 0,0,0);
+            if (rand.nextInt(4) == 0) world.addParticle(ParticleTypes.SMOKE, false, x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(), 0,0,0);
         }
     }
 
-    // -------------------------------------------------------------------------
-
-    public TreeDefinition getTree() {
-        return tree;
-    }
+    public TreeDefinition getTree() { return tree; }
 }

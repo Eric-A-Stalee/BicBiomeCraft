@@ -14,17 +14,9 @@ import net.minecraft.world.biome.Biome;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 
 /**
- * Adds the current sub-biome zone name to the F3 debug overlay (left side).
- *
- * Each ParameterizedBiome has a base archetype name (e.g. "Tung Jungle") but the
- * actual local zone varies by position. This overlay reads the server-authoritative
- * zone assignment from ZoneStorage (synced via ZoneSyncMessage packets) and displays
- * the resolved sub-biome name.
- *
- * Examples:
- *   Pure zone:     "Sub-biome: Nether Jungle [FIRE]"
- *   Hybrid zone:   "Sub-biome: Hybrid Nether Jungle [MIXED]"
- *   Peaceful:      "Sub-biome: Crystal Hills [PEACEFUL]"
+ * Adds the current sub-biome zone name to the F3 debug overlay.
+ * Migrated to 1.16.5: getPosX/Y/Z -> getX/Y/Z, gameSettings -> options,
+ * showDebugInfo -> renderDebug
  */
 @OnlyIn(Dist.CLIENT)
 public class SubBiomeOverlay {
@@ -32,31 +24,28 @@ public class SubBiomeOverlay {
     @SubscribeEvent
     public void onRenderDebugText(RenderGameOverlayEvent.Text event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gameSettings.showDebugInfo && mc.player != null && mc.world != null) {
+        if (mc.options.renderDebug && mc.player != null && mc.level != null) {
             PlayerEntity player = mc.player;
-            World world = mc.world;
+            World world = mc.level;
 
-            int x = MathHelper.floor(player.getPosX());
-            int y = MathHelper.floor(player.getPosY());
-            int z = MathHelper.floor(player.getPosZ());
+            int x = MathHelper.floor(player.getX());
+            int y = MathHelper.floor(player.getY());
+            int z = MathHelper.floor(player.getZ());
 
             Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(x, 0, z));
+            ParameterizedBiome paramBiome = ParameterizedBiome.getByBiome(biome);
 
-            if (biome instanceof ParameterizedBiome) {
-                ParameterizedBiome paramBiome = (ParameterizedBiome) biome;
+            if (paramBiome != null) {
                 String displayName = paramBiome.getDefinition().displayName();
                 BiomeType archetype = paramBiome.getDefinition().type();
-                long worldSeed = world.getSeed();
+                // Client-side seed: not directly available, use 0 for display
+                long worldSeed = 0L;
 
                 int chunkX = x >> 4;
                 int chunkZ = z >> 4;
                 ZoneStorage storage = ZoneStorage.get(world);
                 ZoneType effectiveZone = storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
 
-                // For the display name, use the zone name — UNLESS the zone is
-                // TUNG, in which case the biome's own ColorScheme drives the visuals.
-                // A WHITE-schemed forest in a TUNG zone should say "White Forest",
-                // not "Tung Forest", because the player sees white everything.
                 String visualName;
                 if (effectiveZone == ZoneType.TUNG) {
                     ColorScheme scheme = paramBiome.getDefinition().colorScheme();
@@ -70,18 +59,10 @@ public class SubBiomeOverlay {
                 overlay.append("Sub-biome: ").append(subBiomeName);
                 overlay.append(" [").append(effectiveZone.displayName()).append("]");
 
-                if (effectiveZone.generatesFire()) {
-                    overlay.append(" [FIRE]");
-                }
-                if (effectiveZone.suppressesHostileMobs()) {
-                    overlay.append(" [PEACEFUL]");
-                }
-                if (effectiveZone.isHybrid()) {
-                    overlay.append(" [MIXED]");
-                }
-                if (effectiveZone.spawnsMooshrooms()) {
-                    overlay.append(" [MOOSHROOMS]");
-                }
+                if (effectiveZone.generatesFire()) overlay.append(" [FIRE]");
+                if (effectiveZone.suppressesHostileMobs()) overlay.append(" [PEACEFUL]");
+                if (effectiveZone.isHybrid()) overlay.append(" [MIXED]");
+                if (effectiveZone.spawnsMooshrooms()) overlay.append(" [MOOSHROOMS]");
 
                 event.getLeft().add(overlay.toString());
 
@@ -92,17 +73,6 @@ public class SubBiomeOverlay {
         }
     }
 
-    /**
-     * Builds the sub-biome display name by replacing the "Tung" prefix in the
-     * biome's archetype name with the local zone type name.
-     *
-     * Examples:
-     *   ("Tung Jungle", "Nether")         -> "Nether Jungle"
-     *   ("Tung Jungle", "Hybrid Nether")  -> "Hybrid Nether Jungle"
-     *   ("Tung Pillar", "Glass")          -> "Glass Pillar"
-     *   ("Tung Jungle", "Tung")           -> "Tung Jungle" (no change)
-     *   ("Yellow Forest", "Nether")       -> "Nether Yellow Forest"
-     */
     private static String buildSubBiomeName(String archetypeName, String zoneName) {
         if (archetypeName.startsWith("Tung ")) {
             String suffix = archetypeName.substring(5);
