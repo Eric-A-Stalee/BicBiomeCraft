@@ -8,7 +8,9 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.text.translation.I18n;
+import net.minecraft.client.resources.I18n;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import net.minecraft.world.IBlockAccess;
 
 /**
@@ -108,18 +110,18 @@ public class ParameterizedLogBlock extends BlockLog {
      * I18n lookup which uses our lang file entries (tile.tung_log.name=Tung Log).
      */
     @Override
-    @SuppressWarnings("deprecation")
+    @SideOnly(Side.CLIENT)
     public String getLocalizedName() {
         String vanillaType = tree.vanillaTreeType();
         if (vanillaType != null && tree.isTinted()) {
-            String colorName = I18n.translateToLocal(getColorKeyFromTint(tree.tintColor())).trim();
-            String vanillaLogName = I18n.translateToLocal("tile.log." + vanillaType + ".name").trim();
+            String colorName = I18n.format(getColorKeyFromTint(tree.tintColor())).trim();
+            String vanillaLogName = I18n.format("tile.log." + vanillaType + ".name").trim();
             return colorName + " " + vanillaLogName;
         }
         String colorKey = getCustomBlockColorKey();
         if (colorKey != null) {
-            String name = I18n.translateToLocal(colorKey).trim();
-            return name + " " + I18n.translateToLocal("tile.log.oak.name").trim();
+            String name = I18n.format(colorKey).trim();
+            return name + " " + I18n.format("tile.log.oak.name").trim();
         }
         return super.getLocalizedName();
     }

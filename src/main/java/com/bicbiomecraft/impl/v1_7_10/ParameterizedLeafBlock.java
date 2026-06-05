@@ -11,7 +11,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.BlockRenderLayer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.EnumParticleTypes;
-import net.minecraft.util.text.translation.I18n;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.IShearable;
@@ -71,18 +71,18 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
      * I18n lookup which uses our lang file entries.
      */
     @Override
-    @SuppressWarnings("deprecation")
+    @SideOnly(Side.CLIENT)
     public String getLocalizedName() {
         String vanillaType = tree.vanillaTreeType();
         if (vanillaType != null && tree.isTinted()) {
-            String colorName = I18n.translateToLocal(getColorKeyFromTint(tree.tintColor())).trim();
-            String vanillaLeafName = I18n.translateToLocal("tile.leaves." + vanillaType + ".name").trim();
+            String colorName = I18n.format(getColorKeyFromTint(tree.tintColor())).trim();
+            String vanillaLeafName = I18n.format("tile.leaves." + vanillaType + ".name").trim();
             return colorName + " " + vanillaLeafName;
         }
         String colorKey = getCustomBlockColorKey();
         if (colorKey != null) {
-            String name = I18n.translateToLocal(colorKey).trim();
-            return name + " " + I18n.translateToLocal("tile.leaves.oak.name").trim();
+            String name = I18n.format(colorKey).trim();
+            return name + " " + I18n.format("tile.leaves.oak.name").trim();
         }
         return super.getLocalizedName();
     }
