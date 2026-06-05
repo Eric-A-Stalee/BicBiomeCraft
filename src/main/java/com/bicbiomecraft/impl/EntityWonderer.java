@@ -58,9 +58,9 @@ public class EntityWonderer extends EntityMob {
     @Override
     protected net.minecraft.util.SoundEvent getAmbientSound() { return null; }
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound(DamageSource src) { return net.minecraft.init.SoundEvents.ENTITY_IRONGOLEM_HURT; }
+    protected net.minecraft.util.SoundEvent getHurtSound(DamageSource src) { return net.minecraft.init.SoundEvents.ENTITY_IRON_GOLEM_HURT; }
     @Override
-    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.init.SoundEvents.ENTITY_IRONGOLEM_DEATH; }
+    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.init.SoundEvents.ENTITY_IRON_GOLEM_DEATH; }
 
     @Override
     public boolean canDespawn() { return false; }

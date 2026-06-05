@@ -3,6 +3,7 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.ZoneType;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.fml.network.NetworkDirection;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -63,7 +64,8 @@ public class ZoneSyncEventHandler {
                 if (zone != null) {
                     BicBiomeCraft.NETWORK.sendTo(
                         new ZoneSyncMessage(cx, cz, zone.ordinal()),
-                        player);
+                        player.connection.getNetworkManager(),
+                        NetworkDirection.PLAY_TO_CLIENT);
                     sent.add(key);
                     count++;
                 }

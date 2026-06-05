@@ -67,7 +67,7 @@ public class BicBiomeCraft {
         // BiomeManager.addBiome and BiomeDictionary.addTypes happen here
         // after biomes are registered.
         ModBiomes.registerAll();
-        ModEntities.registerAll();
+        // ModEntities registration is now event-driven via RegistrationHandler
         ModRecipes.registerAll();
         ModDictionaries.registerOreDictionary();
 
@@ -83,8 +83,10 @@ public class BicBiomeCraft {
 
     private void clientSetup(FMLClientSetupEvent event) {
         ClientProxy.registerRenderers();
-        ClientProxy.registerTintedModelLoader();
-        ClientProxy.registerModels();
-        ClientProxy.registerBlockColors();
+        // Model registration and tinted model loader are handled by
+        // RegistrationHandler.registerModels() via ModelRegistryEvent.
+        // Block/item color registration is handled by
+        // RegistrationHandler.registerBlockColors() / registerItemColors()
+        // via ColorHandlerEvent.Block / ColorHandlerEvent.Item.
     }
 }

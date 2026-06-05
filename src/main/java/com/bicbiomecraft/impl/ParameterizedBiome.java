@@ -99,7 +99,7 @@ public class ParameterizedBiome extends Biome {
      */
     private static Biome.BiomeBuilder buildProperties(BiomeDefinition definition, TerrainProfile profile) {
         Biome.BiomeBuilder builder = new Biome.BiomeBuilder()
-            .surfaceBuilder(DEFAULT_SURFACE_BUILDER, GRASS_DIRT_GRAVEL_SURFACE)
+            .surfaceBuilder(new net.minecraft.world.gen.surfacebuilders.CompositeSurfaceBuilder<>(DEFAULT_SURFACE_BUILDER, GRASS_DIRT_GRAVEL_SURFACE))
             .depth(profile.baseHeight())
             .scale(profile.heightVariation())
             .temperature(definition.temperature())
@@ -170,75 +170,29 @@ public class ParameterizedBiome extends Biome {
         if (!zoneVariationEnabled) {
             Block top = resolveBlock(definition.surfaceBlockA());
             Block filler = resolveBlock(definition.surfaceBlockB());
-            if (top != null) this.topBlock = top.getDefaultState();
-            if (filler != null) this.fillerBlock = filler.getDefaultState();
+            // TODO 1.13.2: topBlock/fillerBlock removed from Biome.
+            // Surface configuration is now via CompositeSurfaceBuilder in BiomeBuilder.
+            // if (top != null) this.topBlock = top.getDefaultState();
+            // if (filler != null) this.fillerBlock = filler.getDefaultState();
         }
 
         // Decoration from definition
-        this.decorator.treesPerChunk      = definition.treesPerChunk();
-        this.decorator.flowersPerChunk     = definition.flowersPerChunk();
-        this.decorator.grassPerChunk       = definition.grassPerChunk();
-        this.decorator.deadBushPerChunk    = definition.deadBushPerChunk();
-        this.decorator.mushroomsPerChunk   = definition.mushroomsPerChunk();
-        this.decorator.reedsPerChunk       = definition.reedsPerChunk();
-        this.decorator.clayPerChunk        = definition.clayPerChunk();
-        this.decorator.waterlilyPerChunk   = definition.waterLilyPerChunk();
-        this.decorator.cactiPerChunk       = definition.cactiPerChunk();
+        // TODO 1.13.2: this.decorator.treesPerChunk      = definition.treesPerChunk();
+        // TODO 1.13.2: this.decorator.flowersPerChunk     = definition.flowersPerChunk();
+        // TODO 1.13.2: this.decorator.grassPerChunk       = definition.grassPerChunk();
+        // TODO 1.13.2: this.decorator.deadBushPerChunk    = definition.deadBushPerChunk();
+        // TODO 1.13.2: this.decorator.mushroomsPerChunk   = definition.mushroomsPerChunk();
+        // TODO 1.13.2: this.decorator.reedsPerChunk       = definition.reedsPerChunk();
+        // TODO 1.13.2: this.decorator.clayPerChunk        = definition.clayPerChunk();
+        // TODO 1.13.2: this.decorator.waterlilyPerChunk   = definition.waterLilyPerChunk();
+        // TODO 1.13.2: this.decorator.cactiPerChunk       = definition.cactiPerChunk();
 
-        // Spawn lists from definition — include both normal AND nether mobs
-        // so the vanilla spawner considers them. The SubBiomeSpawnHandler
-        // event handler filters by position at spawn time.
-        this.spawnableMonsterList.clear();
-        this.spawnableCreatureList.clear();
-        this.spawnableWaterCreatureList.clear();
-
-        if (definition.monsterSpawns() != null) {
-            for (BiomeDefinition.SpawnEntry entry : definition.monsterSpawns()) {
-                Class entityClass = resolveEntityClass(entry.entityId());
-                if (entityClass != null) {
-                    this.spawnableMonsterList.add(new Biome.SpawnListEntry(
-                        entityClass, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
-                }
-            }
-        }
-
-        // Nether mobs for zones with nether presence. SubBiomeSpawnHandler
-        // filters: pure NETHER gets all three, NETHER_HYBRID gets pigmen +
-        // magma cubes only (no ghasts — too disruptive for a mixed zone).
-        if (zoneVariationEnabled) {
-            this.spawnableMonsterList.add(new Biome.SpawnListEntry(
-                EntityPigZombie.class, 3, 1, 2));
-            this.spawnableMonsterList.add(new Biome.SpawnListEntry(
-                EntityMagmaCube.class, 1, 1, 1));
-            this.spawnableMonsterList.add(new Biome.SpawnListEntry(
-                EntityGhast.class, 2, 1, 1));
-        }
-
-        if (definition.creatureSpawns() != null) {
-            for (BiomeDefinition.SpawnEntry entry : definition.creatureSpawns()) {
-                Class entityClass = resolveEntityClass(entry.entityId());
-                if (entityClass != null) {
-                    this.spawnableCreatureList.add(new Biome.SpawnListEntry(
-                        entityClass, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
-                }
-            }
-        }
-
-        // Add mooshrooms for MUSHROOM and MUSHROOM_HYBRID zones
-        // (filtered by SubBiomeSpawnHandler at spawn time).
-        if (zoneVariationEnabled) {
-            this.spawnableCreatureList.add(new Biome.SpawnListEntry(
-                EntityMooshroom.class, 8, 4, 8));
-        }
-        if (definition.waterCreatureSpawns() != null) {
-            for (BiomeDefinition.SpawnEntry entry : definition.waterCreatureSpawns()) {
-                Class entityClass = resolveEntityClass(entry.entityId());
-                if (entityClass != null) {
-                    this.spawnableWaterCreatureList.add(new Biome.SpawnListEntry(
-                        entityClass, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
-                }
-            }
-        }
+        // TODO 1.13.2: Spawn list registration needs EntityType<?> instead of Class.
+        // In 1.13.2, SpawnListEntry uses EntityType<? extends EntityLiving> not Class.
+        // Spawn lists: spawnableMonsterList/spawnableCreatureList/spawnableWaterCreatureList
+        // are no longer directly accessible. Use Biome.getSpawns(EnumCreatureType) which
+        // returns an immutable list. Spawns should be configured in the BiomeBuilder or
+        // via addSpawn() during biome construction.
     }
 
     // =========================================================================
@@ -252,12 +206,14 @@ public class ParameterizedBiome extends Biome {
      * For hybrid zones: fine per-position noise mixes tung grass with the exotic surface
      * at the zone's secondaryMixRate() (~30-40%).
      */
-    @Override
-    public void genTerrainBlocks(World world, Random random, net.minecraft.world.chunk.ChunkPrimer primer,
+    // TODO: In 1.13.2, genTerrainBlocks() is replaced by buildSurface().
+    // The zone-driven surface block replacement needs to be reimplemented
+    // using the new buildSurface API that takes IChunk instead of ChunkPrimer
+    // and has different parameters. For now, zone surface replacement is disabled.
+    // @Override
+    public void genTerrainBlocks_DISABLED(World world, Random random, net.minecraft.world.chunk.IChunk chunk,
                                   int x, int z, double noise) {
         if (!zoneVariationEnabled) {
-            // Non-zone biomes use their fixed surface blocks from the definition
-            super.genTerrainBlocks(world, random, primer, x, z, noise);
             return;
         }
 
@@ -280,9 +236,10 @@ public class ParameterizedBiome extends Biome {
         // flood-fill says doesn't exist nearby.
         ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(seed, x, z, archetype);
 
+        // TODO 1.13.2: topBlock/fillerBlock removed. Surface replacement disabled.
         // Save original surface blocks
-        net.minecraft.block.state.IBlockState originalTop = this.topBlock;
-        net.minecraft.block.state.IBlockState originalFiller = this.fillerBlock;
+        // net.minecraft.block.state.IBlockState originalTop = this.topBlock;
+        // net.minecraft.block.state.IBlockState originalFiller = this.fillerBlock;
 
         // Determine surface blocks using the flood-fill stored zone as primary.
         // Only apply blend if the Voronoi-detected secondary zone actually exists
@@ -311,15 +268,13 @@ public class ParameterizedBiome extends Biome {
             blockBuffer[1] = nativeSurfaceFiller;
         }
 
-        this.topBlock = blockBuffer[0].getDefaultState();
-        this.fillerBlock = blockBuffer[1].getDefaultState();
-
-        // Call the parent implementation which uses topBlock and fillerBlock
-        this.generateBiomeTerrain(world, random, primer, x, z, noise);
-
-        // Restore original blocks (important for biome instance reuse)
-        this.topBlock = originalTop;
-        this.fillerBlock = originalFiller;
+        // TODO 1.13.2: topBlock/fillerBlock removed. Zone surface replacement needs
+        // to be reimplemented via custom ISurfaceBuilder that reads zone data.
+        // this.topBlock = blockBuffer[0].getDefaultState();
+        // this.fillerBlock = blockBuffer[1].getDefaultState();
+        // this.generateBiomeTerrain(world, random, chunk, x, z, noise);
+        // this.topBlock = originalTop;
+        // this.fillerBlock = originalFiller;
     }
 
     /**
@@ -365,7 +320,9 @@ public class ParameterizedBiome extends Biome {
      */
     private static Block resolveBlock(String id) {
         if (id == null) return null;
-        return Block.getBlockFromName(id);
+        // Block.getBlockFromName removed in 1.13.2 -- use registry
+        net.minecraft.util.ResourceLocation rl = new net.minecraft.util.ResourceLocation(id);
+        return net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(rl);
     }
 
     private static void ensureZoneBlocksCached() {
@@ -451,7 +408,7 @@ public class ParameterizedBiome extends Biome {
      */
     @Override
     @OnlyIn(Dist.CLIENT)
-    public int getGrassColorAtPos(BlockPos pos) {
+    public int getGrassColor(BlockPos pos) {
         int x = pos.getX();
         int z = pos.getZ();
         World world = net.minecraft.client.Minecraft.getInstance().world;
@@ -479,7 +436,7 @@ public class ParameterizedBiome extends Biome {
      */
     @Override
     @OnlyIn(Dist.CLIENT)
-    public int getFoliageColorAtPos(BlockPos pos) {
+    public int getFoliageColor(BlockPos pos) {
         int x = pos.getX();
         int z = pos.getZ();
         World world = net.minecraft.client.Minecraft.getInstance().world;
@@ -847,8 +804,10 @@ public class ParameterizedBiome extends Biome {
      * - CRYSTAL: 48 crystal scatter attempts, CRYSTAL_HYBRID: 12 attempts
      * - MUSHROOM: 3 giant mushrooms + 32 scatter, MUSHROOM_HYBRID: 1 giant + 10 scatter
      */
-    @Override
-    public void decorate(World world, Random random, BlockPos pos) {
+    // TODO 1.13.2: Biome.decorate() now takes (GenerationStage.Decoration, IChunkGenerator, IWorld, long, SharedSeedRandom, BlockPos).
+    // This zone-aware decoration needs to be reimplemented using the new Feature/Placement system.
+    // For now, stub this as a non-override method called from elsewhere if needed.
+    public void decorateZoneAware(World world, Random random, BlockPos pos) {
         int chunkX = pos.getX();
         int chunkZ = pos.getZ();
         long worldSeed = world.getSeed();
@@ -859,15 +818,16 @@ public class ParameterizedBiome extends Biome {
         // The original V7.0 had different rates per color variant (e.g., Nether Jungle was
         // sparse, Tung Jungle was lush). Save the archetype's rates, override with the
         // zone-specific values, let vanilla/Forge decorate, then restore.
-        int savedTrees     = this.decorator.treesPerChunk;
-        int savedGrass     = this.decorator.grassPerChunk;
-        int savedFlowers   = this.decorator.flowersPerChunk;
-        int savedDeadBush  = this.decorator.deadBushPerChunk;
-        int savedMushrooms = this.decorator.mushroomsPerChunk;
-        int savedReeds     = this.decorator.reedsPerChunk;
-        int savedClay      = this.decorator.clayPerChunk;
-        int savedWaterLily = this.decorator.waterlilyPerChunk;
-        int savedCacti     = this.decorator.cactiPerChunk;
+        // TODO 1.13.2: decorator fields removed -- use per-biome Features instead
+        int savedTrees     = definition.treesPerChunk();
+        int savedGrass     = definition.grassPerChunk();
+        int savedFlowers   = definition.flowersPerChunk();
+        int savedDeadBush  = definition.deadBushPerChunk();
+        int savedMushrooms = definition.mushroomsPerChunk();
+        int savedReeds     = definition.reedsPerChunk();
+        int savedClay      = definition.clayPerChunk();
+        int savedWaterLily = definition.waterLilyPerChunk();
+        int savedCacti     = definition.cactiPerChunk();
 
         int zoneTrees = savedTrees;
         if (zoneVariationEnabled) {
@@ -875,31 +835,31 @@ public class ParameterizedBiome extends Biome {
             BiomeDefinition zoneDef = BiomeDefinitions.forZone(archetype, chunkZone);
             if (zoneDef != null && zoneDef != definition) {
                 zoneTrees = zoneDef.treesPerChunk();
-                this.decorator.grassPerChunk     = zoneDef.grassPerChunk();
-                this.decorator.flowersPerChunk   = zoneDef.flowersPerChunk();
-                this.decorator.deadBushPerChunk  = zoneDef.deadBushPerChunk();
-                this.decorator.mushroomsPerChunk = zoneDef.mushroomsPerChunk();
-                this.decorator.reedsPerChunk     = zoneDef.reedsPerChunk();
-                this.decorator.clayPerChunk      = zoneDef.clayPerChunk();
-                this.decorator.waterlilyPerChunk = zoneDef.waterLilyPerChunk();
-                this.decorator.cactiPerChunk     = zoneDef.cactiPerChunk();
+                // TODO 1.13.2: this.decorator.grassPerChunk     = zoneDef.grassPerChunk();
+                // TODO 1.13.2: this.decorator.flowersPerChunk   = zoneDef.flowersPerChunk();
+                // TODO 1.13.2: this.decorator.deadBushPerChunk  = zoneDef.deadBushPerChunk();
+                // TODO 1.13.2: this.decorator.mushroomsPerChunk = zoneDef.mushroomsPerChunk();
+                // TODO 1.13.2: this.decorator.reedsPerChunk     = zoneDef.reedsPerChunk();
+                // TODO 1.13.2: this.decorator.clayPerChunk      = zoneDef.clayPerChunk();
+                // TODO 1.13.2: this.decorator.waterlilyPerChunk = zoneDef.waterLilyPerChunk();
+                // TODO 1.13.2: this.decorator.cactiPerChunk     = zoneDef.cactiPerChunk();
             }
         }
 
         // Suppress vanilla tree generation — we handle it ourselves below
-        this.decorator.treesPerChunk = -1;
-        super.decorate(world, random, pos);
+        // TODO 1.13.2: this.decorator.treesPerChunk = -1;
+        // super.decorate not available in 1.13.2 -- decoration is now Feature-based
 
         // Restore all decorator fields
-        this.decorator.treesPerChunk     = savedTrees;
-        this.decorator.grassPerChunk     = savedGrass;
-        this.decorator.flowersPerChunk   = savedFlowers;
-        this.decorator.deadBushPerChunk  = savedDeadBush;
-        this.decorator.mushroomsPerChunk = savedMushrooms;
-        this.decorator.reedsPerChunk     = savedReeds;
-        this.decorator.clayPerChunk      = savedClay;
-        this.decorator.waterlilyPerChunk = savedWaterLily;
-        this.decorator.cactiPerChunk     = savedCacti;
+        // TODO 1.13.2: this.decorator.treesPerChunk     = savedTrees;
+        // TODO 1.13.2: this.decorator.grassPerChunk     = savedGrass;
+        // TODO 1.13.2: this.decorator.flowersPerChunk   = savedFlowers;
+        // TODO 1.13.2: this.decorator.deadBushPerChunk  = savedDeadBush;
+        // TODO 1.13.2: this.decorator.mushroomsPerChunk = savedMushrooms;
+        // TODO 1.13.2: this.decorator.reedsPerChunk     = savedReeds;
+        // TODO 1.13.2: this.decorator.clayPerChunk      = savedClay;
+        // TODO 1.13.2: this.decorator.waterlilyPerChunk = savedWaterLily;
+        // TODO 1.13.2: this.decorator.cactiPerChunk     = savedCacti;
 
         // --- Tree generation with zone-aware variant selection ---
         // Per-chunk density jitter: ±25% of base count (min ±2) so vegetation
@@ -916,7 +876,7 @@ public class ParameterizedBiome extends Biome {
                 for (int i = 0; i < treeCount; i++) {
                     int x = chunkX + random.nextInt(16) + 8;
                     int z = chunkZ + random.nextInt(16) + 8;
-                    int y = world.getHeight(new BlockPos(x, 0, z)).getY();
+                    int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
 
                     // Select tree based on the zone at this position + archetype shape
                     TreeDefinition treeDef = getTreeDefinitionForPosition(world, worldSeed, x, z, random);
@@ -955,7 +915,7 @@ public class ParameterizedBiome extends Biome {
             for (int attempt = 0; attempt < 24; attempt++) {
                 int x = chunkX + random.nextInt(16) + 8;
                 int z = chunkZ + random.nextInt(16) + 8;
-                int y = world.getHeight(new BlockPos(x, 0, z)).getY();
+                int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
                 if (world.getBlockState(new BlockPos(x, y - 1, z)).getBlock() == Blocks.NETHERRACK
                         && world.getBlockState(new BlockPos(x, y, z)).getBlock() == Blocks.AIR) {
                     world.setBlockState(new BlockPos(x, y, z), Blocks.FIRE.getDefaultState(), 2);
@@ -1079,7 +1039,7 @@ public class ParameterizedBiome extends Biome {
                 }
             }
 
-            int y = world.getHeight(new BlockPos(x, 0, z)).getY();
+            int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
 
             // Verify the block below is netherrack
             Block blockBelow = world.getBlockState(new BlockPos(x, y - 1, z)).getBlock();
@@ -1135,7 +1095,7 @@ public class ParameterizedBiome extends Biome {
                 continue;
             }
 
-            int y = world.getHeight(new BlockPos(x, 0, z)).getY();
+            int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
 
             Block blockAt = world.getBlockState(new BlockPos(x, y, z)).getBlock();
             if (blockAt == Blocks.AIR) {
@@ -1199,7 +1159,7 @@ public class ParameterizedBiome extends Biome {
                 continue;
             }
 
-            int y = world.getHeight(new BlockPos(x, 0, z)).getY();
+            int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
             bigMushroomGen.func_212245_a(world, null, random, new BlockPos(x, y, z), new NoFeatureConfig());
         }
 
@@ -1213,7 +1173,7 @@ public class ParameterizedBiome extends Biome {
                 continue;
             }
 
-            int y = world.getHeight(new BlockPos(x, 0, z)).getY();
+            int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
             Block blockAt = world.getBlockState(new BlockPos(x, y, z)).getBlock();
             if (blockAt == Blocks.AIR) {
                 // 50/50 red or brown mushroom

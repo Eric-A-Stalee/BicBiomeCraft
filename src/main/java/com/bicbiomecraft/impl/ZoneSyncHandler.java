@@ -38,7 +38,7 @@ public class ZoneSyncHandler {
                 if (prev != zone) {
                     int bx = msg.chunkX * 16;
                     int bz = msg.chunkZ * 16;
-                    Minecraft.getInstance().worldRenderer.markBlockRangeForRenderUpdate(
+                    Minecraft.getInstance().renderGlobal.markBlockRangeForRenderUpdate(
                         bx, 0, bz, bx + 15, 255, bz + 15);
                 }
             }

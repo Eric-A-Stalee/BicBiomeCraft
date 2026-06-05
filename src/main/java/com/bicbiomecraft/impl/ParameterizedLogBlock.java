@@ -2,76 +2,32 @@ package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.TreeDefinition;
 import net.minecraft.block.BlockLog;
-import net.minecraft.state.IProperty;
-import net.minecraft.state.StateContainer;
+import net.minecraft.block.Block;
+import net.minecraft.block.SoundType;
+import net.minecraft.block.material.Material;
+import net.minecraft.block.material.MaterialColor;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.client.resources.I18n;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraft.world.IBlockReader;
 
 /**
  * One log block class for all tree color variants.
  *
- * In 1.12.2, textures are handled via JSON model files.
- * Color tinting is handled via IBlockColor registered in ClientProxy.
- *
- * Block state uses BlockLog.LOG_AXIS (x/y/z/none) for orientation,
- * matching vanilla BlockOldLog/BlockNewLog patterns. The blockstate JSON
- * must define variants for axis=y, axis=x, axis=z, and axis=none.
+ * Migrated to 1.13.2:
+ * - BlockLog now extends BlockRotatedPillar, takes (MaterialColor, Block.Properties)
+ * - No more EnumAxis, uses EnumFacing.Axis via AXIS property
+ * - No more meta/state conversion (no getStateFromMeta/getMetaFromState)
+ * - getLocalizedName() removed from Block
  */
 public class ParameterizedLogBlock extends BlockLog {
 
     private final TreeDefinition tree;
 
     public ParameterizedLogBlock(TreeDefinition tree) {
-        super();
+        super(MaterialColor.WOOD, Block.Properties.create(Material.WOOD)
+            .hardnessAndResistance(2.0F)
+            .sound(SoundType.WOOD));
         this.tree = tree;
-        String baseName = tree.id().replace("bicbiome:", "").replace("_tree", "");
-        this.setUnlocalizedName(baseName + "_log");
-        this.setDefaultState(this.blockState.getBaseState().withProperty(LOG_AXIS, BlockLog.EnumAxis.Y));
-    }
-
-    @Override
-    protected StateContainer createBlockState() {
-        return new StateContainer(this, new IProperty[] {LOG_AXIS});
-    }
-
-    @Override
-    public IBlockState getStateFromMeta(int meta) {
-        IBlockState state = this.getDefaultState();
-        switch (meta & 12) {
-            case 0:
-                state = state.withProperty(LOG_AXIS, BlockLog.EnumAxis.Y);
-                break;
-            case 4:
-                state = state.withProperty(LOG_AXIS, BlockLog.EnumAxis.X);
-                break;
-            case 8:
-                state = state.withProperty(LOG_AXIS, BlockLog.EnumAxis.Z);
-                break;
-            default:
-                state = state.withProperty(LOG_AXIS, BlockLog.EnumAxis.NONE);
-                break;
-        }
-        return state;
-    }
-
-    @Override
-    public int getMetaFromState(IBlockState state) {
-        switch ((BlockLog.EnumAxis) state.getValue(LOG_AXIS)) {
-            case X:
-                return 4;
-            case Y:
-                return 0;
-            case Z:
-                return 8;
-            default:
-                return 12;
-        }
     }
 
     @Override
@@ -96,55 +52,6 @@ public class ParameterizedLogBlock extends BlockLog {
      */
     public String getVanillaTreeType() {
         return tree.vanillaTreeType();
-    }
-
-    /**
-     * Constructs a localized display name.
-     *
-     * For tinted vanilla tree blocks (vanillaTreeType set): composes the name from
-     * our translated color key + vanilla's translated log name. E.g., in English:
-     *   bicbiomecraft.color.blue ("Blue") + tile.log.spruce.name ("Spruce Wood")
-     *   = "Blue Spruce Wood"
-     *
-     * For custom-textured blocks (tung, nether, etc.): falls through to the standard
-     * I18n lookup which uses our lang file entries (tile.tung_log.name=Tung Log).
-     */
-    @Override
-    @OnlyIn(Dist.CLIENT)
-    public String getLocalizedName() {
-        String vanillaType = tree.vanillaTreeType();
-        if (vanillaType != null && tree.isTinted()) {
-            String colorName = I18n.format(getColorKeyFromTint(tree.tintColor())).trim();
-            String vanillaLogName = I18n.format("tile.log." + vanillaType + ".name").trim();
-            return colorName + " " + vanillaLogName;
-        }
-        String colorKey = getCustomBlockColorKey();
-        if (colorKey != null) {
-            String name = I18n.format(colorKey).trim();
-            return name + " " + I18n.format("tile.log.oak.name").trim();
-        }
-        return super.getLocalizedName();
-    }
-
-    private String getCustomBlockColorKey() {
-        String id = tree.id();
-        if (id.contains("purple")) return "item.fireworksCharge.purple";
-        if (id.contains("white"))  return "item.fireworksCharge.white";
-        if (id.contains("yellow")) return "item.fireworksCharge.yellow";
-        return null;
-    }
-
-    private static String getColorKeyFromTint(int tint) {
-        switch (tint) {
-            case 0xAA00FF: return "item.fireworksCharge.purple";
-            case 0xEEEEFF: return "item.fireworksCharge.white";
-            case 0xFFFF00: return "item.fireworksCharge.yellow";
-            case 0x4488FF: return "item.fireworksCharge.blue";
-            case 0x66CC00: return "item.fireworksCharge.green";
-            case 0xFF8800: return "item.fireworksCharge.orange";
-            case 0xCC3300: return "item.fireworksCharge.red";
-            default:       return "item.fireworksCharge.white";
-        }
     }
 
     public TreeDefinition getTree() {

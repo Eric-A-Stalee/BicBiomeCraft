@@ -80,7 +80,7 @@ public class EntityTungSoulEater extends EntityMob {
 
         EntityLivingBase target = this.getAttackTarget();
         if (target == null) {
-            target = this.world.getClosestPlayer(this, 64.0D);
+            target = this.world.getClosestPlayer(this.posX, this.posY, this.posZ, 64.0D, null);
         }
 
         if (attackCooldown > 0) { attackCooldown--; setChargeState(false); return; }

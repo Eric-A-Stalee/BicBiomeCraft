@@ -2,18 +2,25 @@ package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.MaterialDefinition;
 import net.minecraft.block.Block;
+import net.minecraft.block.SoundType;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.block.material.Material;
-import net.minecraft.item.ItemGroup;
-import net.minecraft.item.Item;
+import net.minecraft.util.IItemProvider;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockReader;
+import net.minecraft.world.World;
 
 import java.util.Random;
 
 /**
  * One ore block class for all 8 material ores.
- * Consolidated from: BlockHarmura, BlockSkinkium, BlockWakadewia, BlockBicboinium,
- *   BlockWhlopmore, BlockCrevbura, BlockPenoium, BlockTung
+ *
+ * Migrated to 1.13.2:
+ * - Block constructor takes Block.Properties
+ * - setHardness/setResistance -> hardnessAndResistance in Properties
+ * - setCreativeTab -> group in Properties
+ * - setHarvestLevel -> harvestLevel in Properties (or via IForgeBlock)
+ * - getItemDropped returns IItemProvider
  */
 public class ParameterizedOreBlock extends Block {
 
@@ -21,38 +28,34 @@ public class ParameterizedOreBlock extends Block {
     private final Random dropRand = new Random();
 
     public ParameterizedOreBlock(MaterialDefinition material) {
-        super(Material.ROCK);
+        super(Block.Properties.create(Material.ROCK)
+            .hardnessAndResistance(3.0F, 5.0F)
+            .sound(SoundType.STONE));
         this.material = material;
-        this.setHardness(3.0F);
-        this.setResistance(5.0F);
-        this.setSoundType(net.minecraft.block.SoundType.STONE);
-        String baseName = material.id().replace("bicbiome:", "");
-        this.setUnlocalizedName(baseName + "_ore");
-        this.setCreativeTab(ItemGroup.BUILDING_BLOCKS);
-        this.setHarvestLevel("pickaxe", material.harvestLevel());
-        // Register texture: maps to assets/bicbiomecraft/textures/blocks/block<name>.png
-        // e.g. "harmura" -> "bicbiomecraft:blockharmura"
     }
 
     /**
-     * Drops the corresponding ingot item rather than the ore block itself,
-     * matching the behaviour of BlockWakadewia.getItemDropped() in the reference.
-     * Returns null if no ingot item is registered yet (safe during init ordering).
+     * Drops the corresponding ingot item rather than the ore block itself.
      */
     @Override
-    public Item getItemDropped(IBlockState state, Random rand, int fortune) {
-        Item ingot = ModItems.get(material.id().replace("bicbiome:", "") + "_ingot");
-        return ingot != null ? ingot : super.getItemDropped(state, rand, fortune);
+    public IItemProvider getItemDropped(IBlockState state, World world, BlockPos pos, int fortune) {
+        net.minecraft.item.Item ingot = ModItems.get(material.id().replace("bicbiome:", "") + "_ingot");
+        return ingot != null ? ingot : this;
     }
 
     /**
-     * Drops 1–5 XP when mined, mirroring BlockWakadewia.getExpDrop().
+     * Drops 1-5 XP when mined.
      */
-    public int getExpDrop(net.minecraft.world.IBlockReader world, net.minecraft.util.math.BlockPos pos, int fortune) {
-        if (this.getItemDropped(this.getDefaultState(), dropRand, fortune) != Item.getItemFromBlock(this)) {
+    public int getExpDrop(IBlockState state, IBlockReader world, BlockPos pos, int fortune) {
+        if (this.getItemDropped(this.getDefaultState(), null, pos, fortune) != this) {
             return 1 + dropRand.nextInt(5);
         }
         return 0;
+    }
+
+    @Override
+    public int getHarvestLevel(IBlockState state) {
+        return material.harvestLevel();
     }
 
     public MaterialDefinition getMaterialDefinition() {

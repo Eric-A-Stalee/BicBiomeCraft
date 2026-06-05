@@ -141,18 +141,13 @@ public class ModBlocks {
     }
 
     /**
-     * ItemBlock subclass that delegates display name to the block's getLocalizedName().
-     * This ensures inventory tooltips show the constructed name (e.g., "White Spruce Log")
-     * instead of the raw unlocalized key (tile.white_spruce_log.name).
+     * ItemBlock subclass for mod blocks.
+     * In 1.13.2, ItemBlock requires (Block, Item.Properties).
+     * Display name comes from the block's translation key.
      */
     public static class NamedItemBlock extends ItemBlock {
         public NamedItemBlock(Block block) {
-            super(block);
-        }
-
-        @Override
-        public String getItemStackDisplayName(ItemStack stack) {
-            return this.block.getLocalizedName();
+            super(block, new net.minecraft.item.Item.Properties().group(net.minecraft.item.ItemGroup.BUILDING_BLOCKS));
         }
     }
 }

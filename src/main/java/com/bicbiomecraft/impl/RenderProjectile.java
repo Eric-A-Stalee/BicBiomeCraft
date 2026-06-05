@@ -8,12 +8,11 @@ import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 
 /**
  * Renderer for ParameterizedProjectile entities.
- * Migrated to 1.12.2: Tessellator API uses BufferBuilder,
- * Render is generic and parameterized on EntityTungFireball.
+ * Migrated to 1.13.2: GlStateManager method renames
+ * (translate->translatef, rotate->rotatef, scale->scalef, color->color4f).
  */
 public class RenderProjectile extends Render<EntityTungFireball> {
 
@@ -30,14 +29,14 @@ public class RenderProjectile extends Render<EntityTungFireball> {
         this.bindEntityTexture(entity);
 
         GlStateManager.pushMatrix();
-        GlStateManager.translate((float) x, (float) y, (float) z);
-        GlStateManager.rotate(entity.prevRotationYaw + (entity.rotationYaw - entity.prevRotationYaw)
+        GlStateManager.translatef((float) x, (float) y, (float) z);
+        GlStateManager.rotatef(entity.prevRotationYaw + (entity.rotationYaw - entity.prevRotationYaw)
                 * partialTicks - 90.0F, 0.0F, 1.0F, 0.0F);
-        GlStateManager.rotate(entity.prevRotationPitch + (entity.rotationPitch - entity.prevRotationPitch)
+        GlStateManager.rotatef(entity.prevRotationPitch + (entity.rotationPitch - entity.prevRotationPitch)
                 * partialTicks, 0.0F, 0.0F, 1.0F);
 
         GlStateManager.enableRescaleNormal();
-        GlStateManager.scale(0.05F, 0.05F, 0.05F);
+        GlStateManager.scalef(0.05F, 0.05F, 0.05F);
 
         Tessellator tessellator = Tessellator.getInstance();
         BufferBuilder worldRenderer = tessellator.getBuffer();
@@ -45,7 +44,7 @@ public class RenderProjectile extends Render<EntityTungFireball> {
         float shaftLength = 16.0F;
         float shaftWidth = 2.0F;
 
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
         worldRenderer.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
         worldRenderer.pos(-shaftWidth, -shaftWidth, 0.0D).tex(0.0D, 0.0D).endVertex();
         worldRenderer.pos(-shaftWidth, -shaftWidth, shaftLength).tex(1.0D, 0.0D).endVertex();

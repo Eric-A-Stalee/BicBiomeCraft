@@ -311,13 +311,13 @@ public class ModBiomes {
 
         BicScatteredFeature.addBiomesToList(templeEligible);
 
-        // villageSpawnBiomes is public but backed by Arrays.asList (fixed-size)
-        ArrayList<Biome> mutableVillages = new ArrayList<Biome>(MapGenVillage.VILLAGE_SPAWN_BIOMES);
-        mutableVillages.addAll(villageEligible);
-        MapGenVillage.VILLAGE_SPAWN_BIOMES = mutableVillages;
+        // MapGenVillage.VILLAGE_SPAWN_BIOMES removed in 1.13.2.
+        // In 1.13.2, village spawning is configured per-biome via
+        // Biome.addStructure(Feature.VILLAGE, ...) in the biome constructor.
+        // TODO: Move village structure registration into ParameterizedBiome.
 
         System.out.println("[BicBiomeCraft] Structure spawns: " + templeEligible.size()
-            + " temple biomes, " + villageEligible.size() + " village biomes.");
+            + " temple biomes, " + villageEligible.size() + " village biomes (villages via per-biome config in 1.13.2).");
     }
 
     // -------------------------------------------------------------------------

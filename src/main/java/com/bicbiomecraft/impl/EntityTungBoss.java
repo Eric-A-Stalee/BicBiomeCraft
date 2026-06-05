@@ -87,7 +87,7 @@ public class EntityTungBoss extends EntityMob {
         this.motionZ *= 0.8D;
 
         EntityLivingBase target = this.getAttackTarget();
-        if (target == null) target = this.world.getClosestPlayer(this, 64.0D);
+        if (target == null) target = this.world.getClosestPlayer(this.posX, this.posY, this.posZ, 64.0D, null);
 
         if (attackCooldown > 0) { attackCooldown--; setChargeState(false); return; }
 

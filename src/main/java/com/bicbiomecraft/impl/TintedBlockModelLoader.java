@@ -2,6 +2,7 @@ package com.bicbiomecraft.impl;
 
 import com.google.common.collect.ImmutableMap;
 import net.minecraft.client.renderer.model.IBakedModel;
+import net.minecraft.client.renderer.model.IUnbakedModel;
 import net.minecraft.client.renderer.model.ModelResourceLocation;
 import net.minecraft.client.renderer.model.ModelRotation;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -14,6 +15,7 @@ import net.minecraftforge.client.model.ModelLoaderRegistry;
 import net.minecraftforge.common.model.IModelState;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -23,60 +25,41 @@ import java.util.function.Function;
 /**
  * Dynamic model loader for tinted vanilla tree blocks.
  *
- * Intercepts model requests for tinted blocks (e.g., blue_acacia_log, red_spruce_leaf)
- * and generates models at runtime by loading a base model (tinted_cube_column for logs,
- * block/leaves for leaves) and retexturing it with the appropriate vanilla tree texture.
- *
- * This eliminates the need for static JSON model and blockstate files for tinted blocks.
- * The tintindex:0 on all faces (inherited from tinted_cube_column / block/leaves) allows
- * IBlockColor to apply the zone's tint color at render time.
- *
- * For log blocks, axis rotation is handled by wrapping the model with the appropriate
- * ModelRotation state based on the variant string in the ModelResourceLocation.
- *
- * Adapted for 1.12.2: IModel.retexture() is a default method (no IRetexturableModel),
- * bake() uses java.util.function.Function instead of Guava's Function.
+ * Migrated to 1.13.2:
+ * - ICustomModelLoader.loadModel() returns IUnbakedModel
+ * - IModel.bake() signature changed: adds Function<RL, IUnbakedModel> param
+ * - IModel.getTextures() -> IUnbakedModel.getTextures(Function, Set)
+ * - IModel.getDependencies() -> IUnbakedModel.getOverrideLocations()
+ * - RotatedModelWrapper implements IUnbakedModel (extends IModel<IUnbakedModel>)
  */
 public class TintedBlockModelLoader implements ICustomModelLoader {
 
-    /** Set of block model base paths this loader handles (without domain prefix). */
     private final Set<String> handledLogPaths = new HashSet<String>();
     private final Set<String> handledLeafPaths = new HashSet<String>();
     private final Set<String> handledSaplingPaths = new HashSet<String>();
 
-    /**
-     * Maps a block model path to its texture configuration.
-     * Key: path like "blue_acacia_log"
-     * Value: TextureConfig with texture overrides
-     */
     private final Map<String, TextureConfig> configMap = new HashMap<String, TextureConfig>();
 
-    /** Vanilla tree type texture names. */
     private static final Map<String, String[]> VANILLA_TEXTURES = new HashMap<String, String[]>();
     static {
-        // { log_side, log_top, leaves, sapling }
         VANILLA_TEXTURES.put("oak",    new String[]{"minecraft:blocks/log_oak",    "minecraft:blocks/log_oak_top",    "minecraft:blocks/leaves_oak",    "minecraft:blocks/sapling_oak"});
         VANILLA_TEXTURES.put("birch",  new String[]{"minecraft:blocks/log_birch",  "minecraft:blocks/log_birch_top",  "minecraft:blocks/leaves_birch",  "minecraft:blocks/sapling_birch"});
         VANILLA_TEXTURES.put("spruce", new String[]{"minecraft:blocks/log_spruce", "minecraft:blocks/log_spruce_top", "minecraft:blocks/leaves_spruce", "minecraft:blocks/sapling_spruce"});
         VANILLA_TEXTURES.put("acacia", new String[]{"minecraft:blocks/log_acacia", "minecraft:blocks/log_acacia_top", "minecraft:blocks/leaves_acacia", "minecraft:blocks/sapling_acacia"});
     }
 
-    /** Tinted colors: all 7 cosmetic zone colors. */
     private static final String[] TINTED_COLORS = {
         "purple", "white", "yellow", "blue", "green", "orange", "red"
     };
 
-    /** Non-oak vanilla tree types that need tinted blocks. */
     private static final String[] VANILLA_TYPES = { "birch", "spruce", "acacia" };
 
-    /** All tree color names that get dynamically-generated saplings. */
     private static final String[] ALL_TREE_COLORS = {
         "tung", "nether", "glass", "purple", "white", "yellow",
         "blue", "green", "orange", "red"
     };
 
     public TintedBlockModelLoader() {
-        // Tinted vanilla type variants (birch/spruce/acacia x 7 colors): log + leaf + sapling
         for (String color : TINTED_COLORS) {
             for (String type : VANILLA_TYPES) {
                 String[] textures = VANILLA_TEXTURES.get(type);
@@ -95,8 +78,6 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             }
         }
 
-        // ALL saplings (including custom-textured trees) use tinted vanilla
-        // oak sapling texture -- no custom sapling art exists.
         String oakSaplingTex = VANILLA_TEXTURES.get("oak")[3];
         for (String color : ALL_TREE_COLORS) {
             String saplingPath = color + "_sapling";
@@ -122,7 +103,7 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
     }
 
     @Override
-    public IModel loadModel(ResourceLocation modelLocation) throws Exception {
+    public IUnbakedModel loadModel(ResourceLocation modelLocation) throws Exception {
         String path = modelLocation.getPath();
 
         TextureConfig config = configMap.get(path);
@@ -141,11 +122,8 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             } else if ("axis=z".equals(variant)) {
                 rotation = ModelRotation.X90_Y0;
             }
-            // axis=y and axis=none use X0_Y0 (no rotation)
         }
 
-        // Detect item model requests: inventory variant means the item is being
-        // rendered in hand/GUI/ground, not as a placed block.
         boolean isItemModel = false;
         if (modelLocation instanceof ModelResourceLocation) {
             isItemModel = "inventory".equals(((ModelResourceLocation) modelLocation).getVariant());
@@ -163,55 +141,43 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         }
     }
 
-    /**
-     * Loads the tinted_cube_column base model, retextures it with vanilla log textures,
-     * and wraps it with axis rotation if needed.
-     */
-    private IModel loadTintedLogModel(TextureConfig config, final ModelRotation rotation) throws Exception {
+    private IUnbakedModel loadTintedLogModel(TextureConfig config, final ModelRotation rotation) throws Exception {
         ResourceLocation baseModelLoc = new ResourceLocation("bicbiomecraft", "block/tinted_cube_column");
-        IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
+        IUnbakedModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
 
-        // In 1.12.2, IModel.retexture() is a default method
-        IModel retextured = baseModel.retexture(ImmutableMap.of(
+        IUnbakedModel retextured = baseModel.retexture(ImmutableMap.of(
             "side", config.texture1,
             "end", config.texture2
         ));
 
-        // If no rotation needed, return the model directly
         if (rotation == ModelRotation.X0_Y0) {
             return retextured;
         }
 
-        // Wrap with rotation
         return new RotatedModelWrapper(retextured, rotation);
     }
 
-    /**
-     * Loads the block/leaves base model and retextures it with vanilla leaf textures.
-     */
-    private IModel loadTintedLeafModel(TextureConfig config) throws Exception {
+    private IUnbakedModel loadTintedLeafModel(TextureConfig config) throws Exception {
         ResourceLocation baseModelLoc = new ResourceLocation("minecraft", "block/leaves");
-        IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
+        IUnbakedModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
 
         return baseModel.retexture(ImmutableMap.of(
             "all", config.texture1
         ));
     }
 
-    /** Block model for saplings placed in-world: cross shape with tintindex. */
-    private IModel loadTintedSaplingModel(TextureConfig config) throws Exception {
+    private IUnbakedModel loadTintedSaplingModel(TextureConfig config) throws Exception {
         ResourceLocation baseModelLoc = new ResourceLocation("bicbiomecraft", "block/tinted_cross");
-        IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
+        IUnbakedModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
 
         return baseModel.retexture(ImmutableMap.of(
             "cross", config.texture1
         ));
     }
 
-    /** Item model for saplings in inventory: flat sprite like vanilla saplings. */
-    private IModel loadTintedSaplingItemModel(TextureConfig config) throws Exception {
+    private IUnbakedModel loadTintedSaplingItemModel(TextureConfig config) throws Exception {
         ResourceLocation baseModelLoc = new ResourceLocation("builtin/generated");
-        IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
+        IUnbakedModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
 
         return baseModel.retexture(ImmutableMap.of(
             "layer0", config.texture1
@@ -223,10 +189,9 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         return "TintedBlockModelLoader";
     }
 
-    /** Simple config holder for texture parameters. */
     private static final class TextureConfig {
-        final String texture1; // side (log) or all (leaf)
-        final String texture2; // end (log) or null (leaf)
+        final String texture1;
+        final String texture2;
 
         TextureConfig(String texture1, String texture2) {
             this.texture1 = texture1;
@@ -235,33 +200,34 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
     }
 
     /**
-     * Wraps an IModel to override its default state with a specific rotation.
-     * Used to apply axis rotation (X, Z) to log block models without blockstate JSON.
+     * Wraps an IUnbakedModel to override its default state with a specific rotation.
+     * In 1.13.2, implements IUnbakedModel (extends IModel<IUnbakedModel>).
      */
-    private static final class RotatedModelWrapper implements IModel {
-        private final IModel delegate;
+    private static final class RotatedModelWrapper implements IUnbakedModel {
+        private final IUnbakedModel delegate;
         private final ModelRotation rotation;
 
-        RotatedModelWrapper(IModel delegate, ModelRotation rotation) {
+        RotatedModelWrapper(IUnbakedModel delegate, ModelRotation rotation) {
             this.delegate = delegate;
             this.rotation = rotation;
         }
 
         @Override
-        public Collection<ResourceLocation> getDependencies() {
-            return delegate.getDependencies();
+        public Collection<ResourceLocation> getOverrideLocations() {
+            return delegate.getOverrideLocations();
         }
 
         @Override
-        public Collection<ResourceLocation> getTextures() {
-            return delegate.getTextures();
+        public Collection<ResourceLocation> getTextures(Function<ResourceLocation, IUnbakedModel> modelGetter, Set<String> missingTextureErrors) {
+            return delegate.getTextures(modelGetter, missingTextureErrors);
         }
 
         @Override
-        public IBakedModel bake(IModelState state, VertexFormat format,
-                                Function<ResourceLocation, TextureAtlasSprite> bakedTextureGetter) {
+        public IBakedModel bake(Function<ResourceLocation, IUnbakedModel> modelGetter,
+                                Function<ResourceLocation, TextureAtlasSprite> spriteGetter,
+                                IModelState state, boolean uvlock, VertexFormat format) {
             // Bake with our rotation state instead of the delegate's default
-            return delegate.bake(rotation, format, bakedTextureGetter);
+            return delegate.bake(modelGetter, spriteGetter, rotation, uvlock, format);
         }
 
         @Override

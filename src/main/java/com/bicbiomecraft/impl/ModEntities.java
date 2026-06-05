@@ -1,149 +1,121 @@
 package com.bicbiomecraft.impl;
 
+import net.minecraft.entity.EntityType;
 import net.minecraft.util.ResourceLocation;
-// EntityRegistry removed in 1.13.2 -- entities use EntityType.Builder
+import net.minecraftforge.event.RegistryEvent;
+import net.minecraftforge.registries.IForgeRegistry;
 
 /**
- * Registers all mod entities for Forge 1.11.2.
+ * Registers all mod entities for Forge 1.13.2.
  *
  * Consolidated from: 44 individual Entity* classes in the original
  * PoisenFox-1.7.10 source (mobs, turrets, projectiles).
  *
- * Entity IDs are allocated sequentially from {@link #FIRST_ENTITY_ID}.
- * The ordering is stable — do not reorder without updating world saves.
- *
- * Registration pattern (Forge 1.11.2):
- *   // TODO: Migrate to EntityType.Builder.create()
-        // EntityRegistry.registerModEntity now requires a ResourceLocation as the
- *   first parameter (added in 1.11).
+ * Registration pattern (Forge 1.13.2):
+ *   EntityType.Builder.create(Class, World->new Entity(World))
+ *     .tracker(trackingRange, updateFreq, sendVelocity)
+ *     .build(registryName)
+ *   then register via RegistryEvent.Register<EntityType<?>>
  *
  * Natural spawn weights are declared in BiomeDefinitions (monsterSpawns /
  * creatureSpawns lists) and applied by ParameterizedBiome at biome
- * registration time.  Spawn weights follow vanilla conventions:
- *   100 = very common (cow), 10 = uncommon (wolf), 1 = very rare.
- *   min/maxGroupCount controls pack size.
+ * registration time.
  */
 public class ModEntities {
 
-    /** First entity network ID assigned by this mod.
-     *  64 gives a safety margin above vanilla entity IDs. */
-    public static final int FIRST_ENTITY_ID = 64;
+    // -------------------------------------------------------------------------
+    // EntityType fields -- set during registerAll(), referenced by entity
+    // classes for their super() calls.
+    // -------------------------------------------------------------------------
 
-    private static int nextId = FIRST_ENTITY_ID;
+    public static EntityType<EntityTungMonster> TUNG_MONSTER;
+    public static EntityType<EntityTungSoulEater> TUNG_SOUL_EATER;
+    public static EntityType<EntityTungBoss> TUNG_BOSS;
+    public static EntityType<EntityWonderer> WONDERER;
+    public static EntityType<EntityNinja> NINJA;
+    public static EntityType<EntityTungTurret> TUNG_TURRET;
+    public static EntityType<EntityTungFireball> TUNG_FIREBALL;
+    public static EntityType<ParameterizedProjectile> PARAMETERIZED_PROJECTILE;
 
     // -------------------------------------------------------------------------
 
-    public static void registerAll() {
-        registerMobs();
-        registerTurrets();
-        registerProjectiles();
-    }
+    /**
+     * Called from RegistrationHandler on RegistryEvent.Register<EntityType<?>>
+     */
+    public static void registerAll(IForgeRegistry<EntityType<?>> registry) {
+        // --- Hostile mobs ---
+        TUNG_MONSTER = EntityType.Builder
+            .create(EntityTungMonster.class, EntityTungMonster::new)
+            .tracker(64, 3, true)
+            .build("tung_monster");
+        TUNG_MONSTER.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "tung_monster"));
+        EntityTungMonster.TYPE = TUNG_MONSTER;
 
-    // -------------------------------------------------------------------------
-    // Mob entities
-    // -------------------------------------------------------------------------
+        TUNG_SOUL_EATER = EntityType.Builder
+            .create(EntityTungSoulEater.class, EntityTungSoulEater::new)
+            .tracker(64, 3, true)
+            .build("tung_soul_eater");
+        TUNG_SOUL_EATER.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "tung_soul_eater"));
+        EntityTungSoulEater.TYPE = TUNG_SOUL_EATER;
 
-    private static void registerMobs() {
-        // --- Hostile flying mobs ---
-        // TODO: Migrate to EntityType.Builder.create()
-        // EntityRegistry.registerModEntity(
-                new ResourceLocation(BicBiomeCraft.MODID, "tung_monster"),
-                EntityTungMonster.class,
-                "TungMonster",
-                nextId++,
-                BicBiomeCraft.instance,
-                64,   // trackingRange (blocks)
-                3,    // updateFrequency (ticks)
-                true  // sendVelocityUpdates
-        );
-
-        // TODO: Migrate to EntityType.Builder.create()
-        // EntityRegistry.registerModEntity(
-                new ResourceLocation(BicBiomeCraft.MODID, "tung_soul_eater"),
-                EntityTungSoulEater.class,
-                "TungSoulEater",
-                nextId++,
-                BicBiomeCraft.instance,
-                64, 3, true
-        );
-
-        // --- Boss (no spawn — summoned only via LegendaryForbiddenArrow) ---
-        // TODO: Migrate to EntityType.Builder.create()
-        // EntityRegistry.registerModEntity(
-                new ResourceLocation(BicBiomeCraft.MODID, "tung_boss"),
-                EntityTungBoss.class,
-                "TungBoss",
-                nextId++,
-                BicBiomeCraft.instance,
-                160, 3, true
-        );
+        // --- Boss (no natural spawn -- summoned only) ---
+        TUNG_BOSS = EntityType.Builder
+            .create(EntityTungBoss.class, EntityTungBoss::new)
+            .tracker(160, 3, true)
+            .build("tung_boss");
+        TUNG_BOSS.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "tung_boss"));
+        EntityTungBoss.TYPE = TUNG_BOSS;
 
         // --- Disguised hostile ---
-        // TODO: Migrate to EntityType.Builder.create()
-        // EntityRegistry.registerModEntity(
-                new ResourceLocation(BicBiomeCraft.MODID, "wonderer"),
-                EntityWonderer.class,
-                "Wonderer",
-                nextId++,
-                BicBiomeCraft.instance,
-                64, 3, true
-        );
+        WONDERER = EntityType.Builder
+            .create(EntityWonderer.class, EntityWonderer::new)
+            .tracker(64, 3, true)
+            .build("wonderer");
+        WONDERER.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "wonderer"));
+        EntityWonderer.TYPE = WONDERER;
 
         // --- Friendly ---
-        // TODO: Migrate to EntityType.Builder.create()
-        // EntityRegistry.registerModEntity(
-                new ResourceLocation(BicBiomeCraft.MODID, "ninja"),
-                EntityNinja.class,
-                "Ninja",
-                nextId++,
-                BicBiomeCraft.instance,
-                64, 3, true
-        );
-    }
+        NINJA = EntityType.Builder
+            .create(EntityNinja.class, EntityNinja::new)
+            .tracker(64, 3, true)
+            .build("ninja");
+        NINJA.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "ninja"));
+        EntityNinja.TYPE = NINJA;
 
-    // -------------------------------------------------------------------------
-    // Turret entities (one class, 12 definition variants)
-    // -------------------------------------------------------------------------
+        // --- Turret (single type, variant via TurretDefinition NBT) ---
+        TUNG_TURRET = EntityType.Builder
+            .create(EntityTungTurret.class, (world) -> new EntityTungTurret(world, null))
+            .tracker(64, 20, false)
+            .build("tung_turret");
+        TUNG_TURRET.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "tung_turret"));
+        EntityTungTurret.TYPE = TUNG_TURRET;
 
-    private static void registerTurrets() {
-        // Single registration — Forge's classMap is class->ID, so
-        // registering the same class 12 times just overwrites the mapping.
-        // Turret variant is determined by TurretDefinition stored in NBT,
-        // not by separate entity IDs.
-        // TODO: Migrate to EntityType.Builder.create()
-        // EntityRegistry.registerModEntity(
-                new ResourceLocation(BicBiomeCraft.MODID, "tung_turret"),
-                EntityTungTurret.class,
-                "TungTurret",
-                nextId++,
-                BicBiomeCraft.instance,
-                64, 20, false  // low update frequency — turrets are stationary
-        );
-    }
+        // --- Projectiles ---
+        TUNG_FIREBALL = EntityType.Builder
+            .create(EntityTungFireball.class, EntityTungFireball::new)
+            .tracker(64, 10, true)
+            .build("tung_fireball");
+        TUNG_FIREBALL.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "tung_fireball"));
 
-    // -------------------------------------------------------------------------
-    // Projectile entities
-    // -------------------------------------------------------------------------
+        PARAMETERIZED_PROJECTILE = EntityType.Builder
+            .create(ParameterizedProjectile.class, ParameterizedProjectile::new)
+            .tracker(64, 3, true)
+            .build("parameterized_projectile");
+        PARAMETERIZED_PROJECTILE.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "parameterized_projectile"));
+        ParameterizedProjectile.TYPE = PARAMETERIZED_PROJECTILE;
 
-    private static void registerProjectiles() {
-        // TODO: Migrate to EntityType.Builder.create()
-        // EntityRegistry.registerModEntity(
-                new ResourceLocation(BicBiomeCraft.MODID, "tung_fireball"),
-                EntityTungFireball.class,
-                "TungFireball",
-                nextId++,
-                BicBiomeCraft.instance,
-                64, 10, true
+        // Register all
+        registry.registerAll(
+            TUNG_MONSTER,
+            TUNG_SOUL_EATER,
+            TUNG_BOSS,
+            WONDERER,
+            NINJA,
+            TUNG_TURRET,
+            TUNG_FIREBALL,
+            PARAMETERIZED_PROJECTILE
         );
 
-        // TODO: register ParameterizedProjectile for the remaining 14 projectile
-        //   types once that class is implemented:
-        //   // TODO: Migrate to EntityType.Builder.create()
-        // EntityRegistry.registerModEntity(
-        //       new ResourceLocation(BicBiomeCraft.MODID, "parameterized_projectile"),
-        //       ParameterizedProjectile.class,
-        //       "parameterized_projectile", nextId++,
-        //       BicBiomeCraft.instance, 64, 3, true);
+        System.out.println("[BicBiomeCraft] Entity registration complete: 8 entity types.");
     }
-
 }

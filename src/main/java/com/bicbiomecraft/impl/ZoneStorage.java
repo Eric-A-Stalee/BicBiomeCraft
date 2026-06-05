@@ -5,6 +5,7 @@ import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
+import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.world.storage.WorldSavedData;
 import net.minecraft.world.biome.Biome;
 
@@ -19,37 +20,24 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Per-world persistent storage that maps chunk coordinates to ZoneType.
  *
- * This is the core of the flood-fill zone coherence system. When a chunk containing
- * a ParameterizedBiome is first generated, the zone is determined via Voronoi
- * (as an initial seed/suggestion), then flood-filled to all connected chunks of
- * the same biome type. This guarantees that every contiguous region of a biome
- * (e.g., "Tung Jungle") gets exactly ONE zone, regardless of Voronoi cell boundaries.
- *
- * Data is saved to the world's per-world storage via NBT, so zone assignments
- * persist across sessions.
+ * Migrated to 1.13.2:
+ * - readFromNBT -> read(NBTTagCompound)
+ * - writeToNBT -> write(NBTTagCompound)
+ * - getPerWorldStorage -> getMapStorage().func_212426_a()
  */
 public class ZoneStorage extends WorldSavedData {
 
     private static final String DATA_NAME = "bicbiomecraft_zones";
 
-    /** Enable with -Dbicbiome.debug.floodfill=true to log flood-fill timing. */
     private static final boolean DEBUG_FLOODFILL =
             Boolean.getBoolean("bicbiome.debug.floodfill");
 
-    /** Map of packed chunk coordinates to ZoneType. Thread-safe for concurrent
-     *  access from server (terrain gen) and client (render) threads. */
     private final Map<Long, ZoneType> chunkZones = new ConcurrentHashMap<Long, ZoneType>();
 
-    /**
-     * Maximum radius (in chunks) for flood-fill expansion from the seed chunk.
-     * 32 chunks = 512 blocks, plenty for any biome region.
-     */
     private static final int MAX_RADIUS = 32;
 
-    /** ZoneType values cached for ordinal lookup during legacy NBT deserialization. */
     private static final ZoneType[] ZONE_VALUES = ZoneType.values();
 
-    /** Name→ZoneType lookup for name-based NBT deserialization. */
     private static final Map<String, ZoneType> ZONE_BY_NAME = new HashMap<String, ZoneType>();
     static {
         for (ZoneType z : ZONE_VALUES) {
@@ -58,7 +46,7 @@ public class ZoneStorage extends WorldSavedData {
     }
 
     // =========================================================================
-    // Constructors (WorldSavedData requires a String constructor)
+    // Constructors
     // =========================================================================
 
     public ZoneStorage() {
@@ -73,20 +61,14 @@ public class ZoneStorage extends WorldSavedData {
     // Chunk coordinate packing
     // =========================================================================
 
-    /**
-     * Packs two int chunk coordinates into a single long key.
-     * chunkX goes in the upper 32 bits, chunkZ in the lower 32 bits.
-     */
     private static long key(int chunkX, int chunkZ) {
         return ((long) chunkX << 32) | (chunkZ & 0xFFFFFFFFL);
     }
 
-    /** Extracts the chunkX from a packed key. */
     private static int keyX(long key) {
         return (int) (key >> 32);
     }
 
-    /** Extracts the chunkZ from a packed key. */
     private static int keyZ(long key) {
         return (int) (key & 0xFFFFFFFFL);
     }
@@ -95,16 +77,10 @@ public class ZoneStorage extends WorldSavedData {
     // Zone lookup and assignment
     // =========================================================================
 
-    /**
-     * Returns the stored zone for a chunk, or null if not yet assigned.
-     */
     public ZoneType getZone(int chunkX, int chunkZ) {
         return chunkZones.get(key(chunkX, chunkZ));
     }
 
-    /**
-     * Stores a zone assignment for a chunk and marks the data dirty for save.
-     */
     public void setZone(int chunkX, int chunkZ, ZoneType zone) {
         chunkZones.put(key(chunkX, chunkZ), zone);
         markDirty();
@@ -114,56 +90,28 @@ public class ZoneStorage extends WorldSavedData {
     // Public API: get-or-assign with flood-fill
     // =========================================================================
 
-    /**
-     * Returns the zone for a chunk, assigning it via flood-fill if not yet stored.
-     *
-     * Algorithm:
-     * 1. If already stored, return immediately.
-     * 2. Use Voronoi as the initial zone suggestion for the seed chunk.
-     * 3. BFS outward from the seed chunk, assigning the same zone to all connected
-     *    chunks that have the same biome type (ParameterizedBiome with matching archetype).
-     * 4. Stop at chunks with different biome types, non-ParameterizedBiome chunks,
-     *    or when MAX_RADIUS is exceeded.
-     *
-     * @param world     the world (provides biome map and seed)
-     * @param chunkX    chunk X coordinate
-     * @param chunkZ    chunk Z coordinate
-     * @param archetype the BiomeType of the biome at this chunk
-     * @return the assigned ZoneType for this chunk
-     */
     public ZoneType getOrAssignZone(World world, int chunkX, int chunkZ, BiomeType archetype) {
         ZoneType existing = getZone(chunkX, chunkZ);
         if (existing != null) {
             return existing;
         }
 
-        // On the client, don't flood-fill — just return Voronoi as a temporary
-        // placeholder. The server's authoritative zone will arrive via sync packet
-        // and trigger a chunk re-render. Client flood-fill was producing different
-        // results than the server (different biome map state), causing zone desync.
         if (world.isRemote) {
             int blockX = chunkX * 16 + 8;
             int blockZ = chunkZ * 16 + 8;
             return ZoneResolver.getZone(world.getSeed(), blockX, blockZ, archetype);
         }
 
-        // Server: use Voronoi as initial seed, then flood-fill for coherence
         int blockX = chunkX * 16 + 8;
         int blockZ = chunkZ * 16 + 8;
         ZoneType zone = ZoneResolver.getZone(world.getSeed(), blockX, blockZ, archetype);
 
-        // CRITICAL: Store this chunk's zone IMMEDIATELY, before flood-fill.
-        // putIfAbsent ensures first writer wins if two threads race to assign
-        // the same chunk — the second thread sees the existing zone and returns it.
         ZoneType raceWinner = chunkZones.putIfAbsent(key(chunkX, chunkZ), zone);
         if (raceWinner != null) {
             return raceWinner;
         }
         markDirty();
 
-        // Flood-fill: assign this zone to connected neighbor chunks of the same biome.
-        // floodFillZone will skip any chunk that already has a stored zone (including
-        // this seed chunk, which we just stored above).
         if (DEBUG_FLOODFILL) {
             long t0 = System.nanoTime();
             floodFillZone(world, chunkX, chunkZ, zone, archetype);
@@ -185,11 +133,6 @@ public class ZoneStorage extends WorldSavedData {
         return zone;
     }
 
-    /**
-     * BFS flood-fill that assigns a zone to all connected chunks sharing the same
-     * biome archetype. Uses getBiome which reads from the biome map
-     * without triggering terrain generation.
-     */
     private void floodFillZone(World world, int startX, int startZ,
                                ZoneType zone, BiomeType archetype) {
         Queue<Long> queue = new LinkedList<Long>();
@@ -210,11 +153,6 @@ public class ZoneStorage extends WorldSavedData {
                 continue;
             }
 
-            // The seed chunk was pre-stored in getOrAssignZone() before this call.
-            // We still need to propagate FROM it to discover neighbors, so skip
-            // the containsKey guard for it. All other already-stored chunks belong
-            // to a different flood-fill region and must not be overwritten or
-            // propagated through.
             if (current != startKey && chunkZones.containsKey(current)) {
                 continue;
             }
@@ -247,21 +185,20 @@ public class ZoneStorage extends WorldSavedData {
     }
 
     // =========================================================================
-    // NBT serialization (WorldSavedData contract)
+    // NBT serialization (1.13.2: read/write instead of readFromNBT/writeToNBT)
     // =========================================================================
 
     @Override
-    public void readFromNBT(NBTTagCompound nbt) {
+    public void read(NBTTagCompound nbt) {
         chunkZones.clear();
 
         if (!nbt.hasKey("chunkX")) {
-            return; // fresh world, no saved data yet
+            return;
         }
 
         int[] xs = nbt.getIntArray("chunkX");
         int[] zs = nbt.getIntArray("chunkZ");
 
-        // Name-based format (v2): zone names stored as semicolon-delimited string
         if (nbt.hasKey("zoneNames")) {
             String[] names = nbt.getString("zoneNames").split(";", -1);
             int count = Math.min(xs.length, Math.min(zs.length, names.length));
@@ -272,7 +209,6 @@ public class ZoneStorage extends WorldSavedData {
                 }
             }
         } else if (nbt.hasKey("zone")) {
-            // Legacy ordinal-based format (v1): fall back for pre-existing saves
             int[] zones = nbt.getIntArray("zone");
             int count = Math.min(xs.length, Math.min(zs.length, zones.length));
             for (int i = 0; i < count; i++) {
@@ -286,9 +222,7 @@ public class ZoneStorage extends WorldSavedData {
 
     @Override
     @SuppressWarnings("unchecked")
-    public NBTTagCompound writeToNBT(NBTTagCompound nbt) {
-        // Snapshot to array first — ConcurrentHashMap can grow between size()
-        // and iteration, which would cause ArrayIndexOutOfBoundsException.
+    public NBTTagCompound write(NBTTagCompound nbt) {
         Map.Entry<Long, ZoneType>[] entries = chunkZones.entrySet().toArray(new Map.Entry[0]);
         int size = entries.length;
         int[] xs = new int[size];
@@ -310,19 +244,14 @@ public class ZoneStorage extends WorldSavedData {
     }
 
     // =========================================================================
-    // World accessor
+    // World accessor (1.13.2: getMapStorage + func_212426_a)
     // =========================================================================
 
-    /**
-     * Retrieves or creates the ZoneStorage instance for the given world.
-     * Uses perWorldStorage so each dimension gets its own zone map.
-     */
     public static ZoneStorage get(World world) {
-        ZoneStorage data = (ZoneStorage) world.getPerWorldStorage().getOrLoadData(ZoneStorage.class, DATA_NAME);
-        if (data == null) {
-            data = new ZoneStorage(DATA_NAME);
-            world.getPerWorldStorage().setData(DATA_NAME, data);
-        }
-        return data;
+        return world.getMapStorage().func_212426_a(
+            DimensionType.OVERWORLD,
+            ZoneStorage::new,
+            DATA_NAME
+        );
     }
 }

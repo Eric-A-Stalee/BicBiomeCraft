@@ -1,8 +1,10 @@
 package com.bicbiomecraft.impl;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.EntityType;
 import net.minecraft.item.Item;
 import net.minecraft.world.biome.Biome;
+import net.minecraftforge.client.event.ColorHandlerEvent;
 import net.minecraftforge.client.event.ModelRegistryEvent;
 import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.fml.loading.FMLEnvironment;
@@ -40,6 +42,11 @@ public class RegistrationHandler {
         System.out.println("[BicBiomeCraft] Biome registration complete via RegistryEvent.");
     }
 
+    @SubscribeEvent
+    public void registerEntities(RegistryEvent.Register<EntityType<?>> event) {
+        ModEntities.registerAll(event.getRegistry());
+    }
+
     /**
      * Register model resource locations for all blocks and items.
      * ModelRegistryEvent fires after RegistryEvent.Register<Block/Item> but before
@@ -51,6 +58,33 @@ public class RegistrationHandler {
             ClientProxy.registerTintedModelLoader();
             ClientProxy.registerModels();
             System.out.println("[BicBiomeCraft] Model registration complete via ModelRegistryEvent.");
+        }
+    }
+
+    /**
+     * Register block color handlers for tinted tree blocks.
+     * ColorHandlerEvent.Block fires after Minecraft init, providing a valid
+     * BlockColors instance -- avoids the NPE from calling
+     * Minecraft.getInstance().getBlockColors() during FMLClientSetupEvent.
+     */
+    @SubscribeEvent
+    public void registerBlockColors(ColorHandlerEvent.Block event) {
+        if (FMLEnvironment.dist.isClient()) {
+            ClientProxy.registerBlockColors(event.getBlockColors());
+            System.out.println("[BicBiomeCraft] Block color registration complete via ColorHandlerEvent.Block.");
+        }
+    }
+
+    /**
+     * Register item color handlers for tinted tree blocks.
+     * ColorHandlerEvent.Item fires after ColorHandlerEvent.Block, providing
+     * a valid ItemColors instance.
+     */
+    @SubscribeEvent
+    public void registerItemColors(ColorHandlerEvent.Item event) {
+        if (FMLEnvironment.dist.isClient()) {
+            ClientProxy.registerItemColors(event.getItemColors());
+            System.out.println("[BicBiomeCraft] Item color registration complete via ColorHandlerEvent.Item.");
         }
     }
 }
