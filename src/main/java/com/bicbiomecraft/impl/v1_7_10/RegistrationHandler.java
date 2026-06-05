@@ -3,8 +3,11 @@ package com.bicbiomecraft.impl.v1_7_10;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.world.biome.Biome;
+import net.minecraftforge.client.event.ModelRegistryEvent;
 import net.minecraftforge.event.RegistryEvent;
+import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.relauncher.Side;
 
 /**
  * Event-driven registration handler for Forge 1.12.2.
@@ -35,5 +38,19 @@ public class RegistrationHandler {
     public void registerBiomes(RegistryEvent.Register<Biome> event) {
         ModBiomes.registerBiomes(event.getRegistry());
         System.out.println("[BicBiomeCraft] Biome registration complete via RegistryEvent.");
+    }
+
+    /**
+     * Register model resource locations for all blocks and items.
+     * ModelRegistryEvent fires after RegistryEvent.Register<Block/Item> but before
+     * model baking, so all blocks/items are available for model registration.
+     */
+    @SubscribeEvent
+    public void registerModels(ModelRegistryEvent event) {
+        if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
+            ClientProxy.registerTintedModelLoader();
+            ClientProxy.registerModels();
+            System.out.println("[BicBiomeCraft] Model registration complete via ModelRegistryEvent.");
+        }
     }
 }

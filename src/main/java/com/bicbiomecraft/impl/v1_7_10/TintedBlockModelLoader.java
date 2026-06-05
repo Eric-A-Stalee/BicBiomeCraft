@@ -124,7 +124,6 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
     @Override
     public IModel loadModel(ResourceLocation modelLocation) throws Exception {
         String path = modelLocation.getResourcePath();
-        System.out.println("[TintedLoader] loadModel: " + modelLocation);
 
         TextureConfig config = configMap.get(path);
         if (config == null) {
@@ -170,9 +169,7 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
      */
     private IModel loadTintedLogModel(TextureConfig config, final ModelRotation rotation) throws Exception {
         ResourceLocation baseModelLoc = new ResourceLocation("bicbiomecraft", "block/tinted_cube_column");
-        System.out.println("[TintedLoader] loading base log model: " + baseModelLoc);
         IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
-        System.out.println("[TintedLoader] base log model loaded: " + baseModel.getClass().getName());
 
         // In 1.12.2, IModel.retexture() is a default method
         IModel retextured = baseModel.retexture(ImmutableMap.of(
@@ -194,9 +191,7 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
      */
     private IModel loadTintedLeafModel(TextureConfig config) throws Exception {
         ResourceLocation baseModelLoc = new ResourceLocation("minecraft", "block/leaves");
-        System.out.println("[TintedLoader] loading base leaf model: " + baseModelLoc);
         IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
-        System.out.println("[TintedLoader] base leaf model loaded: " + baseModel.getClass().getName());
 
         return baseModel.retexture(ImmutableMap.of(
             "all", config.texture1
@@ -206,9 +201,7 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
     /** Block model for saplings placed in-world: cross shape with tintindex. */
     private IModel loadTintedSaplingModel(TextureConfig config) throws Exception {
         ResourceLocation baseModelLoc = new ResourceLocation("bicbiomecraft", "block/tinted_cross");
-        System.out.println("[TintedLoader] loading base sapling block model: " + baseModelLoc);
         IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
-        System.out.println("[TintedLoader] base sapling block model loaded: " + baseModel.getClass().getName());
 
         return baseModel.retexture(ImmutableMap.of(
             "cross", config.texture1
@@ -218,9 +211,7 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
     /** Item model for saplings in inventory: flat sprite like vanilla saplings. */
     private IModel loadTintedSaplingItemModel(TextureConfig config) throws Exception {
         ResourceLocation baseModelLoc = new ResourceLocation("builtin/generated");
-        System.out.println("[TintedLoader] loading base sapling item model: " + baseModelLoc);
         IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
-        System.out.println("[TintedLoader] base sapling item model loaded: " + baseModel.getClass().getName());
 
         return baseModel.retexture(ImmutableMap.of(
             "layer0", config.texture1

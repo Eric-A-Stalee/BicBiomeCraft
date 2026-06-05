@@ -56,14 +56,11 @@ public class BicBiomeCraft {
         // Register the event-driven registration handler for blocks, items, biomes, entities
         MinecraftForge.EVENT_BUS.register(new RegistrationHandler());
 
-        // Client-side model and renderer registration must happen in preInit,
-        // before model baking. Entity renderers also register here (1.12.2
-        // requires IRenderFactory registration before init).
-        // TintedBlockModelLoader must be registered before model baking
-        // so it can intercept tinted vanilla tree block model requests.
+        // Entity renderers must register during preInit (1.12.2 requires
+        // IRenderFactory registration before init). Model and loader
+        // registration moved to RegistrationHandler.registerModels() which
+        // fires on ModelRegistryEvent -- after blocks/items are registered.
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
-            ClientProxy.registerTintedModelLoader();
-            ClientProxy.registerModels();
             ClientProxy.registerRenderers();
         }
     }
