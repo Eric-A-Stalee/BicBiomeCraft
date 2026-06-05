@@ -1,39 +1,39 @@
 package com.bicbiomecraft.impl;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.projectile.EntityLargeFireball;
-import net.minecraft.init.Items;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.DamageSource;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.projectile.FireballEntity;
 import net.minecraft.world.World;
 
 /**
  * Custom fireball fired by EntityTungBoss.
  *
- * Extends EntityLargeFireball so it reuses vanilla ghast-ball movement,
+ * Extends FireballEntity so it reuses vanilla ghast-ball movement,
  * collision, and rendering.  The only override is a larger explosion radius
  * to make the boss feel threatening.
  *
  * Explosion strength: 3 (matches vanilla ghast = 1, charged creeper = 6).
+ *
+ * Migrated to 1.14.4:
+ * - FireballEntity(World) constructor removed
+ * - Use EntityType-based constructor
  */
-public class EntityTungFireball extends EntityLargeFireball {
+public class EntityTungFireball extends FireballEntity {
 
-    public EntityTungFireball(World world) {
-        super(world);
+    public EntityTungFireball(EntityType<? extends FireballEntity> type, World world) {
+        super(type, world);
     }
 
-    public EntityTungFireball(World world, EntityLivingBase shooter,
+    public EntityTungFireball(World world, LivingEntity shooter,
                               double accelX, double accelY, double accelZ) {
         super(world, shooter, accelX, accelY, accelZ);
         // Boost explosion power over vanilla ghast fireballs.
-        // field_92057_e is the SRG name for explosionPower in 1.7.10
         this.explosionPower = 3;
     }
 
     // -------------------------------------------------------------------------
-    // Nothing else to override — vanilla EntityLargeFireball handles flight,
-    // impact and explosion.  Renderer sees EntityLargeFireball so it renders
+    // Nothing else to override -- vanilla FireballEntity handles flight,
+    // impact and explosion.  Renderer sees FireballEntity so it renders
     // as a ghast fireball unless a custom renderer is registered.
     // -------------------------------------------------------------------------
 }

@@ -1,25 +1,24 @@
 package com.bicbiomecraft.impl;
 
-import net.minecraft.client.renderer.GlStateManager;
+import com.mojang.blaze3d.platform.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.BufferBuilder;
-import net.minecraft.client.renderer.entity.Render;
-import net.minecraft.client.renderer.entity.RenderManager;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererManager;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 /**
  * Renderer for ParameterizedProjectile entities.
- * Migrated to 1.13.2: GlStateManager method renames
- * (translate->translatef, rotate->rotatef, scale->scalef, color->color4f).
+ * Migrated to 1.14.4: EntityRenderer<T> requires single type param.
  */
-public class RenderProjectile extends Render<EntityTungFireball> {
+public class RenderProjectile extends EntityRenderer<EntityTungFireball> {
 
     private static final ResourceLocation DEFAULT_TEXTURE =
         new ResourceLocation("bicbiomecraft", "textures/entity/projectile.png");
 
-    public RenderProjectile(RenderManager manager) {
+    public RenderProjectile(EntityRendererManager manager) {
         super(manager);
     }
 

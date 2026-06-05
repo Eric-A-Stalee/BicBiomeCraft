@@ -7,7 +7,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.client.Minecraft;
-import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
@@ -33,7 +33,7 @@ public class SubBiomeOverlay {
     public void onRenderDebugText(RenderGameOverlayEvent.Text event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameSettings.showDebugInfo && mc.player != null && mc.world != null) {
-            EntityPlayer player = mc.player;
+            PlayerEntity player = mc.player;
             World world = mc.world;
 
             int x = MathHelper.floor(player.posX);

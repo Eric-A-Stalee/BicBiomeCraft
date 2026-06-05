@@ -2,13 +2,13 @@ package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.MaterialDefinition;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemAxe;
+import net.minecraft.item.AxeItem;
 
 /**
  * One axe class for all 8 materials.
  * Migrated to 1.13.2: IItemTier replaces EnumHelper.addToolMaterial().
  */
-public class ParameterizedAxe extends ItemAxe {
+public class ParameterizedAxe extends AxeItem {
 
     private final MaterialDefinition material;
 

@@ -2,37 +2,37 @@ package com.bicbiomecraft.impl;
 
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.ai.*;
+import net.minecraft.entity.ai.goal.*;
 import net.minecraft.entity.monster.*;
-import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.world.World;
 
 /**
  * Ninja -- friendly mob that hunts hostile mobs.
  * Migrated to 1.13.2: EntityType parameter, registerAttributes.
  */
-public class EntityNinja extends EntityMob {
+public class EntityNinja extends MonsterEntity {
 
     public static EntityType<EntityNinja> TYPE;
 
-    public EntityNinja(World world) {
-        super(TYPE, world);
-        this.tasks.addTask(0, new EntityAISwimming(this));
-        this.tasks.addTask(1, new EntityAIAvoidEntity(this, EntityPlayer.class, 6.0F, 1.0D, 1.2D));
-        this.tasks.addTask(2, new EntityAIAttackMelee(this, 1.0D, false));
-        this.tasks.addTask(4, new EntityAIWander(this, 1.0D));
-        this.tasks.addTask(5, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
-        this.tasks.addTask(6, new EntityAILookIdle(this));
-        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityZombie.class, true));
-        this.targetTasks.addTask(2, new EntityAINearestAttackableTarget(this, EntitySkeleton.class, true));
-        this.targetTasks.addTask(3, new EntityAINearestAttackableTarget(this, EntityEnderman.class, true));
-        this.targetTasks.addTask(4, new EntityAINearestAttackableTarget(this, EntityCreeper.class, true));
+    public EntityNinja(EntityType<? extends MonsterEntity> type, World world) {
+        super(type, world);
+        this.goalSelector.addGoal(0, new SwimGoal(this));
+        this.goalSelector.addGoal(1, new AvoidEntityGoal(this, PlayerEntity.class, 6.0F, 1.0D, 1.2D));
+        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0D, false));
+        this.goalSelector.addGoal(4, new WaterAvoidingRandomWalkingGoal(this, 1.0D));
+        this.goalSelector.addGoal(5, new LookAtGoal(this, PlayerEntity.class, 8.0F));
+        this.goalSelector.addGoal(6, new LookRandomlyGoal(this));
+        this.targetSelector.addGoal(1, new NearestAttackableTargetGoal(this, ZombieEntity.class, true));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal(this, SkeletonEntity.class, true));
+        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal(this, EndermanEntity.class, true));
+        this.targetSelector.addGoal(4, new NearestAttackableTargetGoal(this, CreeperEntity.class, true));
 
         net.minecraft.item.Item sword = ModItems.get("tung_sword");
         if (sword != null) {
-            this.setItemStackToSlot(net.minecraft.inventory.EntityEquipmentSlot.MAINHAND, new ItemStack(sword));
+            this.setItemStackToSlot(net.minecraft.inventory.EquipmentSlotType.MAINHAND, new ItemStack(sword));
         }
     }
 
@@ -48,17 +48,17 @@ public class EntityNinja extends EntityMob {
     // TODO: Convert drops to loot table
 
     @Override
-    protected net.minecraft.util.SoundEvent getAmbientSound() { return net.minecraft.init.SoundEvents.ENTITY_GHAST_AMBIENT; }
+    protected net.minecraft.util.SoundEvent getAmbientSound() { return net.minecraft.util.SoundEvents.ENTITY_GHAST_AMBIENT; }
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound(net.minecraft.util.DamageSource src) { return net.minecraft.init.SoundEvents.ENTITY_GHAST_SCREAM; }
+    protected net.minecraft.util.SoundEvent getHurtSound(net.minecraft.util.DamageSource src) { return net.minecraft.util.SoundEvents.ENTITY_GHAST_SCREAM; }
     @Override
-    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.init.SoundEvents.ENTITY_ZOMBIE_DEATH; }
+    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.util.SoundEvents.ENTITY_ZOMBIE_DEATH; }
 
     @Override
-    public boolean canDespawn() { return false; }
+    public boolean canDespawn(double distanceToClosestPlayer) { return false; }
 
     @Override
-    public void writeAdditional(NBTTagCompound tag) { super.writeAdditional(tag); }
+    public void writeAdditional(CompoundNBT tag) { super.writeAdditional(tag); }
     @Override
-    public void readAdditional(NBTTagCompound tag) { super.readAdditional(tag); }
+    public void readAdditional(CompoundNBT tag) { super.readAdditional(tag); }
 }

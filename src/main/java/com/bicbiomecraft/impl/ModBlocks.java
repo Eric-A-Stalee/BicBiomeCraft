@@ -6,7 +6,7 @@ import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
 import net.minecraft.block.Block;
-import net.minecraft.item.ItemBlock;
+import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.registries.IForgeRegistry;
 
@@ -141,11 +141,11 @@ public class ModBlocks {
     }
 
     /**
-     * ItemBlock subclass for mod blocks.
-     * In 1.13.2, ItemBlock requires (Block, Item.Properties).
+     * BlockItem subclass for mod blocks.
+     * In 1.13.2, BlockItem requires (Block, Item.Properties).
      * Display name comes from the block's translation key.
      */
-    public static class NamedItemBlock extends ItemBlock {
+    public static class NamedItemBlock extends BlockItem {
         public NamedItemBlock(Block block) {
             super(block, new net.minecraft.item.Item.Properties().group(net.minecraft.item.ItemGroup.BUILDING_BLOCKS));
         }

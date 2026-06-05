@@ -2,10 +2,10 @@ package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.TreeDefinition;
 import net.minecraft.block.Block;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.init.Blocks;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.EnumFacing;
+import net.minecraft.util.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.IWorld;
 import net.minecraft.world.World;
@@ -19,20 +19,24 @@ import java.util.Set;
 /**
  * One tree generator for all 24 tree variants (6 colors x 4 shapes).
  * Migrated to 1.13.2: extends AbstractTreeFeature<NoFeatureConfig>.
- * setBlockAndNotifyAdequately -> setBlockState(IWorld, BlockPos, IBlockState).
+ * setBlockAndNotifyAdequately -> setBlockState(IWorld, BlockPos, BlockState).
  */
 public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureConfig> {
 
     private final TreeDefinition definition;
 
     public ParameterizedTreeGenerator(TreeDefinition definition) {
-        super(false);
+        super(dynamic -> NoFeatureConfig.NO_FEATURE_CONFIG, false);
         this.definition = definition;
     }
 
     @Override
-    protected boolean place(Set<BlockPos> changedBlocks, IWorld world, Random rand, BlockPos pos) {
-        return generateTree(world, rand, pos);
+    protected boolean place(Set<BlockPos> changedBlocks, net.minecraft.world.gen.IWorldGenerationReader world,
+                             Random rand, BlockPos pos, net.minecraft.util.math.MutableBoundingBox boundingBox) {
+        if (world instanceof IWorld) {
+            return generateTree((IWorld) world, rand, pos);
+        }
+        return false;
     }
 
     /** Legacy entry point for direct generation (from ParameterizedBiome.decorate). */
@@ -115,7 +119,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
                     if (Math.abs(dx) != radius || Math.abs(dz) != radius
                             || rand.nextInt(2) != 0 && yOff != 0) {
                         BlockPos leafPos = new BlockPos(lx, ly, lz);
-                        IBlockState existing = world.getBlockState(leafPos);
+                        BlockState existing = world.getBlockState(leafPos);
                         if (existing.isAir() || existing.isIn(net.minecraft.tags.BlockTags.LEAVES)) {
                             this.setBlockState(world, leafPos, leaf.getDefaultState());
                         }
@@ -126,7 +130,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
 
         for (int i = 0; i < height; i++) {
             BlockPos trunkPos = new BlockPos(x, y + i, z);
-            IBlockState existing = world.getBlockState(trunkPos);
+            BlockState existing = world.getBlockState(trunkPos);
             if (existing.isAir() || existing.isIn(net.minecraft.tags.BlockTags.LEAVES)) {
                 this.setBlockState(world, trunkPos, log.getDefaultState());
 
@@ -267,7 +271,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
             world.getBlockState(soilPos), world, soilPos, new BlockPos(x, y, z));
 
         // Pick a random horizontal direction for the trunk bend
-        EnumFacing bendDir = EnumFacing.Plane.HORIZONTAL.random(rand);
+        Direction bendDir = Direction.Plane.HORIZONTAL.random(rand);
         int bendStart = height - rand.nextInt(4) - 1;
         int bendRemaining = 3 - rand.nextInt(3);
         int trunkX = x;
@@ -283,7 +287,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
                 bendRemaining--;
             }
             BlockPos trunkPos = new BlockPos(trunkX, iy, trunkZ);
-            IBlockState existing = world.getBlockState(trunkPos);
+            BlockState existing = world.getBlockState(trunkPos);
             if (existing.isAir()
                     || existing.isIn(net.minecraft.tags.BlockTags.LEAVES)) {
                 this.setBlockState(world, trunkPos, log.getDefaultState());
@@ -312,7 +316,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
         setLeafIfClear(world, above.north(2), leaf);
 
         // Optional secondary branch in a different direction
-        EnumFacing secondDir = EnumFacing.Plane.HORIZONTAL.random(rand);
+        Direction secondDir = Direction.Plane.HORIZONTAL.random(rand);
         if (secondDir != bendDir) {
             int secondStart = bendStart - rand.nextInt(2) - 1;
             int secondLen = 1 + rand.nextInt(3);
@@ -326,7 +330,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
                     sX += secondDir.getXOffset();
                     sZ += secondDir.getZOffset();
                     BlockPos bp = new BlockPos(sX, iy, sZ);
-                    IBlockState existing = world.getBlockState(bp);
+                    BlockState existing = world.getBlockState(bp);
                     if (existing.isAir()
                             || existing.isIn(net.minecraft.tags.BlockTags.LEAVES)) {
                         this.setBlockState(world, bp, log.getDefaultState());
@@ -378,7 +382,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
             for (int ix = x - radius; ix <= x + radius; ix++) {
                 for (int iz = z - radius; iz <= z + radius; iz++) {
                     if (iy < 0 || iy >= 256) return false;
-                    IBlockState st = world.getBlockState(new BlockPos(ix, iy, iz));
+                    BlockState st = world.getBlockState(new BlockPos(ix, iy, iz));
                     if (!st.isAir()
                             && !st.isIn(net.minecraft.tags.BlockTags.LEAVES)) {
                         return false;
@@ -404,7 +408,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
                     int dz = iz - z;
                     if (Math.abs(dx) != currentRadius || Math.abs(dz) != currentRadius || currentRadius <= 0) {
                         BlockPos leafPos = new BlockPos(ix, iy, iz);
-                        IBlockState existing = world.getBlockState(leafPos);
+                        BlockState existing = world.getBlockState(leafPos);
                         if (existing.getBlock().canBeReplacedByLeaves(existing, world, leafPos)) {
                             this.setBlockState(world, leafPos, leaf.getDefaultState());
                         }
@@ -428,7 +432,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
         int trunkTop = rand.nextInt(3);
         for (int i = 0; i < height - trunkTop; i++) {
             BlockPos trunkPos = new BlockPos(x, y + i, z);
-            IBlockState existing = world.getBlockState(trunkPos);
+            BlockState existing = world.getBlockState(trunkPos);
             if (existing.isAir()
                     || existing.isIn(net.minecraft.tags.BlockTags.LEAVES)) {
                 this.setBlockState(world, trunkPos, log.getDefaultState());
@@ -444,13 +448,13 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
 
     private void placeVineOnTrunk(IWorld world, Random rand, int x, int y, int z) {
         if (rand.nextInt(3) > 0 && world.isAirBlock(new BlockPos(x - 1, y, z)))
-            this.setBlockState(world, new BlockPos(x - 1, y, z), Blocks.VINE.getDefaultState().with(net.minecraft.block.BlockVine.EAST, true));
+            this.setBlockState(world, new BlockPos(x - 1, y, z), Blocks.VINE.getDefaultState().with(net.minecraft.block.VineBlock.EAST, true));
         if (rand.nextInt(3) > 0 && world.isAirBlock(new BlockPos(x + 1, y, z)))
-            this.setBlockState(world, new BlockPos(x + 1, y, z), Blocks.VINE.getDefaultState().with(net.minecraft.block.BlockVine.WEST, true));
+            this.setBlockState(world, new BlockPos(x + 1, y, z), Blocks.VINE.getDefaultState().with(net.minecraft.block.VineBlock.WEST, true));
         if (rand.nextInt(3) > 0 && world.isAirBlock(new BlockPos(x, y, z - 1)))
-            this.setBlockState(world, new BlockPos(x, y, z - 1), Blocks.VINE.getDefaultState().with(net.minecraft.block.BlockVine.SOUTH, true));
+            this.setBlockState(world, new BlockPos(x, y, z - 1), Blocks.VINE.getDefaultState().with(net.minecraft.block.VineBlock.SOUTH, true));
         if (rand.nextInt(3) > 0 && world.isAirBlock(new BlockPos(x, y, z + 1)))
-            this.setBlockState(world, new BlockPos(x, y, z + 1), Blocks.VINE.getDefaultState().with(net.minecraft.block.BlockVine.NORTH, true));
+            this.setBlockState(world, new BlockPos(x, y, z + 1), Blocks.VINE.getDefaultState().with(net.minecraft.block.VineBlock.NORTH, true));
     }
 
     private void placeLeafVines(IWorld world, Random rand, int x, int y, int z, int height) {
@@ -496,7 +500,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
     // -------------------------------------------------------------------------
 
     private boolean isReplaceableBlock(IWorld world, BlockPos pos) {
-        IBlockState state = world.getBlockState(pos);
+        BlockState state = world.getBlockState(pos);
         Block block = state.getBlock();
         return state.isAir() || state.isIn(net.minecraft.tags.BlockTags.LEAVES)
                 || block == Blocks.GLASS || block == Blocks.ICE
@@ -516,12 +520,12 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
             return true;
         }
         return soil.canSustainPlant(world.getBlockState(pos), world, pos,
-                EnumFacing.UP,
+                Direction.UP,
                 (net.minecraftforge.common.IPlantable) Blocks.OAK_SAPLING);
     }
 
     private void setLeafIfClear(IWorld world, BlockPos pos, Block leaf) {
-        IBlockState existing = world.getBlockState(pos);
+        BlockState existing = world.getBlockState(pos);
         if (existing.isAir() || existing.isIn(net.minecraft.tags.BlockTags.LEAVES)) {
             this.setBlockState(world, pos, leaf.getDefaultState());
         }
@@ -549,7 +553,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
             this.baseHeight = definition.minHeight();
         }
 
-        private void setBlockState(IWorld world, BlockPos pos, IBlockState state) {
+        private void setBlockState(IWorld world, BlockPos pos, BlockState state) {
             world.setBlockState(pos, state, 2);
         }
 
@@ -641,7 +645,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
                 for (int ix = x - radius; ix <= x + radius + 1; ix++) {
                     for (int iz = z - radius; iz <= z + radius + 1; iz++) {
                         if (iy < 0 || iy >= 256) return false;
-                        IBlockState st = world.getBlockState(new BlockPos(ix, iy, iz));
+                        BlockState st = world.getBlockState(new BlockPos(ix, iy, iz));
                         if (!st.isAir()
                                 && !st.isIn(net.minecraft.tags.BlockTags.LEAVES)) {
                             return false;
@@ -654,7 +658,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
 
         private void placeHugeTrunkBlock(IWorld world, Random rand, int x, int y, int z) {
             BlockPos pos = new BlockPos(x, y, z);
-            IBlockState existing = world.getBlockState(pos);
+            BlockState existing = world.getBlockState(pos);
             if (!existing.isAir() && !existing.isIn(net.minecraft.tags.BlockTags.LEAVES)) return;
 
             this.setBlockState(world, pos, log.getDefaultState());
@@ -665,13 +669,13 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
                 BlockPos north = new BlockPos(x, y, z - 1);
                 BlockPos south = new BlockPos(x, y, z + 2);
                 if (rand.nextInt(3) > 0 && world.isAirBlock(west))
-                    this.setBlockState(world, west, Blocks.VINE.getDefaultState().with(net.minecraft.block.BlockVine.EAST, true));
+                    this.setBlockState(world, west, Blocks.VINE.getDefaultState().with(net.minecraft.block.VineBlock.EAST, true));
                 if (rand.nextInt(3) > 0 && world.isAirBlock(east))
-                    this.setBlockState(world, east, Blocks.VINE.getDefaultState().with(net.minecraft.block.BlockVine.WEST, true));
+                    this.setBlockState(world, east, Blocks.VINE.getDefaultState().with(net.minecraft.block.VineBlock.WEST, true));
                 if (rand.nextInt(3) > 0 && world.isAirBlock(north))
-                    this.setBlockState(world, north, Blocks.VINE.getDefaultState().with(net.minecraft.block.BlockVine.SOUTH, true));
+                    this.setBlockState(world, north, Blocks.VINE.getDefaultState().with(net.minecraft.block.VineBlock.SOUTH, true));
                 if (rand.nextInt(3) > 0 && world.isAirBlock(south))
-                    this.setBlockState(world, south, Blocks.VINE.getDefaultState().with(net.minecraft.block.BlockVine.NORTH, true));
+                    this.setBlockState(world, south, Blocks.VINE.getDefaultState().with(net.minecraft.block.VineBlock.NORTH, true));
             }
         }
 
@@ -690,7 +694,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
                     if (dx * dx + dz * dz <= r || d1 * d1 + d2 * d2 <= r
                             || dx * dx + d2 * d2 <= r || d1 * d1 + dz * dz <= r) {
                         BlockPos leafPos = new BlockPos(lx, y, lz);
-                        IBlockState existing = world.getBlockState(leafPos);
+                        BlockState existing = world.getBlockState(leafPos);
                         if (existing.isAir() || existing.isIn(net.minecraft.tags.BlockTags.LEAVES)) {
                             this.setBlockState(world, leafPos, leaf.getDefaultState());
                         }
@@ -710,7 +714,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
                     int dz = lz - z;
                     if (dx * dx + dz * dz <= radius * radius + radius) {
                         BlockPos leafPos = new BlockPos(lx, y, lz);
-                        IBlockState existing = world.getBlockState(leafPos);
+                        BlockState existing = world.getBlockState(leafPos);
                         if (existing.isAir() || existing.isIn(net.minecraft.tags.BlockTags.LEAVES)) {
                             this.setBlockState(world, leafPos, leaf.getDefaultState());
                         }

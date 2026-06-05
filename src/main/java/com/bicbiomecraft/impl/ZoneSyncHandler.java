@@ -2,7 +2,7 @@ package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.ZoneType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraftforge.fml.network.NetworkEvent;
 
 import java.util.function.Supplier;
@@ -29,7 +29,7 @@ public class ZoneSyncHandler {
             return;
         }
         ctx.get().enqueueWork(() -> {
-            WorldClient world = Minecraft.getInstance().world;
+            ClientWorld world = Minecraft.getInstance().world;
             if (world != null) {
                 ZoneType zone = values[msg.zoneOrdinal];
                 ZoneStorage storage = ZoneStorage.get(world);
@@ -38,7 +38,7 @@ public class ZoneSyncHandler {
                 if (prev != zone) {
                     int bx = msg.chunkX * 16;
                     int bz = msg.chunkZ * 16;
-                    Minecraft.getInstance().renderGlobal.markBlockRangeForRenderUpdate(
+                    Minecraft.getInstance().worldRenderer.markBlockRangeForRenderUpdate(
                         bx, 0, bz, bx + 15, 255, bz + 15);
                 }
             }

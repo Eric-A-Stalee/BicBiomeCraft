@@ -213,8 +213,8 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         }
 
         @Override
-        public Collection<ResourceLocation> getOverrideLocations() {
-            return delegate.getOverrideLocations();
+        public Collection<ResourceLocation> getDependencies() {
+            return delegate.getDependencies();
         }
 
         @Override
@@ -223,16 +223,13 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         }
 
         @Override
-        public IBakedModel bake(Function<ResourceLocation, IUnbakedModel> modelGetter,
+        @javax.annotation.Nullable
+        public IBakedModel bake(net.minecraft.client.renderer.model.ModelBakery bakery,
                                 Function<ResourceLocation, TextureAtlasSprite> spriteGetter,
-                                IModelState state, boolean uvlock, VertexFormat format) {
+                                net.minecraft.client.renderer.texture.ISprite state,
+                                net.minecraft.client.renderer.vertex.VertexFormat format) {
             // Bake with our rotation state instead of the delegate's default
-            return delegate.bake(modelGetter, spriteGetter, rotation, uvlock, format);
-        }
-
-        @Override
-        public IModelState getDefaultState() {
-            return rotation;
+            return delegate.bake(bakery, spriteGetter, rotation, format);
         }
     }
 }

@@ -1,19 +1,20 @@
 package com.bicbiomecraft.impl;
 
-import net.minecraft.world.World;
 import net.minecraft.world.WorldType;
-import net.minecraft.world.gen.IChunkGenerator;
 
 /**
  * Custom WorldType for BicBiomeCraft.
  *
- * Migrated to 1.13.2:
- * - getChunkGenerator -> createChunkGenerator (via IForgeWorldType)
- * - IChunkGenerator is now generic: IChunkGenerator<?>
+ * Migrated to 1.14.4:
+ * - createChunkGenerator(World) removed from WorldType
+ * - In 1.14.4, WorldType controls chunk generation via
+ *   IForgeWorldType.createChunkGenerator() which returns ChunkGenerator<?>
+ * - For now, we register the WorldType but use vanilla chunk generation.
+ *   BicBiomeCraft biomes provide their own depth/scale values which the
+ *   vanilla OverworldChunkGenerator respects.
  *
- * When a player selects "BicBiomeCraft" as the world type during world creation,
- * this provides our custom BicChunkProvider which enables per-position terrain
- * height variation within a single biome ID.
+ * TODO: Override createChunkGenerator to provide custom BicChunkProvider
+ * once it is reimplemented for the 1.14.4 ChunkGenerator API.
  */
 public class BicWorldType extends WorldType {
 
@@ -21,15 +22,6 @@ public class BicWorldType extends WorldType {
 
     public BicWorldType() {
         super("BicBiomeCraft");
-    }
-
-    /**
-     * Provides our custom chunk generator.
-     * In 1.13.2, this is createChunkGenerator from IForgeWorldType.
-     */
-    @Override
-    public IChunkGenerator<?> createChunkGenerator(World world) {
-        return new BicChunkProvider(world, world.getSeed(), world.getWorldInfo().isMapFeaturesEnabled());
     }
 
     public static void register() {

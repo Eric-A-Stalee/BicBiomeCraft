@@ -6,7 +6,7 @@ import com.bicbiomecraft.data.StaffDefinition;
 import com.bicbiomecraft.data.StaffDefinitions;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemBlock;
+import net.minecraft.item.BlockItem;
 import net.minecraftforge.registries.IForgeRegistry;
 
 import java.util.HashMap;
@@ -46,7 +46,7 @@ public class ModItems {
         if (ModBlocks.oreBlocks != null) {
             for (Block block : ModBlocks.oreBlocks) {
                 if (block != null) {
-                    ItemBlock itemBlock = new ItemBlock(block, new net.minecraft.item.Item.Properties());
+                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
                     itemBlock.setRegistryName(block.getRegistryName());
                     registry.register(itemBlock);
                 }
@@ -56,7 +56,7 @@ public class ModItems {
         if (ModBlocks.logBlocks != null) {
             for (Block block : ModBlocks.logBlocks) {
                 if (block != null) {
-                    ItemBlock itemBlock = new ItemBlock(block, new net.minecraft.item.Item.Properties());
+                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
                     itemBlock.setRegistryName(block.getRegistryName());
                     registry.register(itemBlock);
                 }
@@ -66,7 +66,7 @@ public class ModItems {
         if (ModBlocks.leafBlocks != null) {
             for (Block block : ModBlocks.leafBlocks) {
                 if (block != null) {
-                    ItemBlock itemBlock = new ItemBlock(block, new net.minecraft.item.Item.Properties());
+                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
                     itemBlock.setRegistryName(block.getRegistryName());
                     registry.register(itemBlock);
                 }
@@ -76,7 +76,7 @@ public class ModItems {
         if (ModBlocks.saplingBlocks != null) {
             for (Block block : ModBlocks.saplingBlocks) {
                 if (block != null) {
-                    ItemBlock itemBlock = new ItemBlock(block, new net.minecraft.item.Item.Properties());
+                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
                     itemBlock.setRegistryName(block.getRegistryName());
                     registry.register(itemBlock);
                 }

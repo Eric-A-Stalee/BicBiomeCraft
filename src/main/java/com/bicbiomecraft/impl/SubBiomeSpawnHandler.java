@@ -3,10 +3,10 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.ZoneType;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraft.entity.monster.EntityGhast;
-import net.minecraft.entity.monster.EntityMagmaCube;
-import net.minecraft.entity.monster.EntityPigZombie;
-import net.minecraft.entity.passive.EntityMooshroom;
+import net.minecraft.entity.monster.GhastEntity;
+import net.minecraft.entity.monster.MagmaCubeEntity;
+import net.minecraft.entity.monster.ZombiePigmanEntity;
+import net.minecraft.entity.passive.MooshroomEntity;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
@@ -67,7 +67,7 @@ public class SubBiomeSpawnHandler {
         if (isNetherMob(event.getEntity())) {
             if (!zone.spawnsNetherMobs()) {
                 event.setResult(Event.Result.DENY);
-            } else if (event.getEntity() instanceof EntityGhast && zone == ZoneType.NETHER_HYBRID) {
+            } else if (event.getEntity() instanceof GhastEntity && zone == ZoneType.NETHER_HYBRID) {
                 event.setResult(Event.Result.DENY);
             }
             return;
@@ -76,7 +76,7 @@ public class SubBiomeSpawnHandler {
         // Mooshrooms: only allowed in MUSHROOM and MUSHROOM_HYBRID zones
         // (they are added to the creature spawn list for all zone-variation biomes,
         // but must be filtered here so they don't appear in non-mushroom zones)
-        if (event.getEntity() instanceof EntityMooshroom) {
+        if (event.getEntity() instanceof MooshroomEntity) {
             if (!zone.spawnsMooshrooms()) {
                 event.setResult(Event.Result.DENY);
             }
@@ -90,9 +90,9 @@ public class SubBiomeSpawnHandler {
     }
 
     private static boolean isNetherMob(net.minecraft.entity.Entity entity) {
-        return entity instanceof EntityPigZombie
-            || entity instanceof EntityMagmaCube
-            || entity instanceof EntityGhast;
+        return entity instanceof ZombiePigmanEntity
+            || entity instanceof MagmaCubeEntity
+            || entity instanceof GhastEntity;
     }
 
     /**
@@ -100,10 +100,10 @@ public class SubBiomeSpawnHandler {
      * Used to suppress all hostile spawns in peaceful zones (pure CRYSTAL, MUSHROOM).
      */
     private static boolean isHostileMob(net.minecraft.entity.Entity entity) {
-        return entity instanceof net.minecraft.entity.monster.EntityMob
-            || entity instanceof EntityGhast
-            || entity instanceof EntityMagmaCube
-            || entity instanceof net.minecraft.entity.monster.EntitySlime;
+        return entity instanceof net.minecraft.entity.monster.MonsterEntity
+            || entity instanceof GhastEntity
+            || entity instanceof MagmaCubeEntity
+            || entity instanceof net.minecraft.entity.monster.SlimeEntity;
     }
 
     /**
@@ -126,7 +126,7 @@ public class SubBiomeSpawnHandler {
             return;
         }
 
-        if (!(event.getEntity() instanceof EntityMooshroom)) {
+        if (!(event.getEntity() instanceof MooshroomEntity)) {
             return;
         }
 

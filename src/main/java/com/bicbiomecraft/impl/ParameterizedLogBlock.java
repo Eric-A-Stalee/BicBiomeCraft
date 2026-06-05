@@ -1,12 +1,12 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.TreeDefinition;
-import net.minecraft.block.BlockLog;
+import net.minecraft.block.LogBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.material.MaterialColor;
-import net.minecraft.block.state.IBlockState;
+import net.minecraft.block.BlockState;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
@@ -15,11 +15,11 @@ import net.minecraft.item.ItemStack;
  *
  * Migrated to 1.13.2:
  * - BlockLog now extends BlockRotatedPillar, takes (MaterialColor, Block.Properties)
- * - No more EnumAxis, uses EnumFacing.Axis via AXIS property
+ * - No more EnumAxis, uses Direction.Axis via AXIS property
  * - No more meta/state conversion (no getStateFromMeta/getMetaFromState)
  * - getLocalizedName() removed from Block
  */
-public class ParameterizedLogBlock extends BlockLog {
+public class ParameterizedLogBlock extends LogBlock {
 
     private final TreeDefinition tree;
 
@@ -30,10 +30,8 @@ public class ParameterizedLogBlock extends BlockLog {
         this.tree = tree;
     }
 
-    @Override
-    protected ItemStack getSilkTouchDrop(IBlockState state) {
-        return new ItemStack(Item.getItemFromBlock(this));
-    }
+    // getSilkTouchDrop removed in 1.14.4 -- silk touch drops are handled by loot tables.
+    // Logs naturally drop themselves with silk touch.
 
     /**
      * Returns the tint color for this log block.

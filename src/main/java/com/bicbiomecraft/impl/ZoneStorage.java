@@ -3,9 +3,8 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
-import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.world.World;
-import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.world.storage.WorldSavedData;
 import net.minecraft.world.biome.Biome;
 
@@ -21,8 +20,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * Per-world persistent storage that maps chunk coordinates to ZoneType.
  *
  * Migrated to 1.13.2:
- * - readFromNBT -> read(NBTTagCompound)
- * - writeToNBT -> write(NBTTagCompound)
+ * - readFromNBT -> read(CompoundNBT)
+ * - writeToNBT -> write(CompoundNBT)
  * - getPerWorldStorage -> getMapStorage().func_212426_a()
  */
 public class ZoneStorage extends WorldSavedData {
@@ -189,17 +188,17 @@ public class ZoneStorage extends WorldSavedData {
     // =========================================================================
 
     @Override
-    public void read(NBTTagCompound nbt) {
+    public void read(CompoundNBT nbt) {
         chunkZones.clear();
 
-        if (!nbt.hasKey("chunkX")) {
+        if (!nbt.contains("chunkX")) {
             return;
         }
 
         int[] xs = nbt.getIntArray("chunkX");
         int[] zs = nbt.getIntArray("chunkZ");
 
-        if (nbt.hasKey("zoneNames")) {
+        if (nbt.contains("zoneNames")) {
             String[] names = nbt.getString("zoneNames").split(";", -1);
             int count = Math.min(xs.length, Math.min(zs.length, names.length));
             for (int i = 0; i < count; i++) {
@@ -208,7 +207,7 @@ public class ZoneStorage extends WorldSavedData {
                     chunkZones.put(key(xs[i], zs[i]), zone);
                 }
             }
-        } else if (nbt.hasKey("zone")) {
+        } else if (nbt.contains("zone")) {
             int[] zones = nbt.getIntArray("zone");
             int count = Math.min(xs.length, Math.min(zs.length, zones.length));
             for (int i = 0; i < count; i++) {
@@ -222,7 +221,7 @@ public class ZoneStorage extends WorldSavedData {
 
     @Override
     @SuppressWarnings("unchecked")
-    public NBTTagCompound write(NBTTagCompound nbt) {
+    public CompoundNBT write(CompoundNBT nbt) {
         Map.Entry<Long, ZoneType>[] entries = chunkZones.entrySet().toArray(new Map.Entry[0]);
         int size = entries.length;
         int[] xs = new int[size];
@@ -237,21 +236,32 @@ public class ZoneStorage extends WorldSavedData {
             names.append(entries[i].getValue().name());
         }
 
-        nbt.setIntArray("chunkX", xs);
-        nbt.setIntArray("chunkZ", zs);
-        nbt.setString("zoneNames", names.toString());
+        nbt.putIntArray("chunkX", xs);
+        nbt.putIntArray("chunkZ", zs);
+        nbt.putString("zoneNames", names.toString());
         return nbt;
     }
 
     // =========================================================================
-    // World accessor (1.13.2: getMapStorage + func_212426_a)
+    // World accessor (1.14.4: ServerWorld.getSavedData())
     // =========================================================================
 
     public static ZoneStorage get(World world) {
-        return world.getMapStorage().func_212426_a(
-            DimensionType.OVERWORLD,
-            ZoneStorage::new,
-            DATA_NAME
-        );
+        if (world instanceof net.minecraft.world.server.ServerWorld) {
+            net.minecraft.world.server.ServerWorld serverWorld = (net.minecraft.world.server.ServerWorld) world;
+            return serverWorld.getSavedData().getOrCreate(ZoneStorage::new, DATA_NAME);
+        }
+        // Client-side: use a static fallback instance
+        // (zone data is synced from server via ZoneSyncMessage packets)
+        return getClientInstance();
+    }
+
+    private static ZoneStorage clientInstance;
+
+    private static ZoneStorage getClientInstance() {
+        if (clientInstance == null) {
+            clientInstance = new ZoneStorage();
+        }
+        return clientInstance;
     }
 }

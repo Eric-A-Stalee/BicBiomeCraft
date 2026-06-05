@@ -6,9 +6,9 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.block.Block;
 import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
-import net.minecraft.block.state.IBlockState;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.Particles;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.particles.ParticleTypes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.BlockRenderLayer;
@@ -16,7 +16,7 @@ import net.minecraft.util.IItemProvider;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockReader;
 import net.minecraft.world.IWorld;
-import net.minecraft.world.IWorldReaderBase;
+import net.minecraft.world.IWorldReader;
 import net.minecraft.world.World;
 import net.minecraftforge.common.IShearable;
 
@@ -33,8 +33,8 @@ import java.util.Random;
  * - randomDisplayTick -> animateTick
  * - updateTick -> tick
  * - getItemDropped returns IItemProvider
- * - quantityDropped signature: (IBlockState, Random)
- * - setBlockToAir -> world.removeBlock(pos)
+ * - quantityDropped signature: (BlockState, Random)
+ * - setBlockToAir -> world.removeBlock(pos, false)
  * - dropBlockAsItemWithChance signature changed
  * - isLeaves/canSustainLeaves replaced by tag checks (BlockTags.LOGS/LEAVES)
  * - IShearable.onSheared takes IWorld instead of IBlockReader
@@ -51,7 +51,7 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
         super(Block.Properties.create(Material.LEAVES)
             .hardnessAndResistance(0.2F)
             .sound(SoundType.PLANT)
-            .needsRandomTick());
+            .tickRandomly());
         this.tree = tree;
     }
 
@@ -100,7 +100,7 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     // -------------------------------------------------------------------------
 
     @Override
-    public void tick(IBlockState state, World world, BlockPos pos, Random rand) {
+    public void tick(BlockState state, World world, BlockPos pos, Random rand) {
         if (world.isRemote) return;
 
         int x = pos.getX();
@@ -128,7 +128,7 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
             for (int dy = -reach; dy <= reach; dy++) {
                 for (int dz = -reach; dz <= reach; dz++) {
                     BlockPos checkPos = new BlockPos(x + dx, y + dy, z + dz);
-                    IBlockState checkState = world.getBlockState(checkPos);
+                    BlockState checkState = world.getBlockState(checkPos);
                     Block b = checkState.getBlock();
                     int idx = (dx + half) * area + (dy + half) * width + (dz + half);
                     // In 1.13.2, use tag checks instead of canSustainLeaves/isLeaves
@@ -145,8 +145,8 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
         }
 
         if (!hasLog) {
-            dropBlockAsItemWithChance(state, world, pos, 1.0F, 0);
-            world.removeBlock(pos);
+            spawnDrops(state, world, pos);
+            world.removeBlock(pos, false);
             return;
         }
 
@@ -170,8 +170,8 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
 
         int centerVal = leafDecayCache[half * area + half * width + half];
         if (centerVal < 0) {
-            dropBlockAsItemWithChance(state, world, pos, 1.0F, 0);
-            world.removeBlock(pos);
+            spawnDrops(state, world, pos);
+            world.removeBlock(pos, false);
         }
     }
 
@@ -184,19 +184,9 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     }
 
     // -------------------------------------------------------------------------
-    // Drop behaviour (1.13.2: getItemDropped returns IItemProvider)
+    // Drop behaviour -- in 1.14.4, drops are handled by loot tables.
+    // TODO: Create loot table JSON for leaf drops (sapling + rare apple).
     // -------------------------------------------------------------------------
-
-    @Override
-    public IItemProvider getItemDropped(IBlockState state, World world, BlockPos pos, int fortune) {
-        Block sapling = ModBlocks.get(tree.saplingId());
-        return sapling != null ? sapling : this;
-    }
-
-    @Override
-    public int quantityDropped(IBlockState state, Random rand) {
-        return rand.nextInt(20) == 0 ? 1 : 0;
-    }
 
     // -------------------------------------------------------------------------
     // Visual -- drip particles (1.13.2: animateTick replaces randomDisplayTick)
@@ -204,25 +194,25 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
 
     @Override
     @OnlyIn(Dist.CLIENT)
-    public void animateTick(IBlockState state, World world, BlockPos pos, Random rand) {
+    public void animateTick(BlockState state, World world, BlockPos pos, Random rand) {
         int x = pos.getX();
         int y = pos.getY();
         int z = pos.getZ();
         if (world.isRaining()
                 && !world.getBlockState(pos.down()).getMaterial().isSolid()
                 && rand.nextInt(15) == 1) {
-            world.addParticle(Particles.DRIPPING_WATER, false,
+            world.addParticle(ParticleTypes.DRIPPING_WATER, false,
                     x + rand.nextFloat(), y - 0.05D, z + rand.nextFloat(),
                     0.0D, 0.0D, 0.0D);
         }
         if (tree.id().contains("nether")) {
             if (rand.nextInt(4) == 0) {
-                world.addParticle(Particles.FLAME, false,
+                world.addParticle(ParticleTypes.FLAME, false,
                         x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
                         0.0D, 0.0D, 0.0D);
             }
             if (rand.nextInt(4) == 0) {
-                world.addParticle(Particles.SMOKE, false,
+                world.addParticle(ParticleTypes.SMOKE, false,
                         x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
                         0.0D, 0.0D, 0.0D);
             }

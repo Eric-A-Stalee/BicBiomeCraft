@@ -1,8 +1,8 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.MaterialDefinition;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.util.SoundEvents;
+import net.minecraft.inventory.EquipmentSlotType;
 import net.minecraft.item.IArmorMaterial;
 import net.minecraft.item.crafting.Ingredient;
 import net.minecraft.util.SoundEvent;
@@ -23,13 +23,13 @@ public class BicArmorMaterial implements IArmorMaterial {
     }
 
     @Override
-    public int getDurability(EntityEquipmentSlot slot) {
+    public int getDurability(EquipmentSlotType slot) {
         MaterialDefinition.ArmorStats stats = material.armorStats();
         return DURABILITY_BY_SLOT[slot.getIndex()] * (stats.durability() / 15);
     }
 
     @Override
-    public int getDamageReductionAmount(EntityEquipmentSlot slot) {
+    public int getDamageReductionAmount(EquipmentSlotType slot) {
         MaterialDefinition.ArmorStats stats = material.armorStats();
         switch (slot) {
             case FEET:  return stats.boots();

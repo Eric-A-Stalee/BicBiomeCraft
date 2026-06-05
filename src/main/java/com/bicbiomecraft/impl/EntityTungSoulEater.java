@@ -1,14 +1,14 @@
 package com.bicbiomecraft.impl;
 
-import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.ai.*;
-import net.minecraft.entity.monster.EntityMob;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.projectile.EntityLargeFireball;
-import net.minecraft.init.Items;
-import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.entity.ai.goal.*;
+import net.minecraft.entity.monster.MonsterEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.projectile.FireballEntity;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
@@ -20,7 +20,7 @@ import net.minecraft.world.World;
  * Tung Soul Eater -- flying hostile that shoots ghast-style fireballs.
  * Migrated to 1.13.2: EntityType parameter, registerAttributes.
  */
-public class EntityTungSoulEater extends EntityMob {
+public class EntityTungSoulEater extends MonsterEntity {
 
     public static EntityType<EntityTungSoulEater> TYPE;
 
@@ -32,10 +32,10 @@ public class EntityTungSoulEater extends EntityMob {
     private double targetX, targetY, targetZ;
     private int waypointChangeTicks = 0;
 
-    public EntityTungSoulEater(World world) {
-        super(TYPE, world);
-        this.isImmuneToFire = true;
-        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, true));
+    public EntityTungSoulEater(EntityType<? extends MonsterEntity> type, World world) {
+        super(type, world);
+        // isImmuneToFire is now set in EntityType.Builder
+        this.targetSelector.addGoal(1, new NearestAttackableTargetGoal(this, PlayerEntity.class, true));
     }
 
     @Override
@@ -70,15 +70,11 @@ public class EntityTungSoulEater extends EntityMob {
         double dz = targetZ - this.posZ;
         double dist = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist > 1.0D) {
-            this.motionX += (dx / dist) * 0.1D;
-            this.motionY += (dy / dist) * 0.1D;
-            this.motionZ += (dz / dist) * 0.1D;
+            this.setMotion(this.getMotion().add((dx / dist) * 0.1D, (dy / dist) * 0.1D, (dz / dist) * 0.1D));
         }
-        this.motionX *= 0.8D;
-        this.motionY *= 0.8D;
-        this.motionZ *= 0.8D;
+        this.setMotion(this.getMotion().scale(0.8D));
 
-        EntityLivingBase target = this.getAttackTarget();
+        LivingEntity target = this.getAttackTarget();
         if (target == null) {
             target = this.world.getClosestPlayer(this.posX, this.posY, this.posZ, 64.0D, null);
         }
@@ -101,22 +97,23 @@ public class EntityTungSoulEater extends EntityMob {
     }
 
     @Override
-    public void travel(float strafe, float vertical, float forward) {
+    public void travel(net.minecraft.util.math.Vec3d travelVec) {
         this.fallDistance = 0.0F;
-        this.move(net.minecraft.entity.MoverType.SELF, this.motionX, this.motionY, this.motionZ);
+        this.move(net.minecraft.entity.MoverType.SELF, this.getMotion());
     }
 
-    private void fireAtTarget(EntityLivingBase target) {
+    private void fireAtTarget(LivingEntity target) {
         double dx = target.posX - this.posX;
-        double dy = target.getBoundingBox().minY + (double)(target.height / 2.0F) - (this.posY + (double)(this.height / 2.0F));
+        double dy = target.getBoundingBox().minY + (double)(target.getHeight() / 2.0F) - (this.posY + (double)(this.getHeight() / 2.0F));
         double dz = target.posZ - this.posZ;
         double speed = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
-        EntityLargeFireball fireball = new EntityLargeFireball(this.world, this, dx / speed, dy / speed, dz / speed);
-        fireball.posX = this.posX + (dx / speed);
-        fireball.posY = this.posY + (double)(this.height / 2.0F) + 1.0D;
-        fireball.posZ = this.posZ + (dz / speed);
-        this.world.spawnEntity(fireball);
-        this.playSound(net.minecraft.init.SoundEvents.ENTITY_GHAST_SHOOT, 1.0F, this.rand.nextFloat() * 0.2F + 0.85F);
+        FireballEntity fireball = new FireballEntity(this.world, this, dx / speed, dy / speed, dz / speed);
+        fireball.setPosition(
+            this.posX + (dx / speed),
+            this.posY + (double)(this.getHeight() / 2.0F) + 1.0D,
+            this.posZ + (dz / speed));
+        this.world.addEntity(fireball);
+        this.playSound(net.minecraft.util.SoundEvents.ENTITY_GHAST_SHOOT, 1.0F, this.rand.nextFloat() * 0.2F + 0.85F);
     }
 
     private void setChargeState(boolean charging) {
@@ -130,11 +127,11 @@ public class EntityTungSoulEater extends EntityMob {
     // TODO: Convert drops to loot table
 
     @Override
-    protected net.minecraft.util.SoundEvent getAmbientSound() { return net.minecraft.init.SoundEvents.ENTITY_GHAST_AMBIENT; }
+    protected net.minecraft.util.SoundEvent getAmbientSound() { return net.minecraft.util.SoundEvents.ENTITY_GHAST_AMBIENT; }
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound(DamageSource src) { return net.minecraft.init.SoundEvents.ENTITY_GHAST_SCREAM; }
+    protected net.minecraft.util.SoundEvent getHurtSound(DamageSource src) { return net.minecraft.util.SoundEvents.ENTITY_GHAST_SCREAM; }
     @Override
-    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.init.SoundEvents.ENTITY_GHAST_DEATH; }
+    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.util.SoundEvents.ENTITY_GHAST_DEATH; }
     @Override
     protected float getSoundVolume() { return 5.0F; }
 
@@ -145,17 +142,17 @@ public class EntityTungSoulEater extends EntityMob {
     }
 
     @Override
-    public boolean canDespawn() { return true; }
+    public boolean canDespawn(double distanceToClosestPlayer) { return true; }
 
     @Override
-    public void writeAdditional(NBTTagCompound tag) {
+    public void writeAdditional(CompoundNBT tag) {
         super.writeAdditional(tag);
-        tag.setInt("AttackTimer", this.attackTimer);
-        tag.setInt("AttackCooldown", this.attackCooldown);
+        tag.putInt("AttackTimer", this.attackTimer);
+        tag.putInt("AttackCooldown", this.attackCooldown);
     }
 
     @Override
-    public void readAdditional(NBTTagCompound tag) {
+    public void readAdditional(CompoundNBT tag) {
         super.readAdditional(tag);
         this.attackTimer = tag.getInt("AttackTimer");
         this.attackCooldown = tag.getInt("AttackCooldown");

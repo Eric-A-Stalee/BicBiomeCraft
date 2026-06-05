@@ -2,18 +2,18 @@ package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.StaffDefinition;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Enchantments;
-import net.minecraft.init.Items;
-import net.minecraft.init.SoundEvents;
-import net.minecraft.item.EnumAction;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.item.Items;
+import net.minecraft.util.SoundEvents;
+import net.minecraft.item.UseAction;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemGroup;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ActionResult;
-import net.minecraft.util.EnumActionResult;
-import net.minecraft.util.EnumHand;
+import net.minecraft.util.ActionResultType;
+import net.minecraft.util.Hand;
 import net.minecraft.util.SoundCategory;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
@@ -62,13 +62,13 @@ public class ParameterizedStaff extends Item {
     }
 
     @Override
-    public EnumAction getUseAction(ItemStack stack) {
-        return EnumAction.BOW;
+    public UseAction getUseAction(ItemStack stack) {
+        return UseAction.BOW;
     }
 
     @Override
     public ActionResult<ItemStack> onItemRightClick(World world,
-                                                     EntityPlayer player, EnumHand hand) {
+                                                     PlayerEntity player, Hand hand) {
         ItemStack stack = player.getHeldItem(hand);
         boolean hasAmmo = player.isCreative()
                 || player.inventory.hasItemStack(new ItemStack(Items.COAL));
@@ -81,16 +81,16 @@ public class ParameterizedStaff extends Item {
 
         if (hasAmmo) {
             player.setActiveHand(hand);
-            return new ActionResult<ItemStack>(EnumActionResult.SUCCESS, stack);
+            return new ActionResult<ItemStack>(ActionResultType.SUCCESS, stack);
         }
-        return new ActionResult<ItemStack>(EnumActionResult.FAIL, stack);
+        return new ActionResult<ItemStack>(ActionResultType.FAIL, stack);
     }
 
     @Override
     public void onPlayerStoppedUsing(ItemStack stack, World world,
-                                      EntityLivingBase entityLiving, int timeLeft) {
-        if (!(entityLiving instanceof EntityPlayer)) return;
-        EntityPlayer player = (EntityPlayer) entityLiving;
+                                      LivingEntity entityLiving, int timeLeft) {
+        if (!(entityLiving instanceof PlayerEntity)) return;
+        PlayerEntity player = (PlayerEntity) entityLiving;
 
         int chargeTime = this.getUseDuration(stack) - timeLeft;
 
@@ -145,14 +145,14 @@ public class ParameterizedStaff extends Item {
             if (EnchantmentHelper.getEnchantmentLevel(Enchantments.FLAME, stack) > 0) {
                 arrow.setFire(100);
             }
-            world.spawnEntity(arrow);
+            world.addEntity(arrow);
         }
 
-        stack.damageItem(1, player);
+        stack.damageItem(1, player, (p) -> p.sendBreakAnimation(net.minecraft.util.Hand.MAIN_HAND));
         world.playSound(null, player.posX, player.posY, player.posZ,
                 SoundEvents.ENTITY_ARROW_SHOOT,
                 SoundCategory.PLAYERS, 1.0F,
-                1.0F / (random.nextFloat() * 0.4F + 1.2F) + charge * 0.5F);
+                1.0F / (new java.util.Random().nextFloat() * 0.4F + 1.2F) + charge * 0.5F);
 
         if (!infiniteAmmo) {
             // Consume one coal from inventory

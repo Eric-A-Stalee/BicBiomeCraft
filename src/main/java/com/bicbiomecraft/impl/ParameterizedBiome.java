@@ -17,12 +17,12 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraft.block.Block;
-import net.minecraft.entity.monster.EntityBlaze;
-import net.minecraft.entity.monster.EntityGhast;
-import net.minecraft.entity.monster.EntityMagmaCube;
-import net.minecraft.entity.monster.EntityPigZombie;
-import net.minecraft.entity.passive.EntityMooshroom;
-import net.minecraft.init.Blocks;
+import net.minecraft.entity.monster.BlazeEntity;
+import net.minecraft.entity.monster.GhastEntity;
+import net.minecraft.entity.monster.MagmaCubeEntity;
+import net.minecraft.entity.monster.ZombiePigmanEntity;
+import net.minecraft.entity.passive.MooshroomEntity;
+import net.minecraft.block.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.biome.Biome;
@@ -97,9 +97,9 @@ public class ParameterizedBiome extends Biome {
      * Build a BiomeBuilder for the 1.13.2 Biome constructor.
      * Replaces BiomeProperties which was removed in 1.13.
      */
-    private static Biome.BiomeBuilder buildProperties(BiomeDefinition definition, TerrainProfile profile) {
-        Biome.BiomeBuilder builder = new Biome.BiomeBuilder()
-            .surfaceBuilder(new net.minecraft.world.gen.surfacebuilders.CompositeSurfaceBuilder<>(DEFAULT_SURFACE_BUILDER, GRASS_DIRT_GRAVEL_SURFACE))
+    private static Biome.Builder buildProperties(BiomeDefinition definition, TerrainProfile profile) {
+        Biome.Builder builder = new Biome.Builder()
+            .surfaceBuilder(net.minecraft.world.gen.surfacebuilders.SurfaceBuilder.DEFAULT, net.minecraft.world.gen.surfacebuilders.SurfaceBuilder.GRASS_DIRT_GRAVEL_CONFIG)
             .depth(profile.baseHeight())
             .scale(profile.heightVariation())
             .temperature(definition.temperature())
@@ -188,9 +188,9 @@ public class ParameterizedBiome extends Biome {
         // TODO 1.13.2: this.decorator.cactiPerChunk       = definition.cactiPerChunk();
 
         // TODO 1.13.2: Spawn list registration needs EntityType<?> instead of Class.
-        // In 1.13.2, SpawnListEntry uses EntityType<? extends EntityLiving> not Class.
+        // In 1.13.2, SpawnListEntry uses EntityType<? extends MobEntity> not Class.
         // Spawn lists: spawnableMonsterList/spawnableCreatureList/spawnableWaterCreatureList
-        // are no longer directly accessible. Use Biome.getSpawns(EnumCreatureType) which
+        // are no longer directly accessible. Use Biome.getSpawns(EntityClassification) which
         // returns an immutable list. Spawns should be configured in the BiomeBuilder or
         // via addSpawn() during biome construction.
     }
@@ -238,8 +238,8 @@ public class ParameterizedBiome extends Biome {
 
         // TODO 1.13.2: topBlock/fillerBlock removed. Surface replacement disabled.
         // Save original surface blocks
-        // net.minecraft.block.state.IBlockState originalTop = this.topBlock;
-        // net.minecraft.block.state.IBlockState originalFiller = this.fillerBlock;
+        // net.minecraft.block.BlockState originalTop = this.topBlock;
+        // net.minecraft.block.BlockState originalFiller = this.fillerBlock;
 
         // Determine surface blocks using the flood-fill stored zone as primary.
         // Only apply blend if the Voronoi-detected secondary zone actually exists
@@ -1149,7 +1149,8 @@ public class ParameterizedBiome extends Biome {
         int scatterAttempts = isPure ? 32 : 10;
 
         // Giant mushroom generation
-        BigBrownMushroomFeature bigMushroomGen = new BigBrownMushroomFeature();
+        // BigBrownMushroomFeature constructor changed in 1.14.4
+        // BigBrownMushroomFeature bigMushroomGen = new BigBrownMushroomFeature();
         for (int attempt = 0; attempt < giantAttempts; attempt++) {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
@@ -1160,7 +1161,7 @@ public class ParameterizedBiome extends Biome {
             }
 
             int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
-            bigMushroomGen.func_212245_a(world, null, random, new BlockPos(x, y, z), new NoFeatureConfig());
+            // bigMushroomGen.place(world, null, random, new BlockPos(x, y, z), NoFeatureConfig.NO_FEATURE_CONFIG);
         }
 
         // Scatter small mushroom blocks on the surface
@@ -1277,10 +1278,10 @@ public class ParameterizedBiome extends Biome {
     @SuppressWarnings("unchecked")
     private static final Map<String, Class> ENTITY_CLASSES = new HashMap<String, Class>();
     static {
-        ENTITY_CLASSES.put("minecraft:zombie_pigman", EntityPigZombie.class);
-        ENTITY_CLASSES.put("minecraft:ghast",         EntityGhast.class);
-        ENTITY_CLASSES.put("minecraft:blaze",         EntityBlaze.class);
-        ENTITY_CLASSES.put("minecraft:magma_cube",    EntityMagmaCube.class);
+        ENTITY_CLASSES.put("minecraft:zombie_pigman", ZombiePigmanEntity.class);
+        ENTITY_CLASSES.put("minecraft:ghast",         GhastEntity.class);
+        ENTITY_CLASSES.put("minecraft:blaze",         BlazeEntity.class);
+        ENTITY_CLASSES.put("minecraft:magma_cube",    MagmaCubeEntity.class);
         ENTITY_CLASSES.put("bicbiome:tung_monster",   EntityTungMonster.class);
         ENTITY_CLASSES.put("bicbiome:tung_soul_eater",EntityTungSoulEater.class);
         ENTITY_CLASSES.put("bicbiome:wonderer",       EntityWonderer.class);

@@ -2,13 +2,13 @@ package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.TurretDefinition;
 import com.bicbiomecraft.data.TurretDefinitions;
-import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.monster.EntityMob;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.projectile.EntityArrow;
-import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.entity.monster.MonsterEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.projectile.AbstractArrowEntity;
+import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 
@@ -18,20 +18,21 @@ import java.util.List;
  * Parameterized turret entity.
  * Migrated to 1.13.2: EntityType parameter, registerAttributes.
  */
-public class EntityTungTurret extends EntityMob {
+public class EntityTungTurret extends MonsterEntity {
 
     public static EntityType<EntityTungTurret> TYPE;
 
     private TurretDefinition definition;
     private int fireCooldown = 0;
 
-    public EntityTungTurret(World world, TurretDefinition definition) {
-        super(TYPE, world);
-        this.definition = definition;
+    public EntityTungTurret(EntityType<? extends MonsterEntity> type, World world) {
+        super(type, world);
+        this.definition = TurretDefinitions.NORMAL_T1;
     }
 
-    public EntityTungTurret(World world) {
-        this(world, TurretDefinitions.NORMAL_T1);
+    public EntityTungTurret(World world, TurretDefinition definition) {
+        super(TYPE, world);
+        this.definition = definition != null ? definition : TurretDefinitions.NORMAL_T1;
     }
 
     @Override
@@ -49,7 +50,7 @@ public class EntityTungTurret extends EntityMob {
         if (this.world.isRemote) return;
         if (fireCooldown > 0) { fireCooldown--; return; }
 
-        EntityLivingBase target = findNearestHostile();
+        LivingEntity target = findNearestHostile();
         if (target == null) return;
 
         double dx = target.posX - this.posX;
@@ -63,17 +64,17 @@ public class EntityTungTurret extends EntityMob {
     }
 
     @SuppressWarnings("unchecked")
-    private EntityLivingBase findNearestHostile() {
+    private LivingEntity findNearestHostile() {
         double range = definition.targetRange();
-        List<EntityLivingBase> candidates = this.world.getEntitiesWithinAABB(
-                EntityLivingBase.class,
+        List<LivingEntity> candidates = this.world.getEntitiesWithinAABB(
+                LivingEntity.class,
                 this.getBoundingBox().grow(range, range, range));
 
-        EntityLivingBase nearest = null;
+        LivingEntity nearest = null;
         double nearestDist = Double.MAX_VALUE;
-        for (EntityLivingBase entity : candidates) {
-            if (entity == this || entity instanceof EntityPlayer || entity instanceof EntityTungTurret || entity instanceof EntityNinja) continue;
-            if (!(entity instanceof net.minecraft.entity.monster.EntityMob)) continue;
+        for (LivingEntity entity : candidates) {
+            if (entity == this || entity instanceof PlayerEntity || entity instanceof EntityTungTurret || entity instanceof EntityNinja) continue;
+            if (!(entity instanceof net.minecraft.entity.monster.MonsterEntity)) continue;
             if (!entity.isAlive()) continue;
             if (!this.getEntitySenses().canSee(entity)) continue;
             double dist = this.getDistanceSq(entity);
@@ -82,40 +83,37 @@ public class EntityTungTurret extends EntityMob {
         return nearest;
     }
 
-    private void fireAt(EntityLivingBase target, double dx, double dy, double dz) {
-        EntityArrow arrow = new net.minecraft.entity.projectile.EntityTippedArrow(this.world);
-        arrow.setPosition(this.posX, this.posY + this.getEyeHeight(), this.posZ);
+    private void fireAt(LivingEntity target, double dx, double dy, double dz) {
+        net.minecraft.entity.projectile.ArrowEntity arrow = new net.minecraft.entity.projectile.ArrowEntity(this.world, this);
         double speed = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
-        arrow.motionX = (dx / speed) * 1.6D;
-        arrow.motionY = (dy / speed) * 1.6D + 0.2D;
-        arrow.motionZ = (dz / speed) * 1.6D;
+        arrow.setMotion((dx / speed) * 1.6D, (dy / speed) * 1.6D + 0.2D, (dz / speed) * 1.6D);
         if (definition.type() == TurretDefinition.TurretType.FIRE) arrow.setFire(100);
-        this.world.spawnEntity(arrow);
-        this.playSound(net.minecraft.init.SoundEvents.ENTITY_ARROW_SHOOT, 1.0F, 1.0F / (this.rand.nextFloat() * 0.4F + 0.8F));
+        this.world.addEntity(arrow);
+        this.playSound(net.minecraft.util.SoundEvents.ENTITY_ARROW_SHOOT, 1.0F, 1.0F / (this.rand.nextFloat() * 0.4F + 0.8F));
     }
 
     @Override
     protected net.minecraft.util.SoundEvent getAmbientSound() { return null; }
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound(net.minecraft.util.DamageSource src) { return net.minecraft.init.SoundEvents.UI_BUTTON_CLICK; }
+    protected net.minecraft.util.SoundEvent getHurtSound(net.minecraft.util.DamageSource src) { return net.minecraft.util.SoundEvents.UI_BUTTON_CLICK; }
     @Override
-    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.init.SoundEvents.ENTITY_ITEM_BREAK; }
+    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.util.SoundEvents.ENTITY_ITEM_BREAK; }
 
     @Override
-    public boolean canDespawn() { return false; }
+    public boolean canDespawn(double distanceToClosestPlayer) { return false; }
 
     @Override
-    public void writeAdditional(NBTTagCompound tag) {
+    public void writeAdditional(CompoundNBT tag) {
         super.writeAdditional(tag);
-        tag.setString("TurretDefId", definition.id());
-        tag.setInt("FireCooldown", fireCooldown);
+        tag.putString("TurretDefId", definition.id());
+        tag.putInt("FireCooldown", fireCooldown);
     }
 
     @Override
-    public void readAdditional(NBTTagCompound tag) {
+    public void readAdditional(CompoundNBT tag) {
         super.readAdditional(tag);
         this.fireCooldown = tag.getInt("FireCooldown");
-        if (tag.hasKey("TurretDefId")) {
+        if (tag.contains("TurretDefId")) {
             TurretDefinition restored = TurretDefinitions.byId(tag.getString("TurretDefId"));
             if (restored != null) this.definition = restored;
         }

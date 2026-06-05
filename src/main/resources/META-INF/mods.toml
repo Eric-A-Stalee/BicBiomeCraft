@@ -1,9 +1,9 @@
 modLoader="javafml"
-loaderVersion="[25,)"
+loaderVersion="[28,)"
 
 [[mods]]
 modId="bicbiomecraft"
-version="8.0.0-1.13.2"
+version="8.0.0-1.14.4"
 displayName="BicBiomeCraft"
 authors="PoisenFox, EricAStalee"
 description='''
@@ -16,13 +16,13 @@ and grass/foliage tinting.
 [[dependencies.bicbiomecraft]]
     modId="forge"
     mandatory=true
-    versionRange="[25,)"
+    versionRange="[28,)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.bicbiomecraft]]
     modId="minecraft"
     mandatory=true
-    versionRange="[1.13.2]"
+    versionRange="[1.14.4]"
     ordering="NONE"
     side="BOTH"

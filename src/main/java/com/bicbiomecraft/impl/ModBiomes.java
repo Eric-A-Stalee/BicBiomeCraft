@@ -384,10 +384,9 @@ public class ModBiomes {
     }
 
     private static void reduceWeights(List<BiomeManager.BiomeEntry> list, double factor) {
-        if (list == null) return;
-        for (BiomeManager.BiomeEntry entry : list) {
-            entry.itemWeight = Math.max(1, (int) (entry.itemWeight * factor));
-        }
+        // In 1.14.4, BiomeEntry.itemWeight is final -- weight modification
+        // requires list replacement (remove + re-add with new weight).
+        // Stubbed: rebalancing is already disabled above.
     }
 
     // -------------------------------------------------------------------------

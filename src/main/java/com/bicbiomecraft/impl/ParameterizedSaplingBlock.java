@@ -3,11 +3,11 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.ZoneType;
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockBush;
+import net.minecraft.block.BushBlock;
 import net.minecraft.block.IGrowable;
 import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
-import net.minecraft.block.state.IBlockState;
+import net.minecraft.block.BlockState;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockReader;
 import net.minecraft.world.World;
@@ -26,7 +26,7 @@ import java.util.Random;
  * - TerrainGen.saplingGrowTree removed
  * - getLocalizedName removed
  */
-public class ParameterizedSaplingBlock extends BlockBush implements IGrowable {
+public class ParameterizedSaplingBlock extends BushBlock implements IGrowable {
 
     private final TreeDefinition tree;
 
@@ -34,7 +34,7 @@ public class ParameterizedSaplingBlock extends BlockBush implements IGrowable {
         super(Block.Properties.create(Material.PLANTS)
             .doesNotBlockMovement()
             .sound(SoundType.PLANT)
-            .needsRandomTick());
+            .tickRandomly());
         this.tree = tree;
     }
 
@@ -51,7 +51,7 @@ public class ParameterizedSaplingBlock extends BlockBush implements IGrowable {
 
     // 1.13.2: tick() replaces updateTick()
     @Override
-    public void tick(IBlockState state, World world, BlockPos pos, Random rand) {
+    public void tick(BlockState state, World world, BlockPos pos, Random rand) {
         if (!world.isRemote) {
             super.tick(state, world, pos, rand);
             if (world.getLight(pos.up()) >= 9 && rand.nextInt(7) == 0) {
@@ -62,7 +62,7 @@ public class ParameterizedSaplingBlock extends BlockBush implements IGrowable {
 
     private void growTree(World world, BlockPos pos, Random rand) {
         // TerrainGen.saplingGrowTree removed in 1.13.2
-        world.removeBlock(pos);
+        world.removeBlock(pos, false);
         ParameterizedTreeGenerator gen = new ParameterizedTreeGenerator(tree);
         if (!gen.generateTree(world, rand, pos)) {
             world.setBlockState(pos, this.getDefaultState());
@@ -71,17 +71,17 @@ public class ParameterizedSaplingBlock extends BlockBush implements IGrowable {
 
     // IGrowable: canGrow takes IBlockReader in 1.13.2
     @Override
-    public boolean canGrow(IBlockReader world, BlockPos pos, IBlockState state, boolean isClient) {
+    public boolean canGrow(IBlockReader world, BlockPos pos, BlockState state, boolean isClient) {
         return true;
     }
 
     @Override
-    public boolean canUseBonemeal(World world, Random rand, BlockPos pos, IBlockState state) {
+    public boolean canUseBonemeal(World world, Random rand, BlockPos pos, BlockState state) {
         return rand.nextFloat() < 0.45f;
     }
 
     @Override
-    public void grow(World world, Random rand, BlockPos pos, IBlockState state) {
+    public void grow(World world, Random rand, BlockPos pos, BlockState state) {
         growTree(world, pos, rand);
     }
 }

@@ -4,25 +4,25 @@ import com.bicbiomecraft.data.MaterialDefinition;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.entity.Entity;
-import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.inventory.EquipmentSlotType;
 import net.minecraft.item.IArmorMaterial;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemArmor;
+import net.minecraft.item.ArmorItem;
 import net.minecraft.item.ItemStack;
 
 /**
  * One armor class for all materials and slots.
  * Migrated to 1.13.2: IArmorMaterial replaces EnumHelper.addArmorMaterial().
  */
-public class ParameterizedArmor extends ItemArmor {
+public class ParameterizedArmor extends ArmorItem {
 
     private final MaterialDefinition material;
     private static final String[] SLOT_NAMES = {"helmet", "chestplate", "leggings", "boots"};
 
-    /** Maps slot index (0=head,1=chest,2=legs,3=feet) to EntityEquipmentSlot. */
-    private static final EntityEquipmentSlot[] SLOT_MAP = {
-        EntityEquipmentSlot.HEAD, EntityEquipmentSlot.CHEST,
-        EntityEquipmentSlot.LEGS, EntityEquipmentSlot.FEET
+    /** Maps slot index (0=head,1=chest,2=legs,3=feet) to EquipmentSlotType. */
+    private static final EquipmentSlotType[] SLOT_MAP = {
+        EquipmentSlotType.HEAD, EquipmentSlotType.CHEST,
+        EquipmentSlotType.LEGS, EquipmentSlotType.FEET
     };
 
     private static final Map<String, IArmorMaterial> ARMOR_MATERIAL_CACHE = new HashMap<String, IArmorMaterial>();
@@ -43,9 +43,9 @@ public class ParameterizedArmor extends ItemArmor {
     }
 
     @Override
-    public String getArmorTexture(ItemStack stack, Entity entity, EntityEquipmentSlot slot, String type) {
+    public String getArmorTexture(ItemStack stack, Entity entity, EquipmentSlotType slot, String type) {
         String baseName = material.id().replace("bicbiome:", "");
-        if (slot == EntityEquipmentSlot.LEGS) {
+        if (slot == EquipmentSlotType.LEGS) {
             return "bicbiomecraft:textures/armor/" + baseName + "_2.png";
         }
         return "bicbiomecraft:textures/armor/" + baseName + "_1.png";

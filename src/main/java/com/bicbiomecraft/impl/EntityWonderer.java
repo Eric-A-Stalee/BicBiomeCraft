@@ -2,33 +2,33 @@ package com.bicbiomecraft.impl;
 
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.ai.*;
-import net.minecraft.entity.monster.EntityMob;
-import net.minecraft.entity.passive.EntityVillager;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
-import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.entity.ai.goal.*;
+import net.minecraft.entity.monster.MonsterEntity;
+import net.minecraft.entity.merchant.villager.VillagerEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.block.Blocks;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 
 /**
  * Wonderer -- disguised hostile. Migrated to 1.13.2.
  */
-public class EntityWonderer extends EntityMob {
+public class EntityWonderer extends MonsterEntity {
 
     public static EntityType<EntityWonderer> TYPE;
 
-    public EntityWonderer(World world) {
-        super(TYPE, world);
-        this.tasks.addTask(1, new EntityAISwimming(this));
-        this.tasks.addTask(2, new EntityAIAttackMelee(this, 1.0D, false));
-        this.tasks.addTask(4, new EntityAIWander(this, 0.22D));
-        this.tasks.addTask(5, new EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
-        this.tasks.addTask(6, new EntityAILookIdle(this));
-        this.targetTasks.addTask(0, new EntityAIHurtByTarget(this, false));
-        this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, true));
-        this.targetTasks.addTask(2, new EntityAINearestAttackableTarget(this, EntityVillager.class, false));
+    public EntityWonderer(EntityType<? extends MonsterEntity> type, World world) {
+        super(type, world);
+        this.goalSelector.addGoal(1, new SwimGoal(this));
+        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0D, false));
+        this.goalSelector.addGoal(4, new WaterAvoidingRandomWalkingGoal(this, 0.22D));
+        this.goalSelector.addGoal(5, new LookAtGoal(this, PlayerEntity.class, 8.0F));
+        this.goalSelector.addGoal(6, new LookRandomlyGoal(this));
+        this.targetSelector.addGoal(0, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(1, new NearestAttackableTargetGoal(this, PlayerEntity.class, true));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal(this, VillagerEntity.class, false));
     }
 
     @Override
@@ -58,15 +58,15 @@ public class EntityWonderer extends EntityMob {
     @Override
     protected net.minecraft.util.SoundEvent getAmbientSound() { return null; }
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound(DamageSource src) { return net.minecraft.init.SoundEvents.ENTITY_IRON_GOLEM_HURT; }
+    protected net.minecraft.util.SoundEvent getHurtSound(DamageSource src) { return net.minecraft.util.SoundEvents.ENTITY_IRON_GOLEM_HURT; }
     @Override
-    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.init.SoundEvents.ENTITY_IRON_GOLEM_DEATH; }
+    protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.util.SoundEvents.ENTITY_IRON_GOLEM_DEATH; }
 
     @Override
-    public boolean canDespawn() { return false; }
+    public boolean canDespawn(double distanceToClosestPlayer) { return false; }
 
     @Override
-    public void writeAdditional(NBTTagCompound tag) { super.writeAdditional(tag); }
+    public void writeAdditional(CompoundNBT tag) { super.writeAdditional(tag); }
     @Override
-    public void readAdditional(NBTTagCompound tag) { super.readAdditional(tag); }
+    public void readAdditional(CompoundNBT tag) { super.readAdditional(tag); }
 }

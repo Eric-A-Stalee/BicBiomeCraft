@@ -2,11 +2,11 @@ package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.ZoneType;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
+import net.minecraft.world.server.ServerWorld;
 
 import java.util.HashSet;
 import java.util.Map;
@@ -23,8 +23,8 @@ import java.util.WeakHashMap;
  */
 public class ZoneSyncEventHandler {
 
-    private final Map<EntityPlayerMP, Set<Long>> sentChunks =
-        new WeakHashMap<EntityPlayerMP, Set<Long>>();
+    private final Map<ServerPlayerEntity, Set<Long>> sentChunks =
+        new WeakHashMap<ServerPlayerEntity, Set<Long>>();
 
     private static long packChunk(int cx, int cz) {
         return ((long) cx << 32) | (cz & 0xFFFFFFFFL);
@@ -33,13 +33,13 @@ public class ZoneSyncEventHandler {
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        if (!(event.player instanceof EntityPlayerMP)) return;
+        if (!(event.player instanceof ServerPlayerEntity)) return;
         if (BicBiomeCraft.NETWORK == null) return;
 
-        EntityPlayerMP player = (EntityPlayerMP) event.player;
+        ServerPlayerEntity player = (ServerPlayerEntity) event.player;
         World world = player.world;
         if (world == null || world.isRemote || player.connection == null) return;
-        if (!(world instanceof WorldServer)) return;
+        if (!(world instanceof ServerWorld)) return;
 
         Set<Long> sent = sentChunks.get(player);
         if (sent == null) {

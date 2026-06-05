@@ -1,21 +1,16 @@
 package com.bicbiomecraft.impl;
 
+import net.minecraft.entity.EntityClassification;
 import net.minecraft.entity.EntityType;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.registries.IForgeRegistry;
 
 /**
- * Registers all mod entities for Forge 1.13.2.
+ * Registers all mod entities for Forge 1.14.4.
  *
- * Consolidated from: 44 individual Entity* classes in the original
- * PoisenFox-1.7.10 source (mobs, turrets, projectiles).
- *
- * Registration pattern (Forge 1.13.2):
- *   EntityType.Builder.create(Class, World->new Entity(World))
- *     .tracker(trackingRange, updateFreq, sendVelocity)
- *     .build(registryName)
- *   then register via RegistryEvent.Register<EntityType<?>>
+ * Migrated from 1.13.2:
+ * - EntityType.Builder.create(Class, factory) -> create(factory, EntityClassification)
+ * - .tracker() -> .setTrackingRange().setUpdateInterval().setShouldReceiveVelocityUpdates()
  *
  * Natural spawn weights are declared in BiomeDefinitions (monsterSpawns /
  * creatureSpawns lists) and applied by ParameterizedBiome at biome
@@ -42,64 +37,67 @@ public class ModEntities {
     /**
      * Called from RegistrationHandler on RegistryEvent.Register<EntityType<?>>
      */
+    @SuppressWarnings("unchecked")
     public static void registerAll(IForgeRegistry<EntityType<?>> registry) {
         // --- Hostile mobs ---
-        TUNG_MONSTER = EntityType.Builder
-            .create(EntityTungMonster.class, EntityTungMonster::new)
-            .tracker(64, 3, true)
+        TUNG_MONSTER = (EntityType<EntityTungMonster>) EntityType.Builder
+            .create(EntityTungMonster::new, EntityClassification.MONSTER)
+            .setTrackingRange(64).setUpdateInterval(3).setShouldReceiveVelocityUpdates(true)
             .build("tung_monster");
         TUNG_MONSTER.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "tung_monster"));
         EntityTungMonster.TYPE = TUNG_MONSTER;
 
-        TUNG_SOUL_EATER = EntityType.Builder
-            .create(EntityTungSoulEater.class, EntityTungSoulEater::new)
-            .tracker(64, 3, true)
+        TUNG_SOUL_EATER = (EntityType<EntityTungSoulEater>) EntityType.Builder
+            .create(EntityTungSoulEater::new, EntityClassification.MONSTER)
+            .setTrackingRange(64).setUpdateInterval(3).setShouldReceiveVelocityUpdates(true)
+            .immuneToFire()
             .build("tung_soul_eater");
         TUNG_SOUL_EATER.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "tung_soul_eater"));
         EntityTungSoulEater.TYPE = TUNG_SOUL_EATER;
 
         // --- Boss (no natural spawn -- summoned only) ---
-        TUNG_BOSS = EntityType.Builder
-            .create(EntityTungBoss.class, EntityTungBoss::new)
-            .tracker(160, 3, true)
+        TUNG_BOSS = (EntityType<EntityTungBoss>) EntityType.Builder
+            .create(EntityTungBoss::new, EntityClassification.MONSTER)
+            .setTrackingRange(160).setUpdateInterval(3).setShouldReceiveVelocityUpdates(true)
+            .immuneToFire()
             .build("tung_boss");
         TUNG_BOSS.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "tung_boss"));
         EntityTungBoss.TYPE = TUNG_BOSS;
 
         // --- Disguised hostile ---
-        WONDERER = EntityType.Builder
-            .create(EntityWonderer.class, EntityWonderer::new)
-            .tracker(64, 3, true)
+        WONDERER = (EntityType<EntityWonderer>) EntityType.Builder
+            .create(EntityWonderer::new, EntityClassification.MONSTER)
+            .setTrackingRange(64).setUpdateInterval(3).setShouldReceiveVelocityUpdates(true)
             .build("wonderer");
         WONDERER.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "wonderer"));
         EntityWonderer.TYPE = WONDERER;
 
         // --- Friendly ---
-        NINJA = EntityType.Builder
-            .create(EntityNinja.class, EntityNinja::new)
-            .tracker(64, 3, true)
+        NINJA = (EntityType<EntityNinja>) EntityType.Builder
+            .create(EntityNinja::new, EntityClassification.CREATURE)
+            .setTrackingRange(64).setUpdateInterval(3).setShouldReceiveVelocityUpdates(true)
             .build("ninja");
         NINJA.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "ninja"));
         EntityNinja.TYPE = NINJA;
 
         // --- Turret (single type, variant via TurretDefinition NBT) ---
-        TUNG_TURRET = EntityType.Builder
-            .create(EntityTungTurret.class, (world) -> new EntityTungTurret(world, null))
-            .tracker(64, 20, false)
+        TUNG_TURRET = (EntityType<EntityTungTurret>) EntityType.Builder
+            .<EntityTungTurret>create((type, world) -> new EntityTungTurret(type, world), EntityClassification.MISC)
+            .setTrackingRange(64).setUpdateInterval(20).setShouldReceiveVelocityUpdates(false)
             .build("tung_turret");
         TUNG_TURRET.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "tung_turret"));
         EntityTungTurret.TYPE = TUNG_TURRET;
 
         // --- Projectiles ---
-        TUNG_FIREBALL = EntityType.Builder
-            .create(EntityTungFireball.class, EntityTungFireball::new)
-            .tracker(64, 10, true)
+        TUNG_FIREBALL = (EntityType<EntityTungFireball>) EntityType.Builder
+            .<EntityTungFireball>create(EntityTungFireball::new, EntityClassification.MISC)
+            .setTrackingRange(64).setUpdateInterval(10).setShouldReceiveVelocityUpdates(true)
             .build("tung_fireball");
         TUNG_FIREBALL.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "tung_fireball"));
 
-        PARAMETERIZED_PROJECTILE = EntityType.Builder
-            .create(ParameterizedProjectile.class, ParameterizedProjectile::new)
-            .tracker(64, 3, true)
+        PARAMETERIZED_PROJECTILE = (EntityType<ParameterizedProjectile>) (EntityType<?>) EntityType.Builder
+            .<ParameterizedProjectile>create(ParameterizedProjectile::new, EntityClassification.MISC)
+            .setTrackingRange(64).setUpdateInterval(3).setShouldReceiveVelocityUpdates(true)
             .build("parameterized_projectile");
         PARAMETERIZED_PROJECTILE.setRegistryName(new ResourceLocation(BicBiomeCraft.MODID, "parameterized_projectile"));
         ParameterizedProjectile.TYPE = PARAMETERIZED_PROJECTILE;
