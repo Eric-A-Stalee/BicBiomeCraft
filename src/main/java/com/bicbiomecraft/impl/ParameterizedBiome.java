@@ -17,19 +17,20 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraft.block.Block;
-import net.minecraft.entity.monster.BlazeEntity;
-import net.minecraft.entity.monster.GhastEntity;
-import net.minecraft.entity.monster.MagmaCubeEntity;
-import net.minecraft.entity.monster.ZombiePigmanEntity;
-import net.minecraft.entity.passive.MooshroomEntity;
+import net.minecraft.entity.EntityClassification;
+import net.minecraft.entity.EntityType;
 import net.minecraft.block.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.gen.feature.BigBrownMushroomFeature;
+import net.minecraft.world.gen.feature.Feature;
+import net.minecraft.world.gen.feature.IFeatureConfig;
 import net.minecraft.world.gen.feature.NoFeatureConfig;
+import net.minecraft.world.gen.feature.structure.VillageConfig;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
@@ -187,12 +188,65 @@ public class ParameterizedBiome extends Biome {
         // TODO 1.13.2: this.decorator.waterlilyPerChunk   = definition.waterLilyPerChunk();
         // TODO 1.13.2: this.decorator.cactiPerChunk       = definition.cactiPerChunk();
 
-        // TODO 1.13.2: Spawn list registration needs EntityType<?> instead of Class.
-        // In 1.13.2, SpawnListEntry uses EntityType<? extends MobEntity> not Class.
-        // Spawn lists: spawnableMonsterList/spawnableCreatureList/spawnableWaterCreatureList
-        // are no longer directly accessible. Use Biome.getSpawns(EntityClassification) which
-        // returns an immutable list. Spawns should be configured in the BiomeBuilder or
-        // via addSpawn() during biome construction.
+        // Spawn list registration from BiomeDefinition data.
+        // In 1.15.2, SpawnListEntry uses EntityType<?> and addSpawn(EntityClassification, SpawnListEntry).
+        addSpawnEntries(definition.monsterSpawns(), EntityClassification.MONSTER);
+        addSpawnEntries(definition.creatureSpawns(), EntityClassification.CREATURE);
+        addSpawnEntries(definition.waterCreatureSpawns(), EntityClassification.WATER_CREATURE);
+
+        // -----------------------------------------------------------------
+        // Structure registration (1.15.2 per-biome approach)
+        // Replaces the 1.12.2 BicScatteredFeature reflection hack.
+        // Structure type is driven by BiomeType from the data layer.
+        // In 1.15.2, Biome.addStructure takes ConfiguredFeature<C, Structure<C>>.
+        // -----------------------------------------------------------------
+        registerStructuresForType(definition.type());
+    }
+
+    /**
+     * Registers vanilla structure features based on the BiomeType archetype.
+     * Called from the constructor after super() is complete.
+     *
+     * In 1.15.2, structures are added via:
+     *   this.addStructure(Feature.STRUCTURE.withConfiguration(config))
+     *
+     * Mapping (matching vanilla biome behavior):
+     *   JUNGLE, MEGA_JUNGLE, RAINFOREST -> jungle temples
+     *   SWAMP                           -> witch huts
+     *   GRASSLAND, MEADOW, HILLS        -> villages (OAK style)
+     *   SAVANNA                         -> villages (ACACIA style)
+     *   DESERT_MOUNTAIN                 -> desert temples + villages (SANDSTONE style)
+     */
+    private void registerStructuresForType(BiomeType type) {
+        switch (type) {
+            case JUNGLE:
+            case MEGA_JUNGLE:
+            case RAINFOREST:
+                this.addStructure(Feature.JUNGLE_TEMPLE.withConfiguration(IFeatureConfig.NO_FEATURE_CONFIG));
+                break;
+
+            case SWAMP:
+                this.addStructure(Feature.SWAMP_HUT.withConfiguration(IFeatureConfig.NO_FEATURE_CONFIG));
+                break;
+
+            case GRASSLAND:
+            case MEADOW:
+            case HILLS:
+                this.addStructure(Feature.VILLAGE.withConfiguration(new VillageConfig("village/plains/town_centers", 6)));
+                break;
+
+            case SAVANNA:
+                this.addStructure(Feature.VILLAGE.withConfiguration(new VillageConfig("village/savanna/town_centers", 6)));
+                break;
+
+            case DESERT_MOUNTAIN:
+                this.addStructure(Feature.DESERT_PYRAMID.withConfiguration(IFeatureConfig.NO_FEATURE_CONFIG));
+                this.addStructure(Feature.VILLAGE.withConfiguration(new VillageConfig("village/desert/town_centers", 6)));
+                break;
+
+            default:
+                break;
+        }
     }
 
     // =========================================================================
@@ -1259,23 +1313,47 @@ public class ParameterizedBiome extends Biome {
     }
 
 
-    @SuppressWarnings("unchecked")
-    private static final Map<String, Class> ENTITY_CLASSES = new HashMap<String, Class>();
-    static {
-        ENTITY_CLASSES.put("minecraft:zombie_pigman", ZombiePigmanEntity.class);
-        ENTITY_CLASSES.put("minecraft:ghast",         GhastEntity.class);
-        ENTITY_CLASSES.put("minecraft:blaze",         BlazeEntity.class);
-        ENTITY_CLASSES.put("minecraft:magma_cube",    MagmaCubeEntity.class);
-        ENTITY_CLASSES.put("bicbiome:tung_monster",   EntityTungMonster.class);
-        ENTITY_CLASSES.put("bicbiome:tung_soul_eater",EntityTungSoulEater.class);
-        ENTITY_CLASSES.put("bicbiome:wonderer",       EntityWonderer.class);
-        ENTITY_CLASSES.put("bicbiome:ninja",          EntityNinja.class);
-        ENTITY_CLASSES.put("bicbiome:tung_boss",      EntityTungBoss.class);
+    // =========================================================================
+    // Spawn registration from BiomeDefinition data
+    // =========================================================================
+
+    /**
+     * Resolves entity IDs from BiomeDefinition spawn entries to EntityType instances
+     * and adds them to this biome's spawn list via addSpawn().
+     *
+     * Handles ID remapping:
+     *   - "bicbiome:" prefix -> "bicbiomecraft:" (mod namespace)
+     *   - Vanilla entity IDs resolve via ForgeRegistries
+     */
+    private void addSpawnEntries(List<BiomeDefinition.SpawnEntry> entries, EntityClassification category) {
+        if (entries == null || entries.isEmpty()) return;
+        for (BiomeDefinition.SpawnEntry entry : entries) {
+            EntityType<?> entityType = resolveEntityType(entry.entityId());
+            if (entityType != null) {
+                this.addSpawn(category, new Biome.SpawnListEntry(
+                    entityType, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
+            }
+        }
     }
 
-    private static Class resolveEntityClass(String entityId) {
+    /**
+     * Resolves a string entity ID to an EntityType instance.
+     * Handles "bicbiome:" -> "bicbiomecraft:" namespace remapping.
+     * Returns null (with warning) if the entity type cannot be found.
+     */
+    private static EntityType<?> resolveEntityType(String entityId) {
         if (entityId == null) return null;
-        return ENTITY_CLASSES.get(entityId);
+        // Normalize "bicbiome:" to "bicbiomecraft:" (data layer uses short prefix)
+        if (entityId.startsWith("bicbiome:")) {
+            entityId = BicBiomeCraft.MODID + ":" + entityId.substring("bicbiome:".length());
+        }
+        net.minecraft.util.ResourceLocation rl = new net.minecraft.util.ResourceLocation(entityId);
+        EntityType<?> type = net.minecraftforge.registries.ForgeRegistries.ENTITIES.getValue(rl);
+        if (type == null) {
+            System.err.println("[BicBiomeCraft] WARNING: Entity not found for spawn: " + entityId);
+            return null;
+        }
+        return type;
     }
 
     // =========================================================================

@@ -39,13 +39,20 @@ import net.minecraftforge.common.MinecraftForge;
  */
 public class ClientProxy {
 
+    /** Singleton instance of the tinted model loader for event bus registration. */
+    private static TintedBlockModelLoader tintedModelLoader;
+
     /**
      * Register the TintedBlockModelLoader.
-     * In 1.15.2, ICustomModelLoader was replaced by IModelLoader<IModelGeometry>.
-     * The tinted model loader is now a stub; tinting uses IBlockColor/IItemColor.
+     * In 1.15.2, ICustomModelLoader was removed. Instead, we subscribe to
+     * ModelBakeEvent and programmatically inject baked models into the registry.
+     * The loader must be registered on the MOD event bus (not Forge bus)
+     * because ModelBakeEvent fires on the mod bus.
      */
-    public static void registerTintedModelLoader() {
-        new TintedBlockModelLoader().register();
+    public static void registerTintedModelLoader(net.minecraftforge.eventbus.api.IEventBus modBus) {
+        tintedModelLoader = new TintedBlockModelLoader();
+        modBus.register(tintedModelLoader);
+        tintedModelLoader.register();
     }
 
     /**

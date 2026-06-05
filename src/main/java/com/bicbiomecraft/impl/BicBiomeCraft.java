@@ -7,6 +7,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.network.NetworkRegistry;
 import net.minecraftforge.fml.network.simple.SimpleChannel;
 
@@ -47,6 +48,12 @@ public class BicBiomeCraft {
 
         // Register the event-driven registration handler for blocks, items, biomes
         modBus.register(new RegistrationHandler());
+
+        // Register tinted model loader on the mod event bus (client only).
+        // Must happen early so it receives ModelBakeEvent during resource loading.
+        if (FMLEnvironment.dist.isClient()) {
+            ClientProxy.registerTintedModelLoader(modBus);
+        }
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {

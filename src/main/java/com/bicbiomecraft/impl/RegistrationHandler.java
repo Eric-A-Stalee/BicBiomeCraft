@@ -51,11 +51,13 @@ public class RegistrationHandler {
      * Register model resource locations for all blocks and items.
      * ModelRegistryEvent fires after RegistryEvent.Register<Block/Item> but before
      * model baking, so all blocks/items are available for model registration.
+     *
+     * The TintedBlockModelLoader is registered on the mod event bus separately
+     * (from BicBiomeCraft constructor) so it receives ModelBakeEvent.
      */
     @SubscribeEvent
     public void registerModels(ModelRegistryEvent event) {
         if (FMLEnvironment.dist.isClient()) {
-            ClientProxy.registerTintedModelLoader();
             ClientProxy.registerModels();
             System.out.println("[BicBiomeCraft] Model registration complete via ModelRegistryEvent.");
         }
