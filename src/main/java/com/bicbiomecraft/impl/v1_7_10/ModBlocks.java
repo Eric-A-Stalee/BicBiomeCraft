@@ -7,6 +7,8 @@ import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
 import net.minecraftforge.fml.common.registry.GameRegistry;
 import net.minecraft.block.Block;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -19,12 +21,12 @@ import java.util.Map;
  *
  * Block name convention mirrors the original mod so that existing world saves
  * continue to resolve block IDs correctly:
- *   ore     → <materialId>_ore       (e.g. "skinkium_ore")
- *   log     → <colorId>_log          (e.g. "yellow_log")
- *   leaf    → <colorId>_leaf         (e.g. "yellow_leaf")
+ *   ore     -> <materialId>_ore       (e.g. "skinkium_ore")
+ *   log     -> <colorId>_log          (e.g. "yellow_log")
+ *   leaf    -> <colorId>_leaf         (e.g. "yellow_leaf")
  *
  * Tree shape variants (HUGE, PILLAR, TRIANGLE) share the same block instances
- * as NORMAL — only the world-generator behaviour differs.
+ * as NORMAL -- only the world-generator behaviour differs.
  *
  * Parameterized block classes (ParameterizedOreBlock, ParameterizedLogBlock,
  * ParameterizedLeafBlock) are stubs that will be fleshed out as full Block
@@ -32,7 +34,7 @@ import java.util.Map;
  */
 public class ModBlocks {
 
-    // Flat registry: string key → Block instance
+    // Flat registry: string key -> Block instance
     private static final Map<String, Block> REGISTRY = new HashMap<String, Block>();
 
     // -------------------------------------------------------------------------
@@ -48,7 +50,7 @@ public class ModBlocks {
     /** One leaf block per unique tree colour (NORMAL shape only). */
     public static Block[] leafBlocks;
 
-    /** One sapling block per unique tree colour (NORMAL shape only, where saplingId is defined). */
+    /** One sapling block per unique tree colour (NORMAL shape only). */
     public static Block[] saplingBlocks;
 
     // -------------------------------------------------------------------------
@@ -56,7 +58,6 @@ public class ModBlocks {
     public static void registerAll() {
         registerOreBlocks();
         registerTreeBlocks();
-        registerSaplingBlocks();
     }
 
     // -------------------------------------------------------------------------
@@ -83,22 +84,23 @@ public class ModBlocks {
     }
 
     // -------------------------------------------------------------------------
-    // Tree blocks — log and leaf per colour variant
+    // Tree blocks -- log and leaf per colour variant
     // -------------------------------------------------------------------------
 
     private static void registerTreeBlocks() {
         // Count unique log/leaf block IDs among NORMAL-shape entries.
         // Archetype shape variants (TUNG_SWAMP, TUNG_ALPINE, etc.) share the same
         // logBlockId/leafBlockId as their base color (e.g. "bicbiome:tung_log") and
-        // must NOT register duplicate blocks — they only differ in world-gen shape.
+        // must NOT register duplicate blocks -- they only differ in world-gen shape.
         java.util.Set<String> uniqueLogIds = new java.util.LinkedHashSet<String>();
         for (TreeDefinition tree : TreeDefinitions.ALL) {
             if (tree.shape() != TreeShape.NORMAL) continue;
             uniqueLogIds.add(tree.logBlockId());
         }
 
-        logBlocks  = new Block[uniqueLogIds.size()];
-        leafBlocks = new Block[uniqueLogIds.size()];
+        logBlocks     = new Block[uniqueLogIds.size()];
+        leafBlocks    = new Block[uniqueLogIds.size()];
+        saplingBlocks = new Block[uniqueLogIds.size()];
 
         int idx = 0;
         for (TreeDefinition tree : TreeDefinitions.ALL) {
@@ -108,7 +110,7 @@ public class ModBlocks {
 
             // Skip if this log/leaf block pair is already registered.
             // Archetype shape variants (swamp, alpine, jungle, sparse) share the same
-            // block IDs as TUNG_NORMAL — they are different SHAPES, not different blocks.
+            // block IDs as TUNG_NORMAL -- they are different SHAPES, not different blocks.
             if (REGISTRY.containsKey(tree.logBlockId())) continue;
 
             Block log  = new ParameterizedLogBlock(tree);
@@ -120,47 +122,29 @@ public class ModBlocks {
 
             log.setRegistryName(logName);
             GameRegistry.register(log);
+            GameRegistry.register(new NamedItemBlock(log).setRegistryName(logName));
+
             leaf.setRegistryName(leafName);
             GameRegistry.register(leaf);
+            GameRegistry.register(new NamedItemBlock(leaf).setRegistryName(leafName));
 
             REGISTRY.put(tree.logBlockId(),  log);
             REGISTRY.put(tree.leafBlockId(), leaf);
 
-            logBlocks[idx]  = log;
-            leafBlocks[idx] = leaf;
-            idx++;
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // Sapling blocks — one per unique tree colour with a saplingId
-    // -------------------------------------------------------------------------
-
-    private static void registerSaplingBlocks() {
-        // Count unique sapling IDs
-        java.util.Set<String> uniqueSaplingIds = new java.util.LinkedHashSet<String>();
-        for (TreeDefinition tree : TreeDefinitions.ALL) {
-            if (tree.shape() != TreeShape.NORMAL) continue;
-            if (tree.saplingId() == null) continue;
-            uniqueSaplingIds.add(tree.saplingId());
-        }
-
-        saplingBlocks = new Block[uniqueSaplingIds.size()];
-
-        int idx = 0;
-        for (TreeDefinition tree : TreeDefinitions.ALL) {
-            if (tree.shape() != TreeShape.NORMAL) continue;
-            if (tree.saplingId() == null) continue;
-            if (REGISTRY.containsKey(tree.saplingId())) continue;
-
+            // Saplings: all trees get saplings. Tinted ones use vanilla textures
+            // with tint via TintedBlockModelLoader. Custom ones also use tinted
+            // vanilla oak sapling texture (no custom sapling art exists).
             Block sapling = new ParameterizedSaplingBlock(tree);
-            String baseName = stripNamespace(tree.id()).replace("_tree", "");
             String saplingName = baseName + "_sapling";
-
             sapling.setRegistryName(saplingName);
             GameRegistry.register(sapling);
-            REGISTRY.put(tree.saplingId(), sapling);
+            GameRegistry.register(new NamedItemBlock(sapling).setRegistryName(saplingName));
+            if (tree.saplingId() != null) {
+                REGISTRY.put(tree.saplingId(), sapling);
+            }
 
+            logBlocks[idx]     = log;
+            leafBlocks[idx]    = leaf;
             saplingBlocks[idx] = sapling;
             idx++;
         }
@@ -191,5 +175,21 @@ public class ModBlocks {
             System.err.println("[BicBiomeCraft] WARNING: Block not found: " + id);
         }
         return block;
+    }
+
+    /**
+     * ItemBlock subclass that delegates display name to the block's getLocalizedName().
+     * This ensures inventory tooltips show the constructed name (e.g., "White Spruce Log")
+     * instead of the raw unlocalized key (tile.white_spruce_log.name).
+     */
+    public static class NamedItemBlock extends ItemBlock {
+        public NamedItemBlock(Block block) {
+            super(block);
+        }
+
+        @Override
+        public String getItemStackDisplayName(ItemStack stack) {
+            return this.block.getLocalizedName();
+        }
     }
 }

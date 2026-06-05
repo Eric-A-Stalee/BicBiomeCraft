@@ -9,6 +9,7 @@ import com.bicbiomecraft.data.TerrainProfile;
 import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
+import com.bicbiomecraft.data.TreeTypeWeight;
 import com.bicbiomecraft.data.ZoneBlendResult;
 import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
@@ -512,17 +513,17 @@ public class ParameterizedBiome extends Biome {
     // Tree variant selection based on zone type
     // =========================================================================
 
-    /** Tree definitions indexed by tree family name. */
+    /** Tree definitions indexed by tree family name (oak type for each color). */
     private static TreeDefinition getTreeDefForFamily(String family) {
         if ("nether".equals(family)) return TreeDefinitions.NETHER_NORMAL;
         if ("glass".equals(family))  return TreeDefinitions.GLASS_NORMAL;
         if ("purple".equals(family)) return TreeDefinitions.PURPLE_NORMAL;
         if ("white".equals(family))  return TreeDefinitions.WHITE_NORMAL;
         if ("yellow".equals(family)) return TreeDefinitions.YELLOW_NORMAL;
-        if ("blue".equals(family))   return TreeDefinitions.BLUE_NORMAL;
-        if ("green".equals(family))  return TreeDefinitions.GREEN_NORMAL;
-        if ("orange".equals(family)) return TreeDefinitions.ORANGE_NORMAL;
-        if ("red".equals(family))    return TreeDefinitions.RED_NORMAL;
+        if ("blue".equals(family))   return TreeDefinitions.BLUE_OAK;
+        if ("green".equals(family))  return TreeDefinitions.GREEN_OAK;
+        if ("orange".equals(family)) return TreeDefinitions.ORANGE_OAK;
+        if ("red".equals(family))    return TreeDefinitions.RED_OAK;
         return TreeDefinitions.TUNG_NORMAL; // "tung" or default
     }
 
@@ -576,10 +577,7 @@ public class ParameterizedBiome extends Biome {
 
     /**
      * Returns the base tree definition appropriate for this biome's archetype.
-     * This controls tree SHAPE and SIZE independent of color — swamps get short
-     * vine-draped trees, mountains get stunted alpine trees, jungles get tall trees, etc.
-     *
-     * Looks up the TreeDefinition by the baseTreeId stored on the BiomeType enum.
+     * This controls tree SHAPE and SIZE independent of color.
      */
     private TreeDefinition getArchetypeBaseTree() {
         String treeId = definition.type().baseTreeId();
@@ -595,73 +593,182 @@ public class ParameterizedBiome extends Biome {
     }
 
     /**
+     * Returns the shape template definition for a vanilla tree type.
+     * "acacia" -> TUNG_ACACIA (ACACIA shape), "spruce" -> TUNG_SPRUCE (SPRUCE shape),
+     * "birch" -> TUNG_BIRCH (taller NORMAL), "oak" -> null (use archetype base).
+     */
+    private static TreeDefinition getShapeForVanillaType(String vanillaType) {
+        if ("acacia".equals(vanillaType)) return TreeDefinitions.TUNG_ACACIA;
+        if ("spruce".equals(vanillaType)) return TreeDefinitions.TUNG_SPRUCE;
+        if ("birch".equals(vanillaType))  return TreeDefinitions.TUNG_BIRCH;
+        return null; // "oak" or unknown: use archetype base shape
+    }
+
+    /**
+     * Rolls a vanilla tree type from the archetype's treeTypeWeights.
+     * Returns null if no weights are defined (GEOMETRIC, DEATH).
+     */
+    private static String rollVanillaTreeType(BiomeType archetype, Random random) {
+        TreeTypeWeight[] weights = archetype.treeTypeWeights();
+        if (weights == null || weights.length == 0) return null;
+        if (weights.length == 1) return weights[0].type();
+
+        double roll = random.nextDouble();
+        double cumulative = 0.0;
+        for (TreeTypeWeight w : weights) {
+            cumulative += w.weight();
+            if (roll < cumulative) return w.type();
+        }
+        return weights[weights.length - 1].type();
+    }
+
+    /**
      * Returns the tree definition appropriate for a given world position,
      * based on the zone type at that position AND the biome's archetype.
      *
-     * Zone type controls tree COLOR (nether, glass, purple, etc.).
-     * Archetype controls tree SHAPE (swamp=short+vines, mountain=stunted, jungle=tall+vines).
+     * Two independent axes:
+     * - Tree TYPE (shape/texture): rolled per-tree from archetype's treeTypeWeights
+     * - Tree COLOR: determined by zone (tung, purple, blue, nether, etc.)
      *
-     * - Pure exotic zones with own surface (NETHER, GLASS): 100% exotic tree family
-     * - Hybrid zones: 70% archetype-shaped trees, 30% exotic tree family
-     * - Pure cosmetic zones (PURPLE, WHITE, YELLOW): archetype-appropriate SHAPE
-     *   combined with zone's color (log/leaf blocks)
-     * - Pure tung zones: archetype-appropriate shape with tung blocks
+     * For tinted zones (BLUE, GREEN, ORANGE, RED): look up a tinted variant
+     * matching the zone color + rolled vanilla type (e.g., "blue_acacia_tree").
+     *
+     * For custom-textured zones (TUNG, PURPLE, WHITE, YELLOW): use the zone's
+     * custom blocks in the rolled type's shape.
+     *
+     * For exotic zones (NETHER, GLASS, CRYSTAL, MUSHROOM): use exotic family directly.
+     * For hybrid zones: 70% archetype-shaped, 30% exotic.
      */
     private TreeDefinition getTreeDefinitionForPosition(World world, long worldSeed, int x, int z, Random random) {
         BiomeType archetype = definition.type();
         ZoneType zone = resolveZone(world, worldSeed, x, z, archetype);
 
+        // Hybrid zones: 70% archetype-shaped trees, 30% exotic trees
         if (zone.isHybrid()) {
-            // Hybrid zones: 70% archetype-shaped trees, 30% exotic trees
             String exoticFamily = zone.exoticTreeFamily();
             if (exoticFamily != null && random.nextInt(10) < 3) {
                 return getTreeDefForFamily(exoticFamily);
             }
-            return getArchetypeBaseTree();
+            // Fall through to normal type rolling for the 70% case
+            return getTreeWithTypeRoll(archetype, zone, random, worldSeed, x, z);
         }
 
         String family = zone.treeFamily();
 
-        // Pure exotic zones with own surface (NETHER, GLASS, CRYSTAL, MUSHROOM):
-        // use the zone's tree family directly — these zones have fundamentally different
-        // surface blocks and aesthetics, so the zone's tree shape is appropriate.
+        // Pure exotic zones (NETHER, GLASS, CRYSTAL, MUSHROOM):
+        // use the zone's tree family directly
         if (zone == ZoneType.NETHER || zone == ZoneType.GLASS
                 || zone == ZoneType.CRYSTAL || zone == ZoneType.MUSHROOM) {
             return getTreeDefForFamily(family);
         }
 
-        // Pure cosmetic zones (PURPLE, WHITE, YELLOW): use the archetype's SHAPE
-        // (jungle=tall+vines, swamp=short+vines, alpine=stunted, etc.) but with
-        // the zone's colored log/leaf blocks. This preserves the biome's characteristic
-        // tree silhouette while changing the color to match the zone.
-        if (!"tung".equals(family)) {
-            TreeDefinition baseShape = getArchetypeBaseTree();
-            TreeDefinition colorSource = getTreeDefForFamily(family);
-            return combineShapeAndColor(baseShape, colorSource);
+        // All other zones: roll tree type from archetype weights
+        return getTreeWithTypeRoll(archetype, zone, random, worldSeed, x, z);
+    }
+
+    /**
+     * Handles the type-roll path: picks a vanilla tree type from weights,
+     * then resolves the appropriate blocks and shape for the zone.
+     */
+    private TreeDefinition getTreeWithTypeRoll(BiomeType archetype, ZoneType zone,
+                                                Random random, long worldSeed, int x, int z) {
+        String family = zone.treeFamily();
+        String rolledType = rollVanillaTreeType(archetype, random);
+
+        // No weights (GEOMETRIC, DEATH): existing single-type behavior
+        if (rolledType == null) {
+            if (!"tung".equals(family)) {
+                return combineShapeAndColor(getArchetypeBaseTree(), getTreeDefForFamily(family));
+            }
+            return handleTungZone(worldSeed, x, z);
         }
 
-        // Pure tung zone: use the definition's tree color preference if set,
-        // combined with the archetype's shape. Biomes like Forest (WHITE) and
-        // Wasteland (YELLOW) have their own tree color in the original V7.0 source
-        // — the treeGeneratorId captures this.
+        // Determine SHAPE base for the rolled type
+        TreeDefinition shapeBase = getShapeForVanillaType(rolledType);
+        if (shapeBase == null) {
+            // "oak" type: use archetype's base shape
+            shapeBase = getArchetypeBaseTree();
+        }
+
+        // Determine COLOR blocks based on zone + rolled type
+        TreeDefinition colorSource;
+        if (zone.isTintedZone()) {
+            // Tinted zone (BLUE, GREEN, ORANGE, RED): look up tinted variant
+            // matching zone color + vanilla type
+            colorSource = getTintedTreeDef(family, rolledType);
+        } else if ("tung".equals(family)) {
+            // TUNG zone: use definition's tree color preference or chromatic
+            String defFamily = getDefinitionTreeFamily();
+            if (defFamily != null && !"tung".equals(defFamily)) {
+                colorSource = getOakTypeForFamily(defFamily, rolledType);
+            } else if (definition.colorScheme() == ColorScheme.CHROMATIC) {
+                String chromaticFamily = getChromaticTreeFamily(worldSeed, x, z);
+                if (chromaticFamily != null && !"tung".equals(chromaticFamily)) {
+                    colorSource = getOakTypeForFamily(chromaticFamily, rolledType);
+                } else {
+                    colorSource = shapeBase; // tung blocks
+                }
+            } else {
+                colorSource = shapeBase; // tung blocks
+            }
+        } else {
+            // Custom-textured zone (PURPLE, WHITE, YELLOW):
+            // use the zone's custom blocks regardless of rolled type
+            colorSource = getOakTypeForFamily(family, rolledType);
+        }
+
+        return combineShapeAndColor(shapeBase, colorSource);
+    }
+
+    /**
+     * For a given color family and rolled vanilla type, returns the appropriate
+     * tree definition with the correct blocks.
+     *
+     * If the rolled type is non-oak (birch/spruce/acacia) and a tinted variant exists,
+     * returns that. Otherwise returns the oak-type definition for that family.
+     */
+    private static TreeDefinition getOakTypeForFamily(String family, String rolledType) {
+        if (!"oak".equals(rolledType)) {
+            // Try to find a tinted variant for this family + type
+            String id = "bicbiome:" + family + "_" + rolledType + "_tree";
+            TreeDefinition def = TreeDefinitions.byId(id);
+            if (def != null) return def;
+        }
+        // Fall back to the oak-type blocks for this family
+        return getTreeDefForFamily(family);
+    }
+
+    /**
+     * Looks up a tinted tree definition matching the zone's color family and
+     * vanilla tree type. E.g., getTintedTreeDef("blue", "acacia") returns
+     * the blue_acacia_tree definition.
+     *
+     * For "oak" type, returns the zone's existing oak blocks directly.
+     */
+    private static TreeDefinition getTintedTreeDef(String tintFamily, String vanillaType) {
+        if ("oak".equals(vanillaType)) {
+            return getTreeDefForFamily(tintFamily);
+        }
+        String id = "bicbiome:" + tintFamily + "_" + vanillaType + "_tree";
+        TreeDefinition def = TreeDefinitions.byId(id);
+        return def != null ? def : getTreeDefForFamily(tintFamily);
+    }
+
+    /**
+     * Handles tree selection for pure TUNG zones: uses the definition's tree color
+     * preference if set, or chromatic gradient color.
+     */
+    private TreeDefinition handleTungZone(long worldSeed, int x, int z) {
         String defFamily = getDefinitionTreeFamily();
         if (defFamily != null && !"tung".equals(defFamily)) {
-            TreeDefinition baseShape = getArchetypeBaseTree();
-            TreeDefinition colorSource = getTreeDefForFamily(defFamily);
-            return combineShapeAndColor(baseShape, colorSource);
+            return combineShapeAndColor(getArchetypeBaseTree(), getTreeDefForFamily(defFamily));
         }
-
-        // CHROMATIC biomes in TUNG zones: tree color follows the chromatic
-        // gradient so trees visually match the surrounding grass color.
         if (definition.colorScheme() == ColorScheme.CHROMATIC) {
             String chromaticFamily = getChromaticTreeFamily(worldSeed, x, z);
             if (chromaticFamily != null && !"tung".equals(chromaticFamily)) {
-                TreeDefinition baseShape = getArchetypeBaseTree();
-                TreeDefinition colorSource = getTreeDefForFamily(chromaticFamily);
-                return combineShapeAndColor(baseShape, colorSource);
+                return combineShapeAndColor(getArchetypeBaseTree(), getTreeDefForFamily(chromaticFamily));
             }
         }
-
         return getArchetypeBaseTree();
     }
 
@@ -778,10 +885,6 @@ public class ParameterizedBiome extends Biome {
                     // Select tree based on the zone at this position + archetype shape
                     TreeDefinition treeDef = getTreeDefinitionForPosition(world, worldSeed, x, z, random);
 
-                    // Archetype-based huge tree chance:
-                    // Jungle/mega_jungle: 1 in 5 trees is huge
-                    // Forest/rainforest: 1 in 15 trees is huge
-                    // Other archetypes: no huge trees
                     int hugeChance = archetype.hugeTreeChance();
                     if (hugeChance > 0 && random.nextInt(hugeChance) == 0) {
                         TreeDefinition hugeDef = getHugeVariant(treeDef);

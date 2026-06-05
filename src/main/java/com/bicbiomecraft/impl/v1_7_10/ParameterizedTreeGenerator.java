@@ -49,6 +49,10 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
                 return generateTriangleTree(world, rand, x, y, z, log, leaf);
             case SHRUB:
                 return generateShrub(world, rand, x, y, z, log, leaf);
+            case ACACIA:
+                return generateAcaciaTree(world, rand, x, y, z, log, leaf);
+            case SPRUCE:
+                return generateSpruceTree(world, rand, x, y, z, log, leaf);
             case NORMAL:
             default:
                 return generateNormalTree(world, rand, x, y, z, log, leaf);
@@ -222,6 +226,207 @@ public class ParameterizedTreeGenerator extends WorldGenAbstractTree {
                 }
             }
         }
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Acacia tree (flat-topped with diagonal trunk)
+    // Reference: WorldGenSavannaTree
+    // -------------------------------------------------------------------------
+
+    private boolean generateAcaciaTree(World world, Random rand, int x, int y, int z,
+                                        Block log, Block leaf) {
+        int height = rand.nextInt(3) + rand.nextInt(3) + 5;
+
+        if (y < 1 || y + height + 1 > 256) return false;
+        if (!isSoilBlock(world, new BlockPos(x, y - 1, z))) return false;
+
+        // Space check
+        for (int iy = y; iy <= y + 1 + height; iy++) {
+            int radius = 1;
+            if (iy == y) radius = 0;
+            if (iy >= y + 1 + height - 2) radius = 2;
+            for (int ix = x - radius; ix <= x + radius; ix++) {
+                for (int iz = z - radius; iz <= z + radius; iz++) {
+                    if (iy < 0 || iy >= 256) return false;
+                    if (!isReplaceableBlock(world, new BlockPos(ix, iy, iz))) return false;
+                }
+            }
+        }
+
+        BlockPos soilPos = new BlockPos(x, y - 1, z);
+        world.getBlockState(soilPos).getBlock().onPlantGrow(
+            world.getBlockState(soilPos), world, soilPos, new BlockPos(x, y, z));
+
+        // Pick a random horizontal direction for the trunk bend
+        EnumFacing bendDir = EnumFacing.Plane.HORIZONTAL.random(rand);
+        int bendStart = height - rand.nextInt(4) - 1;
+        int bendRemaining = 3 - rand.nextInt(3);
+        int trunkX = x;
+        int trunkZ = z;
+        int topTrunkY = 0;
+
+        // Build the trunk, bending partway up
+        for (int i = 0; i < height; i++) {
+            int iy = y + i;
+            if (i >= bendStart && bendRemaining > 0) {
+                trunkX += bendDir.getFrontOffsetX();
+                trunkZ += bendDir.getFrontOffsetZ();
+                bendRemaining--;
+            }
+            BlockPos trunkPos = new BlockPos(trunkX, iy, trunkZ);
+            IBlockState existing = world.getBlockState(trunkPos);
+            if (existing.getBlock().isAir(existing, world, trunkPos)
+                    || existing.getBlock().isLeaves(existing, world, trunkPos)) {
+                this.setBlockAndNotifyAdequately(world, trunkPos, log.getDefaultState());
+                topTrunkY = iy;
+            }
+        }
+
+        // Flat leaf canopy at the top: radius 3 disc then radius 1 disc above
+        BlockPos canopyCenter = new BlockPos(trunkX, topTrunkY, trunkZ);
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                if (Math.abs(dx) != 3 || Math.abs(dz) != 3) {
+                    setLeafIfClear(world, canopyCenter.add(dx, 0, dz), leaf);
+                }
+            }
+        }
+        BlockPos above = canopyCenter.up();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                setLeafIfClear(world, above.add(dx, 0, dz), leaf);
+            }
+        }
+        setLeafIfClear(world, above.east(2), leaf);
+        setLeafIfClear(world, above.west(2), leaf);
+        setLeafIfClear(world, above.south(2), leaf);
+        setLeafIfClear(world, above.north(2), leaf);
+
+        // Optional secondary branch in a different direction
+        EnumFacing secondDir = EnumFacing.Plane.HORIZONTAL.random(rand);
+        if (secondDir != bendDir) {
+            int secondStart = bendStart - rand.nextInt(2) - 1;
+            int secondLen = 1 + rand.nextInt(3);
+            int sX = x;
+            int sZ = z;
+            int sTopY = 0;
+
+            for (int i = secondStart; i < height && secondLen > 0; i++) {
+                if (i >= 1) {
+                    int iy = y + i;
+                    sX += secondDir.getFrontOffsetX();
+                    sZ += secondDir.getFrontOffsetZ();
+                    BlockPos bp = new BlockPos(sX, iy, sZ);
+                    IBlockState existing = world.getBlockState(bp);
+                    if (existing.getBlock().isAir(existing, world, bp)
+                            || existing.getBlock().isLeaves(existing, world, bp)) {
+                        this.setBlockAndNotifyAdequately(world, bp, log.getDefaultState());
+                        sTopY = iy;
+                    }
+                }
+                secondLen--;
+            }
+
+            if (sTopY > 0) {
+                BlockPos sc = new BlockPos(sX, sTopY, sZ);
+                for (int dx = -2; dx <= 2; dx++) {
+                    for (int dz = -2; dz <= 2; dz++) {
+                        if (Math.abs(dx) != 2 || Math.abs(dz) != 2) {
+                            setLeafIfClear(world, sc.add(dx, 0, dz), leaf);
+                        }
+                    }
+                }
+                BlockPos scAbove = sc.up();
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        setLeafIfClear(world, scAbove.add(dx, 0, dz), leaf);
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Spruce tree (layered conical, like a Christmas tree)
+    // Reference: WorldGenTaiga2
+    // -------------------------------------------------------------------------
+
+    private boolean generateSpruceTree(World world, Random rand, int x, int y, int z,
+                                        Block log, Block leaf) {
+        int height = rand.nextInt(4) + 6;
+        int bareTrunk = 1 + rand.nextInt(2);
+        int leafLayers = height - bareTrunk;
+        int maxLeafRadius = 2 + rand.nextInt(2);
+
+        if (y < 1 || y + height + 1 > world.getHeight()) return false;
+        if (!isSoilBlock(world, new BlockPos(x, y - 1, z))) return false;
+
+        // Space check
+        for (int iy = y; iy <= y + 1 + height; iy++) {
+            int radius = (iy - y < bareTrunk) ? 0 : maxLeafRadius;
+            for (int ix = x - radius; ix <= x + radius; ix++) {
+                for (int iz = z - radius; iz <= z + radius; iz++) {
+                    if (iy < 0 || iy >= world.getHeight()) return false;
+                    IBlockState st = world.getBlockState(new BlockPos(ix, iy, iz));
+                    if (!st.getBlock().isAir(st, world, new BlockPos(ix, iy, iz))
+                            && !st.getBlock().isLeaves(st, world, new BlockPos(ix, iy, iz))) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        BlockPos soilPos = new BlockPos(x, y - 1, z);
+        world.getBlockState(soilPos).getBlock().onPlantGrow(
+            world.getBlockState(soilPos), world, soilPos, new BlockPos(x, y, z));
+
+        // Leaf layers: conical shape narrowing upward
+        int currentRadius = rand.nextInt(2);
+        int nextShrink = 1;
+        int shrinkCounter = 0;
+
+        for (int layer = 0; layer <= leafLayers; layer++) {
+            int iy = y + height - layer;
+            for (int ix = x - currentRadius; ix <= x + currentRadius; ix++) {
+                int dx = ix - x;
+                for (int iz = z - currentRadius; iz <= z + currentRadius; iz++) {
+                    int dz = iz - z;
+                    if (Math.abs(dx) != currentRadius || Math.abs(dz) != currentRadius || currentRadius <= 0) {
+                        BlockPos leafPos = new BlockPos(ix, iy, iz);
+                        IBlockState existing = world.getBlockState(leafPos);
+                        if (existing.getBlock().canBeReplacedByLeaves(existing, world, leafPos)) {
+                            this.setBlockAndNotifyAdequately(world, leafPos, leaf.getDefaultState());
+                        }
+                    }
+                }
+            }
+
+            if (currentRadius >= nextShrink) {
+                currentRadius = shrinkCounter;
+                shrinkCounter = 1;
+                nextShrink++;
+                if (nextShrink > maxLeafRadius) {
+                    nextShrink = maxLeafRadius;
+                }
+            } else {
+                currentRadius++;
+            }
+        }
+
+        // Trunk
+        int trunkTop = rand.nextInt(3);
+        for (int i = 0; i < height - trunkTop; i++) {
+            BlockPos trunkPos = new BlockPos(x, y + i, z);
+            IBlockState existing = world.getBlockState(trunkPos);
+            if (existing.getBlock().isAir(existing, world, trunkPos)
+                    || existing.getBlock().isLeaves(existing, world, trunkPos)) {
+                this.setBlockAndNotifyAdequately(world, trunkPos, log.getDefaultState());
+            }
+        }
+
         return true;
     }
 

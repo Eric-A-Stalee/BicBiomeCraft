@@ -56,6 +56,7 @@ public class BicBiomeCraft {
         // before model baking. Entity renderers also register here (1.11.2
         // requires IRenderFactory registration before init).
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
+            ClientProxy.registerTintedModelLoader();
             ClientProxy.registerModels();
             ClientProxy.registerRenderers();
         }

@@ -110,26 +110,14 @@ tile.white_log.name=White Log
 tile.white_leaf.name=White Leaves
 tile.yellow_log.name=Yellow Log
 tile.yellow_leaf.name=Yellow Leaves
-tile.blue_log.name=Blue Log
-tile.blue_leaf.name=Blue Leaves
-tile.green_log.name=Green Log
-tile.green_leaf.name=Green Leaves
-tile.orange_log.name=Orange Log
-tile.orange_leaf.name=Orange Leaves
-tile.red_log.name=Red Log
-tile.red_leaf.name=Red Leaves
-
-# === Sapling Blocks ===
-tile.tung_sapling.name=Tung Sapling
-tile.nether_sapling.name=Nether Sapling
-tile.glass_sapling.name=Glass Sapling
-tile.purple_sapling.name=Purple Sapling
-tile.white_sapling.name=White Sapling
-tile.yellow_sapling.name=Yellow Sapling
-tile.blue_sapling.name=Blue Sapling
-tile.green_sapling.name=Green Sapling
-tile.orange_sapling.name=Orange Sapling
-tile.red_sapling.name=Red Sapling
+tile.blue_log.name=Blue Oak Wood
+tile.blue_leaf.name=Blue Oak Leaves
+tile.green_log.name=Green Oak Wood
+tile.green_leaf.name=Green Oak Leaves
+tile.orange_log.name=Orange Oak Wood
+tile.orange_leaf.name=Orange Oak Leaves
+tile.red_log.name=Red Oak Wood
+tile.red_leaf.name=Red Oak Leaves
 
 # === Staffs ===
 item.bongika_staff.name=Bongika Staff
@@ -152,3 +140,10 @@ entity.bicbiomecraft.tung_boss.name=Tung
 entity.bicbiomecraft.wonderer.name=Wonderer
 entity.bicbiomecraft.ninja.name=Ninja
 entity.bicbiomecraft.giant_ninja.name=Giant Ninja
+
+# === Mod-specific color names (no vanilla translation key available) ===
+bicbiomecraft.color.nether=Nether
+bicbiomecraft.color.tung=Tung
+bicbiomecraft.blocktype.wood=Wood
+bicbiomecraft.blocktype.leaves=Leaves
+bicbiomecraft.blocktype.sapling=Sapling
