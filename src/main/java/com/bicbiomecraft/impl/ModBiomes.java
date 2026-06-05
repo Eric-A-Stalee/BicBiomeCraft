@@ -5,17 +5,25 @@ import com.bicbiomecraft.data.BiomeDefinitions;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.TerrainProfile;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraftforge.common.BiomeDictionary;
-import net.minecraftforge.common.BiomeDictionary.Type;
 import net.minecraftforge.common.BiomeManager;
-import net.minecraftforge.registries.IForgeRegistry;
+import net.minecraftforge.registries.RegisterEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Biome registration for Forge 1.19.4.
+ *
+ * Migrated from 1.18.2:
+ * - IForgeRegistry<Biome> -> RegisterEvent.RegisterHelper<Biome>
+ * - setRegistryName() removed -> helper.register(ResourceLocation, Biome)
+ * - BiomeDictionary removed in 1.19.x -> biome tagging is now data-driven via tags
+ *   (tags can be added via datapacks: data/forge/tags/worldgen/biome/*.json)
+ */
 public class ModBiomes {
     public static final int FIRST_BIOME_ID = 40;
     private static final List<ParameterizedBiome> ALL_PB = new ArrayList<>();
@@ -34,16 +42,18 @@ public class ModBiomes {
         BiomeDefinitions.SWINTER,
     };
 
-    public static void registerBiomes(IForgeRegistry<Biome> registry) {
+    public static void registerBiomes(RegisterEvent.RegisterHelper<Biome> helper) {
         int baseCount=0, hillsCount=0;
         for (BiomeDefinition def : ARCHETYPE_DEFINITIONS) {
             ParameterizedBiome basePb = new ParameterizedBiome(nextId++, def, def.type().baseProfile());
-            registry.register(basePb.getBiome());
+            ResourceLocation baseName = basePb.getRegistryKey().location();
+            helper.register(baseName, basePb.getBiome());
             ALL_PB.add(basePb); REGISTRY.put(def.id(), basePb); PROFILE_REGISTRY.put(def.id()+":surface", basePb); baseCount++;
             if (supportsHillsVariant(def)) {
                 TerrainProfile hp = def.type().hillsProfile();
                 ParameterizedBiome hillsPb = new ParameterizedBiome(nextId++, def, hp);
-                registry.register(hillsPb.getBiome());
+                ResourceLocation hillsName = hillsPb.getRegistryKey().location();
+                helper.register(hillsName, hillsPb.getBiome());
                 ALL_PB.add(hillsPb); PROFILE_REGISTRY.put(def.id()+":hills", hillsPb); hillsCount++;
             }
         }
@@ -67,33 +77,16 @@ public class ModBiomes {
         tagBiomes(); registerStructureSpawns();
     }
 
+    /**
+     * BiomeDictionary was removed in 1.19.x. Biome tagging is now data-driven
+     * via biome tags (data/forge/tags/worldgen/biome/*.json).
+     * This is a no-op stub -- tag JSON files should be generated for proper integration.
+     */
     private static void tagBiomes() {
-        for (ParameterizedBiome pb : ALL_PB) {
-            BiomeType type = pb.getDefinition().type();
-            ResourceKey<Biome> key = pb.getRegistryKey();
-            switch (type) {
-                case GRASSLAND: BiomeDictionary.addTypes(key, Type.PLAINS); break;
-                case JUNGLE: case MEGA_JUNGLE: BiomeDictionary.addTypes(key, Type.JUNGLE, Type.HOT, Type.WET, Type.DENSE); break;
-                case FOREST: BiomeDictionary.addTypes(key, Type.FOREST); break;
-                case SWAMP: BiomeDictionary.addTypes(key, Type.SWAMP, Type.WET); break;
-                case HILLS: BiomeDictionary.addTypes(key, Type.HILLS); break;
-                case MOUNTAIN: BiomeDictionary.addTypes(key, Type.MOUNTAIN); break;
-                case DESERT_MOUNTAIN: BiomeDictionary.addTypes(key, Type.MOUNTAIN, Type.HOT, Type.DRY); break;
-                case DEATH: BiomeDictionary.addTypes(key, Type.HOT, Type.DRY, Type.WASTELAND, Type.SPOOKY); break;
-                case ISLAND: BiomeDictionary.addTypes(key, Type.BEACH, Type.WATER); break;
-                case MEADOW: BiomeDictionary.addTypes(key, Type.PLAINS, Type.LUSH); break;
-                case SAVANNA: BiomeDictionary.addTypes(key, Type.HOT, Type.DRY, Type.SPARSE); break;
-                case WASTELAND: BiomeDictionary.addTypes(key, Type.WASTELAND, Type.DRY, Type.DEAD); break;
-                case GLACIER: BiomeDictionary.addTypes(key, Type.COLD, Type.SNOWY); break;
-                case RAINFOREST: BiomeDictionary.addTypes(key, Type.JUNGLE, Type.WET, Type.DENSE); break;
-                case ALL_TREES: BiomeDictionary.addTypes(key, Type.FOREST, Type.DENSE, Type.LUSH); break;
-                case WINTER: BiomeDictionary.addTypes(key, Type.COLD, Type.SNOWY, Type.FOREST); break;
-                case GEOMETRIC_PILLAR: case GEOMETRIC_TRIANGLE: BiomeDictionary.addTypes(key, Type.MAGICAL, Type.FOREST); break;
-                default: break;
-            }
-        }
+        System.out.println("[BicBiomeCraft] Biome tagging stubbed for 1.19.4 (BiomeDictionary removed, use data-driven tags).");
     }
-    private static void registerStructureSpawns() { System.out.println("[BicBiomeCraft] Structure spawns stubbed for 1.18.2."); }
+
+    private static void registerStructureSpawns() { System.out.println("[BicBiomeCraft] Structure spawns stubbed for 1.19.4."); }
     private static boolean supportsHillsVariant(BiomeDefinition def) {
         if (def.type().hillsProfile()==null) return false;
         String[] profiles = def.terrainProfileIds(); if (profiles==null||profiles.length==0) return false;

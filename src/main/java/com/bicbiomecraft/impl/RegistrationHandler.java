@@ -1,48 +1,46 @@
 package com.bicbiomecraft.impl;
 
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraftforge.client.event.ColorHandlerEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.ModelRegistryEvent;
-import net.minecraftforge.event.RegistryEvent;
+import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.registries.RegisterEvent;
 
 /**
- * Event-driven registration handler for Forge 1.18.2.
+ * Event-driven registration handler for Forge 1.19.4.
  *
- * Migrated from 1.16.5:
- * - Block/Item/Biome: new package paths
- * - Entity attributes: GlobalEntityTypeAttributes.put() removed
- *   -> EntityAttributeCreationEvent (mod bus event, fires before commonSetup)
+ * Migrated from 1.18.2:
+ * - RegistryEvent.Register<T> removed -> RegisterEvent
+ * - ColorHandlerEvent -> RegisterColorHandlersEvent
+ * - ModelRegistryEvent -> ModelEvent.RegisterGeometryLoaders
+ * - setRegistryName() removed -> RegisterEvent.register(key, name, supplier)
  */
 public class RegistrationHandler {
 
     @SubscribeEvent
-    public void registerBlocks(RegistryEvent.Register<Block> event) {
-        ModBlocks.registerAll(event.getRegistry());
-        System.out.println("[BicBiomeCraft] Block registration complete via RegistryEvent.");
-    }
-
-    @SubscribeEvent
-    public void registerItems(RegistryEvent.Register<Item> event) {
-        ModItems.registerAll(event.getRegistry());
-        System.out.println("[BicBiomeCraft] Item registration complete via RegistryEvent.");
-    }
-
-    @SubscribeEvent
-    public void registerBiomes(RegistryEvent.Register<Biome> event) {
-        ModBiomes.registerBiomes(event.getRegistry());
-        System.out.println("[BicBiomeCraft] Biome registration complete via RegistryEvent.");
-    }
-
-    @SubscribeEvent
-    public void registerEntities(RegistryEvent.Register<EntityType<?>> event) {
-        ModEntities.registerAll(event.getRegistry());
+    public void onRegister(RegisterEvent event) {
+        event.register(Registries.BLOCK, helper -> {
+            ModBlocks.registerAll(helper);
+            System.out.println("[BicBiomeCraft] Block registration complete via RegisterEvent.");
+        });
+        event.register(Registries.ITEM, helper -> {
+            ModItems.registerAll(helper);
+            System.out.println("[BicBiomeCraft] Item registration complete via RegisterEvent.");
+        });
+        event.register(Registries.BIOME, helper -> {
+            ModBiomes.registerBiomes(helper);
+            System.out.println("[BicBiomeCraft] Biome registration complete via RegisterEvent.");
+        });
+        event.register(Registries.ENTITY_TYPE, helper -> {
+            ModEntities.registerAll(helper);
+        });
     }
 
     /**
@@ -66,27 +64,27 @@ public class RegistrationHandler {
     }
 
     @SubscribeEvent
-    public void registerModels(ModelRegistryEvent event) {
+    public void registerModels(ModelEvent.RegisterGeometryLoaders event) {
         if (FMLEnvironment.dist.isClient()) {
             ClientProxy.registerTintedModelLoader();
             ClientProxy.registerModels();
-            System.out.println("[BicBiomeCraft] Model registration complete via ModelRegistryEvent.");
+            System.out.println("[BicBiomeCraft] Model registration complete via ModelEvent.");
         }
     }
 
     @SubscribeEvent
-    public void registerBlockColors(ColorHandlerEvent.Block event) {
+    public void registerBlockColors(RegisterColorHandlersEvent.Block event) {
         if (FMLEnvironment.dist.isClient()) {
             ClientProxy.registerBlockColors(event.getBlockColors());
-            System.out.println("[BicBiomeCraft] Block color registration complete via ColorHandlerEvent.Block.");
+            System.out.println("[BicBiomeCraft] Block color registration complete.");
         }
     }
 
     @SubscribeEvent
-    public void registerItemColors(ColorHandlerEvent.Item event) {
+    public void registerItemColors(RegisterColorHandlersEvent.Item event) {
         if (FMLEnvironment.dist.isClient()) {
             ClientProxy.registerItemColors(event.getItemColors());
-            System.out.println("[BicBiomeCraft] Item color registration complete via ColorHandlerEvent.Item.");
+            System.out.println("[BicBiomeCraft] Item color registration complete.");
         }
     }
 }

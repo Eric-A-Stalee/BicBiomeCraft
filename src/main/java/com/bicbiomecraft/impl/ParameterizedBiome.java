@@ -2,7 +2,7 @@ package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.color.ChromaticColorProvider;
 import com.bicbiomecraft.data.*;
-import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
@@ -16,6 +16,17 @@ import net.minecraft.world.level.biome.MobSpawnSettings;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Parameterized biome for Forge 1.19.4.
+ *
+ * Migrated from 1.18.2:
+ * - Registry.BIOME_REGISTRY -> Registries.BIOME
+ * - setRegistryName() removed -> registration handled by RegisterEvent in ModBiomes
+ * - Biome.BiomeCategory removed -> biome categorization is now tag-based
+ * - Biome.Precipitation: SNOW/RAIN/NONE still exist but BiomeBuilder.precipitation()
+ *   changed: hasPrecipitation(boolean) replaces precipitation(Precipitation)
+ * - BiomeGenerationSettings.Builder now takes PlainBiomeGenerationSettings.InLookup
+ */
 public class ParameterizedBiome {
     private final BiomeDefinition definition;
     private final TerrainProfile profile;
@@ -30,27 +41,22 @@ public class ParameterizedBiome {
         this.definition = definition; this.profile = profile;
         this.zoneVariationEnabled = shouldEnableZoneVariation(definition);
         String regName = definition.id().replace("bicbiome:","")+"_"+profile.id();
-        this.registryKey = ResourceKey.create(Registry.BIOME_REGISTRY, new ResourceLocation(BicBiomeCraft.MODID, regName));
+        this.registryKey = ResourceKey.create(Registries.BIOME, new ResourceLocation(BicBiomeCraft.MODID, regName));
         this.biome = buildBiome(definition, profile);
-        this.biome.setRegistryName(BicBiomeCraft.MODID, regName);
         METADATA.put(registryKey, this); BIOME_METADATA.put(biome, this);
     }
 
     private static Biome buildBiome(BiomeDefinition definition, TerrainProfile profile) {
-        Biome.Precipitation precipitation;
-        if (definition.enableSnow() || definition.temperature() < 0.15F) precipitation = Biome.Precipitation.SNOW;
-        else if (definition.disableRain()) precipitation = Biome.Precipitation.NONE;
-        else precipitation = Biome.Precipitation.RAIN;
+        boolean hasPrecipitation = !(definition.disableRain() && !definition.enableSnow() && definition.temperature() >= 0.15F);
         int grassColor = definition.grassColor() != -1 ? definition.grassColor() : 0x99FFFF;
         BiomeSpecialEffects.Builder ambience = new BiomeSpecialEffects.Builder()
             .waterColor(4159204).waterFogColor(329011).fogColor(12638463)
             .skyColor(getSkyColor(definition.temperature()))
             .grassColorOverride(grassColor).foliageColorOverride(scaleColor(grassColor, 0.90));
         MobSpawnSettings.Builder spawns = new MobSpawnSettings.Builder();
-        BiomeGenerationSettings.Builder generation = new BiomeGenerationSettings.Builder();
+        BiomeGenerationSettings.PlainBuilder generation = new BiomeGenerationSettings.PlainBuilder();
         return new Biome.BiomeBuilder()
-            .precipitation(precipitation)
-            .biomeCategory(mapToCategory(definition.type()))
+            .hasPrecipitation(hasPrecipitation)
             .temperature(definition.temperature())
             .downfall(definition.rainfall())
             .specialEffects(ambience.build())
@@ -61,19 +67,6 @@ public class ParameterizedBiome {
     private static int getSkyColor(float temperature) {
         float t = temperature / 3.0F; t = Math.max(-1.0F, Math.min(1.0F, t));
         return Mth.hsvToRgb(0.62222224F - t * 0.05F, 0.5F + t * 0.1F, 1.0F);
-    }
-    private static Biome.BiomeCategory mapToCategory(BiomeType type) {
-        switch (type) {
-            case JUNGLE: case MEGA_JUNGLE: case RAINFOREST: return Biome.BiomeCategory.JUNGLE;
-            case FOREST: case ALL_TREES: return Biome.BiomeCategory.FOREST;
-            case SWAMP: return Biome.BiomeCategory.SWAMP;
-            case DESERT_MOUNTAIN: return Biome.BiomeCategory.DESERT;
-            case SAVANNA: return Biome.BiomeCategory.SAVANNA;
-            case GLACIER: case WINTER: return Biome.BiomeCategory.ICY;
-            case ISLAND: return Biome.BiomeCategory.BEACH;
-            case DEATH: return Biome.BiomeCategory.NETHER;
-            default: return Biome.BiomeCategory.PLAINS;
-        }
     }
 
     public static int getColorForZone(ZoneType zone, BiomeDefinition def) {

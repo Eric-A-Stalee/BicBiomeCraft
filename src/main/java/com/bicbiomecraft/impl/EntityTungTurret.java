@@ -57,8 +57,8 @@ public class EntityTungTurret extends Monster {
         this.playSound(SoundEvents.ARROW_SHOOT, 1.0F, 1.0F/(this.random.nextFloat()*0.4F+0.8F));
     }
     @Override protected SoundEvent getAmbientSound() { return null; }
-    @Override protected SoundEvent getHurtSound(DamageSource src) { return SoundEvents.UI_BUTTON_CLICK; }
-    @Override protected SoundEvent getDeathSound() { return SoundEvents.ITEM_BREAK; }
+    @Override protected SoundEvent getHurtSound(DamageSource src) { return SoundEvents.UI_BUTTON_CLICK.get(); }
+    @Override protected SoundEvent getDeathSound() { return SoundEvents.GENERIC_EXPLODE; }
     @Override public boolean removeWhenFarAway(double d) { return false; }
     @Override public void addAdditionalSaveData(CompoundTag tag) { super.addAdditionalSaveData(tag); tag.putString("TurretDefId",definition.id()); tag.putInt("FireCooldown",fireCooldown); }
     @Override public void readAdditionalSaveData(CompoundTag tag) {

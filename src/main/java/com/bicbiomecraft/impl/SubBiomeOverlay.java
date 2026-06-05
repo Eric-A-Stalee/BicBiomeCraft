@@ -12,14 +12,22 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.core.BlockPos;
-import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
 
+/**
+ * Debug overlay for Forge 1.19.4.
+ *
+ * Migrated from 1.18.2:
+ * - RenderGameOverlayEvent.Text removed -> CustomizeGuiOverlayEvent.DebugText
+ * - mc.options.renderDebug -> mc.getDebugOverlay().showDebugScreen() (but we just check
+ *   if the event fires, since DebugText only fires when F3 is showing)
+ */
 @OnlyIn(Dist.CLIENT)
 public class SubBiomeOverlay {
     @SubscribeEvent
-    public void onRenderDebugText(RenderGameOverlayEvent.Text event) {
+    public void onRenderDebugText(CustomizeGuiOverlayEvent.DebugText event) {
         Minecraft mc=Minecraft.getInstance();
-        if (mc.options.renderDebug && mc.player!=null && mc.level!=null) {
+        if (mc.player!=null && mc.level!=null) {
             Player player=mc.player; Level world=mc.level;
             int x=Mth.floor(player.getX()),y=Mth.floor(player.getY()),z=Mth.floor(player.getZ());
             Biome biome=world.getBiome(new BlockPos(x,0,z)).value();

@@ -33,7 +33,7 @@ public class EntityWonderer extends Monster {
     }
     @Override public boolean doHurtTarget(net.minecraft.world.entity.Entity target) {
         float damage = 7.0F + this.random.nextInt(15);
-        boolean hit = target.hurt(DamageSource.mobAttack(this), damage);
+        boolean hit = target.hurt(this.damageSources().mobAttack(this), damage);
         if (hit) target.push(-Math.sin(this.getYRot()*(float)Math.PI/180F)*0.5F, 0.1D, Math.cos(this.getYRot()*(float)Math.PI/180F)*0.5F);
         return hit;
     }

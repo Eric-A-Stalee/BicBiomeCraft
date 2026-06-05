@@ -13,9 +13,16 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 
-import java.util.Random;
-
+/**
+ * Leaf block for Forge 1.19.4.
+ *
+ * Migrated from 1.18.2:
+ * - Random -> RandomSource in randomTick/animateTick signatures
+ * - Material.LEAVES still exists in 1.19.4 (removed in 1.20)
+ * - BlockState.getMaterial().isSolid() -> BlockState.isSolid() (but getMaterial still exists)
+ */
 public class ParameterizedLeafBlock extends Block {
     private final TreeDefinition tree;
     private int[] leafDecayCache;
@@ -28,7 +35,7 @@ public class ParameterizedLeafBlock extends Block {
     public String getVanillaTreeType() { return tree.vanillaTreeType(); }
 
     @Override
-    public void randomTick(BlockState state, ServerLevel world, BlockPos pos, Random rand) {
+    public void randomTick(BlockState state, ServerLevel world, BlockPos pos, RandomSource rand) {
         if (world.isClientSide) return;
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         final int reach = 4, width = 32, area = width * width, half = width / 2, span = reach + 1;
@@ -66,9 +73,9 @@ public class ParameterizedLeafBlock extends Block {
         if (idx >= 0 && idx < cache.length && cache[idx] == -2) cache[idx] = dist;
     }
     @Override @OnlyIn(Dist.CLIENT)
-    public void animateTick(BlockState state, Level world, BlockPos pos, Random rand) {
+    public void animateTick(BlockState state, Level world, BlockPos pos, RandomSource rand) {
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
-        if (world.isRaining() && !world.getBlockState(pos.below()).getMaterial().isSolid() && rand.nextInt(15) == 1) {
+        if (world.isRaining() && !world.getBlockState(pos.below()).canOcclude() && rand.nextInt(15) == 1) {
             world.addParticle(ParticleTypes.DRIPPING_WATER, false, x + rand.nextFloat(), y - 0.05D, z + rand.nextFloat(), 0,0,0);
         }
         if (tree.id().contains("nether")) {

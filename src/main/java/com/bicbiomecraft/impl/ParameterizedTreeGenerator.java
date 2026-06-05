@@ -114,7 +114,7 @@ public class ParameterizedTreeGenerator {
         int height = rand.nextInt(3) + rand.nextInt(3) + 5;
         if (y < world.getMinBuildHeight() + 1 || y + height + 1 > world.getMaxBuildHeight()) return false;
         if (!isSoilBlock(world, new BlockPos(x, y - 1, z))) return false;
-        Direction bendDir = Direction.Plane.HORIZONTAL.getRandomDirection(rand);
+        Direction bendDir = Direction.Plane.HORIZONTAL.getRandomDirection(net.minecraft.util.RandomSource.create(rand.nextLong()));
         int bendStart = height - rand.nextInt(4) - 1, bendRemaining = 3 - rand.nextInt(3);
         int trunkX = x, trunkZ = z, topTrunkY = 0;
         for (int i = 0; i < height; i++) { int iy = y + i;

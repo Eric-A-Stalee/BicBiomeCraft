@@ -61,7 +61,7 @@ public class EntityTungSoulEater extends Monster {
     }
     private void setChargeState(boolean c) { this.entityData.set(DW_CHARGE,(byte)(c?1:0)); }
     public boolean isCharging() { return this.entityData.get(DW_CHARGE)==1; }
-    @Override public boolean hurt(DamageSource source, float amount) { if (source.isFire()) return false; return super.hurt(source, amount); }
+    @Override public boolean hurt(DamageSource source, float amount) { if (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) return false; return super.hurt(source, amount); }
     @Override protected SoundEvent getAmbientSound() { return SoundEvents.GHAST_AMBIENT; }
     @Override protected SoundEvent getHurtSound(DamageSource src) { return SoundEvents.GHAST_SCREAM; }
     @Override protected SoundEvent getDeathSound() { return SoundEvents.GHAST_DEATH; }

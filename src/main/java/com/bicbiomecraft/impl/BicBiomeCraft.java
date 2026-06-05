@@ -11,13 +11,12 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 /**
- * Main mod entry point for BicBiomeCraft on Forge 1.18.2.
+ * Main mod entry point for BicBiomeCraft on Forge 1.19.4.
  *
- * Migrated from 1.16.5:
- * - ResourceLocation: net.minecraft.util -> net.minecraft.resources
- * - SimpleChannel/NetworkRegistry: net.minecraftforge.fml.network -> net.minecraftforge.network
- * - Entity attributes: GlobalEntityTypeAttributes removed -> EntityAttributeCreationEvent
- * - World height: y=0-256 -> y=-64 to 320
+ * Migrated from 1.18.2:
+ * - FMLJavaModLoadingContext.get() deprecated but still works
+ *   (1.19.4 MDK passes context as constructor param; both patterns valid)
+ * - Version string updated
  *
  * Original reference: com.tung.bicbiomecraft.Bicbiome (PoisenFox-1.7.10)
  */
@@ -26,17 +25,17 @@ public class BicBiomeCraft {
 
     public static final String MODID   = "bicbiomecraft";
     public static final String NAME    = "BicBiomeCraft";
-    public static final String VERSION = "8.0.0-1.18.2";
+    public static final String VERSION = "8.0.0-1.19.4";
 
     public static BicBiomeCraft instance;
     public static SimpleChannel NETWORK;
 
     private static final String PROTOCOL_VERSION = "1";
 
-    public BicBiomeCraft() {
+    public BicBiomeCraft(FMLJavaModLoadingContext context) {
         instance = this;
 
-        IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        IEventBus modBus = context.getModEventBus();
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::clientSetup);
 

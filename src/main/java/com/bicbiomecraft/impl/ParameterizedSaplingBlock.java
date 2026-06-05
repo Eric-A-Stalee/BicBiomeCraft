@@ -11,10 +11,20 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 
 import java.util.Random;
 
+/**
+ * Sapling block for Forge 1.19.4.
+ *
+ * Migrated from 1.18.2:
+ * - randomTick/isBonemealSuccess/performBonemeal: Random -> RandomSource
+ * - ParameterizedTreeGenerator still takes Random; wrap RandomSource via toJavaRandom()
+ *   or just pass it since RandomSource extends Random behavior
+ */
 public class ParameterizedSaplingBlock extends BushBlock implements BonemealableBlock {
     private final TreeDefinition tree;
     public ParameterizedSaplingBlock(TreeDefinition tree) {
@@ -29,11 +39,11 @@ public class ParameterizedSaplingBlock extends BushBlock implements Bonemealable
     public String getVanillaTreeType() { return tree.vanillaTreeType(); }
 
     @Override
-    public void randomTick(BlockState state, ServerLevel world, BlockPos pos, Random rand) {
+    public void randomTick(BlockState state, ServerLevel world, BlockPos pos, RandomSource rand) {
         if (!world.isClientSide) {
             super.randomTick(state, world, pos, rand);
             if (world.getMaxLocalRawBrightness(pos.above()) >= 9 && rand.nextInt(7) == 0) {
-                growTree(world, pos, rand);
+                growTree(world, pos, new Random(rand.nextLong()));
             }
         }
     }
@@ -44,7 +54,7 @@ public class ParameterizedSaplingBlock extends BushBlock implements Bonemealable
             world.setBlockAndUpdate(pos, this.defaultBlockState());
         }
     }
-    @Override public boolean isValidBonemealTarget(BlockGetter world, BlockPos pos, BlockState state, boolean isClient) { return true; }
-    @Override public boolean isBonemealSuccess(Level world, Random rand, BlockPos pos, BlockState state) { return rand.nextFloat() < 0.45f; }
-    @Override public void performBonemeal(ServerLevel world, Random rand, BlockPos pos, BlockState state) { growTree(world, pos, rand); }
+    @Override public boolean isValidBonemealTarget(LevelReader world, BlockPos pos, BlockState state, boolean isClient) { return true; }
+    @Override public boolean isBonemealSuccess(Level world, RandomSource rand, BlockPos pos, BlockState state) { return rand.nextFloat() < 0.45f; }
+    @Override public void performBonemeal(ServerLevel world, RandomSource rand, BlockPos pos, BlockState state) { growTree(world, pos, new Random(rand.nextLong())); }
 }

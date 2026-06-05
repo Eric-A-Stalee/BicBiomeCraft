@@ -37,7 +37,7 @@ public class EntityTungMonster extends Monster {
     @Override public void aiStep() {
         super.aiStep();
         if (!this.level.isClientSide && this.level.isDay()) {
-            float brightness = this.getBrightness();
+            float brightness = this.level.getMaxLocalRawBrightness(this.blockPosition()) / 15.0F;
             if (brightness > 0.5F && this.random.nextFloat() * 30.0F < (brightness - 0.4F) * 2.0F
                 && this.level.canSeeSky(new BlockPos((int)this.getX(), (int)(this.getY()+this.getBbHeight()), (int)this.getZ())))
                 this.setSecondsOnFire(8);

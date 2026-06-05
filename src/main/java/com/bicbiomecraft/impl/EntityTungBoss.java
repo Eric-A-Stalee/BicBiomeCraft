@@ -15,7 +15,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.BossEvent;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.world.level.Level;
@@ -26,7 +26,7 @@ import net.minecraft.world.damagesource.DamageSource;
 public class EntityTungBoss extends Monster {
     public static EntityType<EntityTungBoss> TYPE;
     private static final EntityDataAccessor<Byte> DW_CHARGE = SynchedEntityData.defineId(EntityTungBoss.class, EntityDataSerializers.BYTE);
-    private final ServerBossEvent bossInfo = new ServerBossEvent(new TextComponent("Tung Boss"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
+    private final ServerBossEvent bossInfo = new ServerBossEvent(Component.literal("Tung Boss"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
     private int attackTimer = 0, attackCooldown = 0;
     private double targetX, targetY, targetZ;
     private int waypointChangeTicks = 0;

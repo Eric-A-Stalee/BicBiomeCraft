@@ -10,15 +10,21 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+/**
+ * Armor item for Forge 1.19.4.
+ *
+ * Migrated from 1.18.2:
+ * - ArmorItem constructor: EquipmentSlot -> ArmorItem.Type
+ */
 public class ParameterizedArmor extends ArmorItem {
     private final MaterialDefinition material;
-    private static final EquipmentSlot[] SLOT_MAP = {
-        EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+    private static final ArmorItem.Type[] TYPE_MAP = {
+        ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS
     };
     private static final Map<String, ArmorMaterial> ARMOR_MATERIAL_CACHE = new HashMap<>();
 
     public ParameterizedArmor(MaterialDefinition material, int armorSlot) {
-        super(getOrCreateMaterial(material), SLOT_MAP[armorSlot], new Item.Properties());
+        super(getOrCreateMaterial(material), TYPE_MAP[armorSlot], new Item.Properties());
         this.material = material;
     }
     private static ArmorMaterial getOrCreateMaterial(MaterialDefinition mat) {

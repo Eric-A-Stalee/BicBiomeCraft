@@ -9,7 +9,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.InteractionResult;
@@ -24,7 +23,7 @@ public class ParameterizedStaff extends Item {
     private final StaffDefinition definition;
     public ParameterizedStaff(StaffDefinition definition) { super(buildProperties(definition)); this.definition=definition; }
     private static Item.Properties buildProperties(StaffDefinition definition) {
-        Item.Properties props=new Item.Properties().tab(CreativeModeTab.TAB_COMBAT).stacksTo(1);
+        Item.Properties props=new Item.Properties().stacksTo(1);
         if (definition.maxDurability()>0) props=props.defaultDurability(definition.maxDurability());
         return props;
     }

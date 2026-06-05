@@ -63,7 +63,7 @@ public class ZoneSyncEventHandler {
                 if (zone != null) {
                     BicBiomeCraft.NETWORK.sendTo(
                         new ZoneSyncMessage(cx, cz, zone.ordinal()),
-                        player.connection.getConnection(),
+                        player.connection.connection,
                         NetworkDirection.PLAY_TO_CLIENT);
                     sent.add(key);
                     count++;
