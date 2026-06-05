@@ -111,19 +111,33 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         // No-op: our models are generated programmatically
     }
 
+    /**
+     * Strips path prefixes added by ModelLoaderRegistry.getActualLocation().
+     * In 1.9.4, getActualLocation prepends "models/" to non-ModelResourceLocation paths,
+     * and item model loading adds "item/" before that. Block model loading adds "block/".
+     * We need the bare block name to match against our handled paths.
+     */
+    private static String stripPathPrefixes(String path) {
+        if (path.startsWith("models/block/")) return path.substring(13);
+        if (path.startsWith("models/item/"))  return path.substring(12);
+        if (path.startsWith("item/"))         return path.substring(5);
+        if (path.startsWith("block/"))        return path.substring(6);
+        return path;
+    }
+
     @Override
     public boolean accepts(ResourceLocation modelLocation) {
         if (!"bicbiomecraft".equals(modelLocation.getResourceDomain())) {
             return false;
         }
-        String path = modelLocation.getResourcePath();
+        String path = stripPathPrefixes(modelLocation.getResourcePath());
         return handledLogPaths.contains(path) || handledLeafPaths.contains(path) || handledSaplingPaths.contains(path);
     }
 
     @Override
     public IModel loadModel(ResourceLocation modelLocation) throws Exception {
-        String path = modelLocation.getResourcePath();
-        System.out.println("[TintedLoader] loadModel: " + modelLocation);
+        String path = stripPathPrefixes(modelLocation.getResourcePath());
+        System.out.println("[TintedLoader] loadModel: " + modelLocation + " (path=" + path + ")");
 
         TextureConfig config = configMap.get(path);
         if (config == null) {
@@ -144,9 +158,16 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             // axis=y and axis=none use X0_Y0 (no rotation)
         }
 
+        // Detect if this is an item model request (models/item/ path prefix)
+        boolean isItemModel = modelLocation.getResourcePath().startsWith("models/item/")
+                           || modelLocation.getResourcePath().startsWith("item/");
+
         if (isLog) {
             return loadTintedLogModel(config, rotation);
         } else if (handledSaplingPaths.contains(path)) {
+            if (isItemModel) {
+                return loadTintedSaplingItemModel(config);
+            }
             return loadTintedSaplingModel(config);
         } else {
             return loadTintedLeafModel(config);
@@ -202,8 +223,9 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         return baseModel;
     }
 
+    /** Block model for saplings placed in-world: cross shape with tintindex. */
     private IModel loadTintedSaplingModel(TextureConfig config) throws Exception {
-        ResourceLocation baseModelLoc = new ResourceLocation("minecraft", "block/cross");
+        ResourceLocation baseModelLoc = new ResourceLocation("bicbiomecraft", "block/tinted_cross");
         IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
 
         if (baseModel instanceof IRetexturableModel) {
@@ -212,7 +234,22 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             ));
         }
 
-        System.err.println("[BicBiomeCraft] WARNING: block/cross model is not retexturable");
+        System.err.println("[BicBiomeCraft] WARNING: block/tinted_cross model is not retexturable");
+        return baseModel;
+    }
+
+    /** Item model for saplings in inventory: flat sprite like vanilla saplings. */
+    private IModel loadTintedSaplingItemModel(TextureConfig config) throws Exception {
+        ResourceLocation baseModelLoc = new ResourceLocation("builtin/generated");
+        IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
+
+        if (baseModel instanceof IRetexturableModel) {
+            return ((IRetexturableModel) baseModel).retexture(ImmutableMap.of(
+                "layer0", config.texture1
+            ));
+        }
+
+        System.err.println("[BicBiomeCraft] WARNING: builtin/generated model is not retexturable");
         return baseModel;
     }
 
