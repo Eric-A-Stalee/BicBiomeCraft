@@ -1,0 +1,7 @@
+{
+    "parent": "bicbiomecraft:block/tinted_cube_column",
+    "textures": {
+        "end": "minecraft:blocks/log_birch spruce acacia_top",
+        "side": "minecraft:blocks/log_birch spruce acacia"
+    }
+}

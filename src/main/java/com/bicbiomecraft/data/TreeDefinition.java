@@ -15,7 +15,9 @@ public final class TreeDefinition {
     private final boolean hasVines;
     private final float branchChance;
     private final int tintColor;
+    private final String vanillaTreeType;
 
+    /** 13-param constructor: no tint, no vanilla type. */
     public TreeDefinition(
             String id,
             String displayName,
@@ -32,9 +34,10 @@ public final class TreeDefinition {
             float branchChance) {
         this(id, displayName, consolidatedFrom, logBlockId, leafBlockId,
              saplingId, hugeSaplingId, minHeight, maxHeight, leafRadius,
-             shape, hasVines, branchChance, 0);
+             shape, hasVines, branchChance, 0, null);
     }
 
+    /** 14-param constructor: tint but no vanilla type. */
     public TreeDefinition(
             String id,
             String displayName,
@@ -50,6 +53,28 @@ public final class TreeDefinition {
             boolean hasVines,
             float branchChance,
             int tintColor) {
+        this(id, displayName, consolidatedFrom, logBlockId, leafBlockId,
+             saplingId, hugeSaplingId, minHeight, maxHeight, leafRadius,
+             shape, hasVines, branchChance, tintColor, null);
+    }
+
+    /** Canonical 15-param constructor. */
+    public TreeDefinition(
+            String id,
+            String displayName,
+            String[] consolidatedFrom,
+            String logBlockId,
+            String leafBlockId,
+            String saplingId,
+            String hugeSaplingId,
+            int minHeight,
+            int maxHeight,
+            int leafRadius,
+            TreeShape shape,
+            boolean hasVines,
+            float branchChance,
+            int tintColor,
+            String vanillaTreeType) {
         this.id = id;
         this.displayName = displayName;
         this.consolidatedFrom = consolidatedFrom;
@@ -64,6 +89,7 @@ public final class TreeDefinition {
         this.hasVines = hasVines;
         this.branchChance = branchChance;
         this.tintColor = tintColor;
+        this.vanillaTreeType = vanillaTreeType;
     }
 
     public String id() { return id; }
@@ -85,4 +111,11 @@ public final class TreeDefinition {
 
     /** Whether this tree uses vanilla textures with a color tint instead of custom textures. */
     public boolean isTinted() { return tintColor != 0; }
+
+    /**
+     * Vanilla tree type string: "oak", "birch", "acacia", "spruce".
+     * Null = custom texture (tung/nether/etc). The impl layer maps this
+     * to actual vanilla texture names for dynamic model generation.
+     */
+    public String vanillaTreeType() { return vanillaTreeType; }
 }

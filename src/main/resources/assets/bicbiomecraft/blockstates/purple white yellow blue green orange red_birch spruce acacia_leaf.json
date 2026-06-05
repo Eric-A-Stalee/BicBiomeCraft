@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "normal": {
+            "model": "bicbiomecraft:purple white yellow blue green orange red_birch spruce acacia_leaf"
+        },
+        "inventory": {
+            "model": "bicbiomecraft:purple white yellow blue green orange red_birch spruce acacia_leaf"
+        }
+    }
+}

@@ -195,7 +195,7 @@ public final class BiomeDefinitions {
         0.0f,               // rainfall
         false,              // enableSnow
         true,               // disableRain
-        -999,               // treesPerChunk (none)
+        2,                  // treesPerChunk (was -999; bumped for tinted vanilla tree system)
         1,                  // flowersPerChunk
         17,                 // grassPerChunk
         0,                  // deadBushPerChunk

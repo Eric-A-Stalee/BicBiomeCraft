@@ -1,0 +1,8 @@
+{
+    "variants": {
+        "axis=y":    { "model": "bicbiomecraft:purple white yellow blue green orange red_birch spruce acacia_log" },
+        "axis=z":    { "model": "bicbiomecraft:purple white yellow blue green orange red_birch spruce acacia_log", "x": 90 },
+        "axis=x":    { "model": "bicbiomecraft:purple white yellow blue green orange red_birch spruce acacia_log", "x": 90, "y": 90 },
+        "axis=none": { "model": "bicbiomecraft:purple white yellow blue green orange red_birch spruce acacia_log" }
+    }
+}

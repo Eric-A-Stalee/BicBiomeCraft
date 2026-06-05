@@ -7,6 +7,8 @@ import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
 import net.minecraftforge.fml.common.registry.GameRegistry;
 import net.minecraft.block.Block;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -113,8 +115,8 @@ public class ModBlocks {
             String logName  = baseName + "_log";
             String leafName = baseName + "_leaf";
 
-            GameRegistry.registerBlock(log,  logName);
-            GameRegistry.registerBlock(leaf, leafName);
+            GameRegistry.registerBlock(log,  NamedItemBlock.class, logName);
+            GameRegistry.registerBlock(leaf, NamedItemBlock.class, leafName);
 
             REGISTRY.put(tree.logBlockId(),  log);
             REGISTRY.put(tree.leafBlockId(), leaf);
@@ -150,5 +152,21 @@ public class ModBlocks {
             System.err.println("[BicBiomeCraft] WARNING: Block not found: " + id);
         }
         return block;
+    }
+
+    /**
+     * ItemBlock subclass that delegates display name to the block's getLocalizedName().
+     * This ensures inventory tooltips show the constructed name (e.g., "White Spruce Log")
+     * instead of the raw unlocalized key (tile.white_spruce_log.name).
+     */
+    public static class NamedItemBlock extends ItemBlock {
+        public NamedItemBlock(Block block) {
+            super(block);
+        }
+
+        @Override
+        public String getItemStackDisplayName(ItemStack stack) {
+            return this.block.getLocalizedName();
+        }
     }
 }

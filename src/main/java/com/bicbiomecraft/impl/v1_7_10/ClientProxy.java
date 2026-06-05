@@ -8,9 +8,11 @@ import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockLog;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
+import net.minecraft.client.renderer.block.statemap.StateMapperBase;
 import net.minecraft.client.renderer.color.IBlockColor;
 import net.minecraft.client.renderer.color.IItemColor;
 import net.minecraft.item.Item;
@@ -18,6 +20,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockAccess;
 import net.minecraftforge.client.model.ModelLoader;
+import net.minecraftforge.client.model.ModelLoaderRegistry;
 import net.minecraftforge.fml.client.registry.IRenderFactory;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.model.ModelBiped;
@@ -28,6 +31,8 @@ import net.minecraft.entity.EntityLiving;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.common.MinecraftForge;
 
+import java.util.Map;
+
 /**
  * Client-side registration for entity renderers, block/item models, and keybindings.
  *
@@ -36,6 +41,15 @@ import net.minecraftforge.common.MinecraftForge;
  * generic. Model registration must happen during preInit (before model baking).
  */
 public class ClientProxy {
+
+    /**
+     * Register the TintedBlockModelLoader so it can intercept model requests
+     * for tinted vanilla tree blocks. Must be called early in preInit, before
+     * any model baking occurs.
+     */
+    public static void registerTintedModelLoader() {
+        ModelLoaderRegistry.registerLoader(new TintedBlockModelLoader());
+    }
 
     /**
      * Register model resource locations for all blocks and items.
@@ -70,15 +84,67 @@ public class ClientProxy {
             String baseName = stripNamespace(tree.id()).replace("_tree", "");
 
             Block log = ModBlocks.get(tree.logBlockId());
-            if (log != null) {
-                registerBlockModel(log, baseName + "_log");
-            }
-
             Block leaf = ModBlocks.get(tree.leafBlockId());
-            if (leaf != null) {
-                registerBlockModel(leaf, baseName + "_leaf");
+
+            if (tree.vanillaTreeType() != null && tree.isTinted()) {
+                // Tinted vanilla tree blocks: use custom state mapper to bypass
+                // blockstate JSON files. The TintedBlockModelLoader intercepts
+                // the model requests and generates models programmatically.
+                if (log != null) {
+                    registerTintedLogStateMapper(log, baseName + "_log");
+                    registerBlockModel(log, baseName + "_log");
+                }
+                if (leaf != null) {
+                    registerTintedLeafStateMapper(leaf, baseName + "_leaf");
+                    registerBlockModel(leaf, baseName + "_leaf");
+                }
+            } else {
+                // Custom-textured blocks: use standard JSON-based models
+                if (log != null) {
+                    registerBlockModel(log, baseName + "_log");
+                }
+                if (leaf != null) {
+                    registerBlockModel(leaf, baseName + "_leaf");
+                }
             }
         }
+    }
+
+    /**
+     * Registers a custom state mapper for a tinted log block.
+     * Maps all axis variants (y, x, z, none) to the same model name,
+     * which TintedBlockModelLoader will intercept and generate.
+     */
+    private static void registerTintedLogStateMapper(final Block block, final String modelName) {
+        ModelLoader.setCustomStateMapper(block, new StateMapperBase() {
+            @Override
+            protected ModelResourceLocation getModelResourceLocation(IBlockState state) {
+                // Map all axis variants to the same model.
+                // The model itself is axis-independent (cube_column handles rotation via blockstate).
+                // But since we're bypassing blockstate JSON, we need to include the variant string.
+                BlockLog.EnumAxis axis = (BlockLog.EnumAxis) state.getValue(BlockLog.LOG_AXIS);
+                return new ModelResourceLocation(
+                    BicBiomeCraft.MODID + ":" + modelName,
+                    "axis=" + axis.getName()
+                );
+            }
+        });
+    }
+
+    /**
+     * Registers a custom state mapper for a tinted leaf block.
+     * Leaf blocks have no interesting state variants -- maps to "normal".
+     */
+    private static void registerTintedLeafStateMapper(final Block block, final String modelName) {
+        ModelLoader.setCustomStateMapper(block, new StateMapperBase() {
+            @Override
+            protected ModelResourceLocation getModelResourceLocation(IBlockState state) {
+                return new ModelResourceLocation(
+                    BicBiomeCraft.MODID + ":" + modelName,
+                    "normal"
+                );
+            }
+        });
     }
 
     private static void registerBlockModel(Block block, String registryName) {
@@ -200,9 +266,8 @@ public class ClientProxy {
 
     /**
      * Register IBlockColor handlers for tinted tree blocks.
-     * Tinted variants (blue, green, orange, red) reuse vanilla textures
-     * and apply color at runtime via tintindex, matching the original mod's
-     * approach of coloring vanilla oak/birch textures programmatically.
+     * Tinted variants use vanilla textures and apply color at runtime via tintindex,
+     * matching the original mod's approach of coloring vanilla textures programmatically.
      * Must be called during init (after Minecraft instance is available).
      */
     public static void registerBlockColors() {
@@ -252,8 +317,6 @@ public class ClientProxy {
         }
 
         // Item color tinting for inventory/held item rendering.
-        // Without this, sheared tinted leaves and picked-up tinted logs
-        // appear as untinted vanilla textures in inventory.
         if (!tintedLogs.isEmpty()) {
             Minecraft.getMinecraft().getItemColors().registerItemColorHandler(
                 new IItemColor() {
