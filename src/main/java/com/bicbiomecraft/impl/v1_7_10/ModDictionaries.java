@@ -96,6 +96,15 @@ public class ModDictionaries {
                 }
             }
         }
+    
+        // All mod saplings register under "treeSapling" for mod compatibility.
+        if (ModBlocks.saplingBlocks != null) {
+            for (Block sapling : ModBlocks.saplingBlocks) {
+                if (sapling != null) {
+                    OreDictionary.registerOre("treeSapling", new ItemStack(sapling));
+                }
+            }
+        }
     }
 
     private static int getPlankMeta(String vanillaType) {
