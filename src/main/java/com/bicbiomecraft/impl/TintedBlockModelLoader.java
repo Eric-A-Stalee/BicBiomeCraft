@@ -10,12 +10,10 @@ import net.minecraft.client.renderer.vertex.VertexFormat;
 import net.minecraft.resources.IResourceManager;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.model.ICustomModelLoader;
-import net.minecraftforge.client.model.IModel;
 import net.minecraftforge.client.model.ModelLoaderRegistry;
 import net.minecraftforge.common.model.IModelState;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -42,10 +40,12 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
 
     private static final Map<String, String[]> VANILLA_TEXTURES = new HashMap<String, String[]>();
     static {
-        VANILLA_TEXTURES.put("oak",    new String[]{"minecraft:blocks/log_oak",    "minecraft:blocks/log_oak_top",    "minecraft:blocks/leaves_oak",    "minecraft:blocks/sapling_oak"});
-        VANILLA_TEXTURES.put("birch",  new String[]{"minecraft:blocks/log_birch",  "minecraft:blocks/log_birch_top",  "minecraft:blocks/leaves_birch",  "minecraft:blocks/sapling_birch"});
-        VANILLA_TEXTURES.put("spruce", new String[]{"minecraft:blocks/log_spruce", "minecraft:blocks/log_spruce_top", "minecraft:blocks/leaves_spruce", "minecraft:blocks/sapling_spruce"});
-        VANILLA_TEXTURES.put("acacia", new String[]{"minecraft:blocks/log_acacia", "minecraft:blocks/log_acacia_top", "minecraft:blocks/leaves_acacia", "minecraft:blocks/sapling_acacia"});
+        // 1.13.2 texture paths: block/ (not blocks/), name_type (not type_name)
+        // { log_side, log_top, leaves, sapling }
+        VANILLA_TEXTURES.put("oak",    new String[]{"minecraft:block/oak_log",    "minecraft:block/oak_log_top",    "minecraft:block/oak_leaves",    "minecraft:block/oak_sapling"});
+        VANILLA_TEXTURES.put("birch",  new String[]{"minecraft:block/birch_log",  "minecraft:block/birch_log_top",  "minecraft:block/birch_leaves",  "minecraft:block/birch_sapling"});
+        VANILLA_TEXTURES.put("spruce", new String[]{"minecraft:block/spruce_log", "minecraft:block/spruce_log_top", "minecraft:block/spruce_leaves", "minecraft:block/spruce_sapling"});
+        VANILLA_TEXTURES.put("acacia", new String[]{"minecraft:block/acacia_log", "minecraft:block/acacia_log_top", "minecraft:block/acacia_leaves", "minecraft:block/acacia_sapling"});
     }
 
     private static final String[] TINTED_COLORS = {
