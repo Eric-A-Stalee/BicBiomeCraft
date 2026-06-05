@@ -144,9 +144,22 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             // axis=y and axis=none use X0_Y0 (no rotation)
         }
 
+        // Detect item model requests: tinted variants have no JSON item models,
+        // so Forge falls back to the blockstate ModelResourceLocation with "inventory" variant.
+        boolean isItemModel = false;
+        if (modelLocation instanceof ModelResourceLocation) {
+            String variant = ((ModelResourceLocation) modelLocation).getVariant();
+            if ("inventory".equals(variant)) {
+                isItemModel = true;
+            }
+        }
+
         if (isLog) {
             return loadTintedLogModel(config, rotation);
         } else if (handledSaplingPaths.contains(path)) {
+            if (isItemModel) {
+                return loadTintedSaplingItemModel(config);
+            }
             return loadTintedSaplingModel(config);
         } else {
             return loadTintedLeafModel(config);
@@ -156,6 +169,8 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
     /**
      * Loads the tinted_cube_column base model, retextures it with vanilla log textures,
      * and wraps it with axis rotation if needed.
+     * tinted_cube_column parents block/block which provides display transforms, and has
+     * tintindex:0 on all faces for IBlockColor tinting.
      */
     private IModel loadTintedLogModel(TextureConfig config, final ModelRotation rotation) throws Exception {
         ResourceLocation baseModelLoc = new ResourceLocation("bicbiomecraft", "block/tinted_cube_column");
@@ -202,8 +217,9 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         return baseModel;
     }
 
+    /** Block model for saplings placed in-world: cross shape with tintindex. */
     private IModel loadTintedSaplingModel(TextureConfig config) throws Exception {
-        ResourceLocation baseModelLoc = new ResourceLocation("minecraft", "block/cross");
+        ResourceLocation baseModelLoc = new ResourceLocation("bicbiomecraft", "block/tinted_cross");
         IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
 
         if (baseModel instanceof IRetexturableModel) {
@@ -212,7 +228,26 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             ));
         }
 
-        System.err.println("[BicBiomeCraft] WARNING: block/cross model is not retexturable");
+        System.err.println("[BicBiomeCraft] WARNING: block/tinted_cross model is not retexturable");
+        return baseModel;
+    }
+
+    /**
+     * Item model for saplings in inventory: flat sprite like vanilla saplings.
+     * Uses item/generated (not builtin/generated) to inherit display transforms
+     * for correct GUI/hand scaling from the vanilla JSON parent chain.
+     */
+    private IModel loadTintedSaplingItemModel(TextureConfig config) throws Exception {
+        ResourceLocation baseModelLoc = new ResourceLocation("minecraft", "item/generated");
+        IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
+
+        if (baseModel instanceof IRetexturableModel) {
+            return ((IRetexturableModel) baseModel).retexture(ImmutableMap.of(
+                "layer0", config.texture1
+            ));
+        }
+
+        System.err.println("[BicBiomeCraft] WARNING: item/generated model is not retexturable");
         return baseModel;
     }
 
