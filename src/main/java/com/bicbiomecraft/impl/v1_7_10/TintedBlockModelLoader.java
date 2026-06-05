@@ -145,9 +145,19 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             // axis=y and axis=none use X0_Y0 (no rotation)
         }
 
+        // Detect item model requests: inventory variant means the item is being
+        // rendered in hand/GUI/ground, not as a placed block.
+        boolean isItemModel = false;
+        if (modelLocation instanceof ModelResourceLocation) {
+            isItemModel = "inventory".equals(((ModelResourceLocation) modelLocation).getVariant());
+        }
+
         if (isLog) {
             return loadTintedLogModel(config, rotation);
         } else if (handledSaplingPaths.contains(path)) {
+            if (isItemModel) {
+                return loadTintedSaplingItemModel(config);
+            }
             return loadTintedSaplingModel(config);
         } else {
             return loadTintedLeafModel(config);
@@ -193,12 +203,27 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         ));
     }
 
+    /** Block model for saplings placed in-world: cross shape with tintindex. */
     private IModel loadTintedSaplingModel(TextureConfig config) throws Exception {
-        ResourceLocation baseModelLoc = new ResourceLocation("minecraft", "block/cross");
+        ResourceLocation baseModelLoc = new ResourceLocation("bicbiomecraft", "block/tinted_cross");
+        System.out.println("[TintedLoader] loading base sapling block model: " + baseModelLoc);
         IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
+        System.out.println("[TintedLoader] base sapling block model loaded: " + baseModel.getClass().getName());
 
         return baseModel.retexture(ImmutableMap.of(
             "cross", config.texture1
+        ));
+    }
+
+    /** Item model for saplings in inventory: flat sprite like vanilla saplings. */
+    private IModel loadTintedSaplingItemModel(TextureConfig config) throws Exception {
+        ResourceLocation baseModelLoc = new ResourceLocation("builtin/generated");
+        System.out.println("[TintedLoader] loading base sapling item model: " + baseModelLoc);
+        IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
+        System.out.println("[TintedLoader] base sapling item model loaded: " + baseModel.getClass().getName());
+
+        return baseModel.retexture(ImmutableMap.of(
+            "layer0", config.texture1
         ));
     }
 
