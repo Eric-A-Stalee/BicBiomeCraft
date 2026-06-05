@@ -86,10 +86,9 @@ public class ClientProxy {
             Block log = ModBlocks.get(tree.logBlockId());
             Block leaf = ModBlocks.get(tree.leafBlockId());
 
+            Block sapling = ModBlocks.get(tree.saplingId());
+
             if (tree.vanillaTreeType() != null && tree.isTinted()) {
-                // Tinted vanilla tree blocks: use custom state mapper to bypass
-                // blockstate JSON files. The TintedBlockModelLoader intercepts
-                // the model requests and generates models programmatically.
                 if (log != null) {
                     registerTintedLogStateMapper(log, baseName + "_log");
                     registerBlockModel(log, baseName + "_log");
@@ -99,13 +98,17 @@ public class ClientProxy {
                     registerBlockModel(leaf, baseName + "_leaf");
                 }
             } else {
-                // Custom-textured blocks: use standard JSON-based models
                 if (log != null) {
                     registerBlockModel(log, baseName + "_log");
                 }
                 if (leaf != null) {
                     registerBlockModel(leaf, baseName + "_leaf");
                 }
+            }
+            // ALL saplings use dynamic models (tinted vanilla sapling texture)
+            if (sapling != null) {
+                registerTintedLeafStateMapper(sapling, baseName + "_sapling");
+                registerBlockModel(sapling, baseName + "_sapling");
             }
         }
     }
@@ -273,6 +276,7 @@ public class ClientProxy {
     public static void registerBlockColors() {
         java.util.List<Block> tintedLogs = new java.util.ArrayList<Block>();
         java.util.List<Block> tintedLeaves = new java.util.ArrayList<Block>();
+        java.util.List<Block> tintedSaplings = new java.util.ArrayList<Block>();
 
         java.util.Set<String> seen = new java.util.HashSet<String>();
         for (TreeDefinition tree : TreeDefinitions.ALL) {
@@ -286,6 +290,8 @@ public class ClientProxy {
 
             Block leaf = ModBlocks.get(tree.leafBlockId());
             if (leaf != null) tintedLeaves.add(leaf);
+
+            // Saplings handled in separate loop below (ALL saplings, not just tinted)
         }
 
         if (!tintedLogs.isEmpty()) {
@@ -342,6 +348,42 @@ public class ClientProxy {
                     }
                 },
                 tintedLeaves.toArray(new Block[0])
+            );
+        }
+
+        // Collect ALL saplings (custom + tinted) for color registration
+        java.util.Set<String> sapSeen = new java.util.HashSet<String>();
+        for (TreeDefinition tree : TreeDefinitions.ALL) {
+            if (tree.shape() != TreeShape.NORMAL) continue;
+            if (tree.saplingId() == null) continue;
+            if (sapSeen.contains(tree.saplingId())) continue;
+            sapSeen.add(tree.saplingId());
+            Block sapling = ModBlocks.get(tree.saplingId());
+            if (sapling != null) tintedSaplings.add(sapling);
+        }
+
+        if (!tintedSaplings.isEmpty()) {
+            Minecraft.getMinecraft().getBlockColors().registerBlockColorHandler(
+                new IBlockColor() {
+                    public int colorMultiplier(IBlockState state, IBlockAccess worldIn, BlockPos pos, int tintIndex) {
+                        if (tintIndex == 0 && state.getBlock() instanceof ParameterizedSaplingBlock) {
+                            return ((ParameterizedSaplingBlock) state.getBlock()).getTintColor();
+                        }
+                        return 0xFFFFFF;
+                    }
+                },
+                tintedSaplings.toArray(new Block[0])
+            );
+            Minecraft.getMinecraft().getItemColors().registerItemColorHandler(
+                new IItemColor() {
+                    public int getColorFromItemstack(ItemStack stack, int tintIndex) {
+                        if (tintIndex == 0 && Block.getBlockFromItem(stack.getItem()) instanceof ParameterizedSaplingBlock) {
+                            return ((ParameterizedSaplingBlock) Block.getBlockFromItem(stack.getItem())).getTintColor();
+                        }
+                        return 0xFFFFFF;
+                    }
+                },
+                tintedSaplings.toArray(new Block[0])
             );
         }
     }

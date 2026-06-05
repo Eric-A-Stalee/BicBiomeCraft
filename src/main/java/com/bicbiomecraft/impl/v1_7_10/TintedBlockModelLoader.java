@@ -41,6 +41,7 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
     /** Set of block model base paths this loader handles (without domain prefix). */
     private final Set<String> handledLogPaths = new HashSet<String>();
     private final Set<String> handledLeafPaths = new HashSet<String>();
+    private final Set<String> handledSaplingPaths = new HashSet<String>();
 
     /**
      * Maps a block model path to its texture configuration.
@@ -52,11 +53,11 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
     /** Vanilla tree type texture names. */
     private static final Map<String, String[]> VANILLA_TEXTURES = new HashMap<String, String[]>();
     static {
-        // { log_side, log_top, leaves }
-        VANILLA_TEXTURES.put("oak",    new String[]{"minecraft:blocks/log_oak",    "minecraft:blocks/log_oak_top",    "minecraft:blocks/leaves_oak"});
-        VANILLA_TEXTURES.put("birch",  new String[]{"minecraft:blocks/log_birch",  "minecraft:blocks/log_birch_top",  "minecraft:blocks/leaves_birch"});
-        VANILLA_TEXTURES.put("spruce", new String[]{"minecraft:blocks/log_spruce", "minecraft:blocks/log_spruce_top", "minecraft:blocks/leaves_spruce"});
-        VANILLA_TEXTURES.put("acacia", new String[]{"minecraft:blocks/log_acacia", "minecraft:blocks/log_acacia_top", "minecraft:blocks/leaves_acacia"});
+        // { log_side, log_top, leaves, sapling }
+        VANILLA_TEXTURES.put("oak",    new String[]{"minecraft:blocks/log_oak",    "minecraft:blocks/log_oak_top",    "minecraft:blocks/leaves_oak",    "minecraft:blocks/sapling_oak"});
+        VANILLA_TEXTURES.put("birch",  new String[]{"minecraft:blocks/log_birch",  "minecraft:blocks/log_birch_top",  "minecraft:blocks/leaves_birch",  "minecraft:blocks/sapling_birch"});
+        VANILLA_TEXTURES.put("spruce", new String[]{"minecraft:blocks/log_spruce", "minecraft:blocks/log_spruce_top", "minecraft:blocks/leaves_spruce", "minecraft:blocks/sapling_spruce"});
+        VANILLA_TEXTURES.put("acacia", new String[]{"minecraft:blocks/log_acacia", "minecraft:blocks/log_acacia_top", "minecraft:blocks/leaves_acacia", "minecraft:blocks/sapling_acacia"});
     }
 
     /** Tinted colors: all 7 cosmetic zone colors. */
@@ -67,19 +68,40 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
     /** Non-oak vanilla tree types that need tinted blocks. */
     private static final String[] VANILLA_TYPES = { "birch", "spruce", "acacia" };
 
+    /** All tree color names that get dynamically-generated saplings. */
+    private static final String[] ALL_TREE_COLORS = {
+        "tung", "nether", "glass", "purple", "white", "yellow",
+        "blue", "green", "orange", "red"
+    };
+
     public TintedBlockModelLoader() {
+        // Tinted vanilla type variants (birch/spruce/acacia × 7 colors): log + leaf + sapling
         for (String color : TINTED_COLORS) {
             for (String type : VANILLA_TYPES) {
-                String logPath = color + "_" + type + "_log";
-                String leafPath = color + "_" + type + "_leaf";
-
                 String[] textures = VANILLA_TEXTURES.get(type);
 
+                String logPath = color + "_" + type + "_log";
                 configMap.put(logPath, new TextureConfig(textures[0], textures[1]));
                 handledLogPaths.add(logPath);
 
+                String leafPath = color + "_" + type + "_leaf";
                 configMap.put(leafPath, new TextureConfig(textures[2], null));
                 handledLeafPaths.add(leafPath);
+
+                String saplingPath = color + "_" + type + "_sapling";
+                configMap.put(saplingPath, new TextureConfig(textures[3], null));
+                handledSaplingPaths.add(saplingPath);
+            }
+        }
+
+        // ALL saplings (including custom-textured trees) use tinted vanilla
+        // oak sapling texture — no custom sapling art exists.
+        String oakSaplingTex = VANILLA_TEXTURES.get("oak")[3];
+        for (String color : ALL_TREE_COLORS) {
+            String saplingPath = color + "_sapling";
+            if (!handledSaplingPaths.contains(saplingPath)) {
+                configMap.put(saplingPath, new TextureConfig(oakSaplingTex, null));
+                handledSaplingPaths.add(saplingPath);
             }
         }
     }
@@ -95,7 +117,7 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             return false;
         }
         String path = modelLocation.getResourcePath();
-        return handledLogPaths.contains(path) || handledLeafPaths.contains(path);
+        return handledLogPaths.contains(path) || handledLeafPaths.contains(path) || handledSaplingPaths.contains(path);
     }
 
     @Override
@@ -123,10 +145,10 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         }
 
         if (isLog) {
-            System.out.println("[TintedLoader] loading log model, rotation=" + rotation);
             return loadTintedLogModel(config, rotation);
+        } else if (handledSaplingPaths.contains(path)) {
+            return loadTintedSaplingModel(config);
         } else {
-            System.out.println("[TintedLoader] loading leaf model");
             return loadTintedLeafModel(config);
         }
     }
@@ -177,6 +199,20 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
         }
 
         System.err.println("[BicBiomeCraft] WARNING: block/leaves model is not retexturable");
+        return baseModel;
+    }
+
+    private IModel loadTintedSaplingModel(TextureConfig config) throws Exception {
+        ResourceLocation baseModelLoc = new ResourceLocation("minecraft", "block/cross");
+        IModel baseModel = ModelLoaderRegistry.getModel(baseModelLoc);
+
+        if (baseModel instanceof IRetexturableModel) {
+            return ((IRetexturableModel) baseModel).retexture(ImmutableMap.of(
+                "cross", config.texture1
+            ));
+        }
+
+        System.err.println("[BicBiomeCraft] WARNING: block/cross model is not retexturable");
         return baseModel;
     }
 

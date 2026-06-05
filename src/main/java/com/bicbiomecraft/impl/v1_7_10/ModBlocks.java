@@ -50,6 +50,9 @@ public class ModBlocks {
     /** One leaf block per unique tree colour (NORMAL shape only). */
     public static Block[] leafBlocks;
 
+    /** One sapling block per unique tree colour (NORMAL shape only). */
+    public static Block[] saplingBlocks;
+
     // -------------------------------------------------------------------------
 
     public static void registerAll() {
@@ -94,8 +97,9 @@ public class ModBlocks {
             uniqueLogIds.add(tree.logBlockId());
         }
 
-        logBlocks  = new Block[uniqueLogIds.size()];
-        leafBlocks = new Block[uniqueLogIds.size()];
+        logBlocks     = new Block[uniqueLogIds.size()];
+        leafBlocks    = new Block[uniqueLogIds.size()];
+        saplingBlocks = new Block[uniqueLogIds.size()];
 
         int idx = 0;
         for (TreeDefinition tree : TreeDefinitions.ALL) {
@@ -121,8 +125,19 @@ public class ModBlocks {
             REGISTRY.put(tree.logBlockId(),  log);
             REGISTRY.put(tree.leafBlockId(), leaf);
 
-            logBlocks[idx]  = log;
-            leafBlocks[idx] = leaf;
+            // Saplings: all trees get saplings. Tinted ones use vanilla textures
+            // with tint via TintedBlockModelLoader. Custom ones also use tinted
+            // vanilla oak sapling texture (no custom sapling art exists).
+            Block sapling = new ParameterizedSaplingBlock(tree);
+            String saplingName = baseName + "_sapling";
+            GameRegistry.registerBlock(sapling, NamedItemBlock.class, saplingName);
+            if (tree.saplingId() != null) {
+                REGISTRY.put(tree.saplingId(), sapling);
+            }
+
+            logBlocks[idx]     = log;
+            leafBlocks[idx]    = leaf;
+            saplingBlocks[idx] = sapling;
             idx++;
         }
     }

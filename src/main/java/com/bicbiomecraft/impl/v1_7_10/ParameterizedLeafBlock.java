@@ -244,6 +244,12 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     // -------------------------------------------------------------------------
 
     @Override
+    public Item getItemDropped(IBlockState state, Random rand, int fortune) {
+        Block sapling = ModBlocks.get(tree.saplingId());
+        return sapling != null ? Item.getItemFromBlock(sapling) : Item.getItemFromBlock(this);
+    }
+
+    @Override
     public int quantityDropped(Random rand) {
         return rand.nextInt(20) == 0 ? 1 : 0;
     }
