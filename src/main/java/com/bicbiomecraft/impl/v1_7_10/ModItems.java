@@ -4,7 +4,9 @@ import com.bicbiomecraft.data.MaterialDefinition;
 import com.bicbiomecraft.data.MaterialDefinitions;
 import com.bicbiomecraft.data.StaffDefinition;
 import com.bicbiomecraft.data.StaffDefinitions;
+import net.minecraft.block.Block;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemBlock;
 import net.minecraftforge.registries.IForgeRegistry;
 
 import java.util.HashMap;
@@ -30,8 +32,56 @@ public class ModItems {
      * Called from RegistrationHandler during RegistryEvent.Register<Item>.
      */
     public static void registerAll(IForgeRegistry<Item> registry) {
+        registerBlockItems(registry);
         registerMaterialItems(registry);
         registerStaffs(registry);
+    }
+
+    // -------------------------------------------------------------------------
+    // ItemBlocks for all registered blocks (1.12.2 requires separate registration)
+    // -------------------------------------------------------------------------
+
+    private static void registerBlockItems(IForgeRegistry<Item> registry) {
+        // Ore blocks
+        if (ModBlocks.oreBlocks != null) {
+            for (Block block : ModBlocks.oreBlocks) {
+                if (block != null) {
+                    ItemBlock itemBlock = new ItemBlock(block);
+                    itemBlock.setRegistryName(block.getRegistryName());
+                    registry.register(itemBlock);
+                }
+            }
+        }
+        // Log blocks: use NamedItemBlock for localized names
+        if (ModBlocks.logBlocks != null) {
+            for (Block block : ModBlocks.logBlocks) {
+                if (block != null) {
+                    ItemBlock itemBlock = new ModBlocks.NamedItemBlock(block);
+                    itemBlock.setRegistryName(block.getRegistryName());
+                    registry.register(itemBlock);
+                }
+            }
+        }
+        // Leaf blocks: use NamedItemBlock for localized names
+        if (ModBlocks.leafBlocks != null) {
+            for (Block block : ModBlocks.leafBlocks) {
+                if (block != null) {
+                    ItemBlock itemBlock = new ModBlocks.NamedItemBlock(block);
+                    itemBlock.setRegistryName(block.getRegistryName());
+                    registry.register(itemBlock);
+                }
+            }
+        }
+        // Sapling blocks: use NamedItemBlock for localized names
+        if (ModBlocks.saplingBlocks != null) {
+            for (Block block : ModBlocks.saplingBlocks) {
+                if (block != null) {
+                    ItemBlock itemBlock = new ModBlocks.NamedItemBlock(block);
+                    itemBlock.setRegistryName(block.getRegistryName());
+                    registry.register(itemBlock);
+                }
+            }
+        }
     }
 
     // -------------------------------------------------------------------------

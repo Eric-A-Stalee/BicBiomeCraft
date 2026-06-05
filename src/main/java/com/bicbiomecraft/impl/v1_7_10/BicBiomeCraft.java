@@ -59,7 +59,10 @@ public class BicBiomeCraft {
         // Client-side model and renderer registration must happen in preInit,
         // before model baking. Entity renderers also register here (1.12.2
         // requires IRenderFactory registration before init).
+        // TintedBlockModelLoader must be registered before model baking
+        // so it can intercept tinted vanilla tree block model requests.
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
+            ClientProxy.registerTintedModelLoader();
             ClientProxy.registerModels();
             ClientProxy.registerRenderers();
         }

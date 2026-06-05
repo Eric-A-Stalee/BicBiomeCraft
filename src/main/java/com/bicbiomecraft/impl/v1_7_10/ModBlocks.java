@@ -6,6 +6,8 @@ import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
 import net.minecraft.block.Block;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
 import net.minecraftforge.registries.IForgeRegistry;
 
 import java.util.HashMap;
@@ -33,6 +35,9 @@ public class ModBlocks {
 
     /** One leaf block per unique tree colour (NORMAL shape only). */
     public static Block[] leafBlocks;
+
+    /** One sapling block per unique tree colour (NORMAL shape only). */
+    public static Block[] saplingBlocks;
 
     // -------------------------------------------------------------------------
 
@@ -66,7 +71,7 @@ public class ModBlocks {
     }
 
     // -------------------------------------------------------------------------
-    // Tree blocks -- log and leaf per colour variant
+    // Tree blocks -- log, leaf, and sapling per colour variant
     // -------------------------------------------------------------------------
 
     private static void registerTreeBlocks(IForgeRegistry<Block> registry) {
@@ -76,8 +81,9 @@ public class ModBlocks {
             uniqueLogIds.add(tree.logBlockId());
         }
 
-        logBlocks  = new Block[uniqueLogIds.size()];
-        leafBlocks = new Block[uniqueLogIds.size()];
+        logBlocks     = new Block[uniqueLogIds.size()];
+        leafBlocks    = new Block[uniqueLogIds.size()];
+        saplingBlocks = new Block[uniqueLogIds.size()];
 
         int idx = 0;
         for (TreeDefinition tree : TreeDefinitions.ALL) {
@@ -99,8 +105,20 @@ public class ModBlocks {
             REGISTRY.put(tree.logBlockId(),  log);
             REGISTRY.put(tree.leafBlockId(), leaf);
 
-            logBlocks[idx]  = log;
-            leafBlocks[idx] = leaf;
+            // Saplings: all trees get saplings. Tinted ones use vanilla textures
+            // with tint via TintedBlockModelLoader. Custom ones also use tinted
+            // vanilla oak sapling texture (no custom sapling art exists).
+            Block sapling = new ParameterizedSaplingBlock(tree);
+            String saplingName = baseName + "_sapling";
+            sapling.setRegistryName(BicBiomeCraft.MODID, saplingName);
+            registry.register(sapling);
+            if (tree.saplingId() != null) {
+                REGISTRY.put(tree.saplingId(), sapling);
+            }
+
+            logBlocks[idx]     = log;
+            leafBlocks[idx]    = leaf;
+            saplingBlocks[idx] = sapling;
             idx++;
         }
     }
@@ -120,5 +138,21 @@ public class ModBlocks {
             System.err.println("[BicBiomeCraft] WARNING: Block not found: " + id);
         }
         return block;
+    }
+
+    /**
+     * ItemBlock subclass that delegates display name to the block's getLocalizedName().
+     * This ensures inventory tooltips show the constructed name (e.g., "White Spruce Log")
+     * instead of the raw unlocalized key (tile.white_spruce_log.name).
+     */
+    public static class NamedItemBlock extends ItemBlock {
+        public NamedItemBlock(Block block) {
+            super(block);
+        }
+
+        @Override
+        public String getItemStackDisplayName(ItemStack stack) {
+            return this.block.getLocalizedName();
+        }
     }
 }

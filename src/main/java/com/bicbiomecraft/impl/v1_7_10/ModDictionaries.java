@@ -3,8 +3,10 @@ package com.bicbiomecraft.impl.v1_7_10;
 import com.bicbiomecraft.data.MaterialDefinition;
 import com.bicbiomecraft.data.MaterialDefinitions;
 import net.minecraft.block.Block;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.fml.common.registry.GameRegistry;
 import net.minecraftforge.oredict.OreDictionary;
 
 /**
@@ -13,11 +15,11 @@ import net.minecraftforge.oredict.OreDictionary;
  * can use our materials in their recipes without explicit compatibility patches.
  *
  * Convention (following standard Forge ore dictionary naming):
- *   Ore blocks  → "ore"    + CapitalizedName   (e.g. "oreHarmura")
- *   Ingots      → "ingot"  + CapitalizedName   (e.g. "ingotHarmura")
- *   Gems/Crystals → "gem"  + CapitalizedName   (e.g. "gemSkinkium")
- *   Logs        → "logWood"    (generic; all mod logs register under this)
- *   Leaves      → "treeLeaves" (generic; all mod leaves register under this)
+ *   Ore blocks  -> "ore"    + CapitalizedName   (e.g. "oreHarmura")
+ *   Ingots      -> "ingot"  + CapitalizedName   (e.g. "ingotHarmura")
+ *   Gems/Crystals -> "gem"  + CapitalizedName   (e.g. "gemSkinkium")
+ *   Logs        -> "logWood"    (generic; all mod logs register under this)
+ *   Leaves      -> "treeLeaves" (generic; all mod leaves register under this)
  *
  * Called from BicBiomeCraft.init() after ModBlocks and ModItems have registered.
  */
@@ -61,16 +63,28 @@ public class ModDictionaries {
     }
 
     // -------------------------------------------------------------------------
-    // Tree blocks — logs and leaves
+    // Tree blocks -- logs and leaves
     // -------------------------------------------------------------------------
 
     private static void registerTreeBlocks() {
         // All mod logs register under the generic "logWood" ore-dict name so
         // recipes from other mods that accept any wooden log will work with ours.
+        // Logs with a vanilla tree type also get a plank crafting recipe.
         if (ModBlocks.logBlocks != null) {
             for (Block log : ModBlocks.logBlocks) {
-                if (log != null) {
-                    OreDictionary.registerOre("logWood", new ItemStack(log));
+                if (log == null) continue;
+                OreDictionary.registerOre("logWood", new ItemStack(log));
+
+                if (log instanceof ParameterizedLogBlock) {
+                    String vanillaType = ((ParameterizedLogBlock) log).getVanillaTreeType();
+                    int plankMeta = getPlankMeta(vanillaType);
+                    if (plankMeta >= 0) {
+                        GameRegistry.addShapelessRecipe(
+                            log.getRegistryName(),
+                            null,
+                            new ItemStack(Blocks.PLANKS, 4, plankMeta),
+                            net.minecraftforge.common.crafting.CraftingHelper.getIngredient(new ItemStack(log)));
+                    }
                 }
             }
         }
@@ -84,6 +98,16 @@ public class ModDictionaries {
                 }
             }
         }
+    }
+
+    private static int getPlankMeta(String vanillaType) {
+        if (vanillaType == null) return 0; // custom logs -> oak planks
+        if ("oak".equals(vanillaType))    return 0;
+        if ("spruce".equals(vanillaType)) return 1;
+        if ("birch".equals(vanillaType))  return 2;
+        if ("jungle".equals(vanillaType)) return 3;
+        if ("acacia".equals(vanillaType)) return 4;
+        return 0; // unknown -> oak planks
     }
 
     // -------------------------------------------------------------------------
