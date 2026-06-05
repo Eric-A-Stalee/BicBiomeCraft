@@ -123,6 +123,9 @@ public class ParameterizedSaplingBlock extends BlockBush implements IGrowable {
 
     private String getCustomBlockColorKey() {
         String id = tree.id();
+        if (id.contains("tung"))   return "bicbiomecraft.color.tung";
+        if (id.contains("nether")) return "bicbiomecraft.color.nether";
+        if (id.contains("glass"))  return "bicbiomecraft.color.glass";
         if (id.contains("purple")) return "item.fireworksCharge.purple";
         if (id.contains("white"))  return "item.fireworksCharge.white";
         if (id.contains("yellow")) return "item.fireworksCharge.yellow";
