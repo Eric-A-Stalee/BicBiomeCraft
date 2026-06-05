@@ -1,13 +1,11 @@
 package com.bicbiomecraft.impl;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.BlockElementFace;
 import net.minecraft.client.renderer.block.model.BlockFaceUV;
 import net.minecraft.client.renderer.block.model.FaceBakery;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
 import net.minecraft.client.renderer.block.model.ItemTransforms;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.BlockModelRotation;
@@ -33,17 +31,19 @@ import java.util.Set;
  * Dynamic model generator for tinted vanilla tree blocks.
  *
  * Migrated to 1.19.4:
- * - ModelBakeEvent removed -> ModelEvent.ModifyBakingResult (Forge 45.x)
- * - com.mojang.math.Vector3f removed -> org.joml.Vector3f (1.19.3+)
- * - event.getModelRegistry() -> event.getModels() (returns Map)
- * - ResourceLocation: net.minecraft.resources (same as 1.18.2)
- * - FaceBakery.bakeQuad() no longer takes a ResourceLocation param (1.19.4)
+ * - ModelEvent.ModifyBakingResult (Forge 45.x) fires on a WORKER THREAD
+ * - org.joml.Vector3f (same as 1.19.3+)
+ * - event.getModels() returns Map<ResourceLocation, BakedModel>
+ *
+ * IMPORTANT: ModifyBakingResult fires before the ModelManager has updated its atlases.
+ * Minecraft.getInstance().getModelManager().getAtlas() returns stale/empty data.
+ * Sprites must be extracted from already-baked vanilla models in the registry instead.
  *
  * This approach:
- * - Generates models at the right lifecycle point (after textures are stitched)
+ * - Extracts sprites from vanilla baked models (oak_log, birch_log, etc.)
+ * - Builds tinted copies with tintindex=0 on all faces
  * - Regenerates on texture pack changes (ModelEvent fires on reload)
  * - Requires ZERO JSON model/blockstate files for tinted blocks
- * - Uses tintindex=0 on all faces so IBlockColor applies zone tint at render time
  *
  * Block types generated:
  * - Logs: cube_column shape with vanilla log side/top textures + tintindex
@@ -61,20 +61,40 @@ public class TintedBlockModelLoader {
     private final Set<String> handledSaplingPaths = new HashSet<>();
 
     /**
-     * Maps a block model path to its texture configuration.
+     * Maps a block model path to its vanilla source type (oak/birch/spruce/acacia).
      * Key: path like "blue_acacia_log"
-     * Value: TextureConfig with texture overrides
+     * Value: vanilla tree type name
      */
-    private final Map<String, TextureConfig> configMap = new HashMap<>();
+    private final Map<String, String> sourceTypeMap = new HashMap<>();
 
-    /** Vanilla tree type texture names (1.13+ paths). */
-    private static final Map<String, String[]> VANILLA_TEXTURES = new HashMap<>();
+    /**
+     * Maps vanilla tree type to its ModelResourceLocations for sprite extraction.
+     * Key: type name (e.g., "birch")
+     * Value: { log_model_key, leaf_model_key, sapling_model_key }
+     */
+    private static final Map<String, ModelResourceLocation[]> VANILLA_MODEL_KEYS = new HashMap<>();
     static {
-        // { log_side, log_top, leaves, sapling }
-        VANILLA_TEXTURES.put("oak",    new String[]{"minecraft:block/oak_log",    "minecraft:block/oak_log_top",    "minecraft:block/oak_leaves",    "minecraft:block/oak_sapling"});
-        VANILLA_TEXTURES.put("birch",  new String[]{"minecraft:block/birch_log",  "minecraft:block/birch_log_top",  "minecraft:block/birch_leaves",  "minecraft:block/birch_sapling"});
-        VANILLA_TEXTURES.put("spruce", new String[]{"minecraft:block/spruce_log", "minecraft:block/spruce_log_top", "minecraft:block/spruce_leaves", "minecraft:block/spruce_sapling"});
-        VANILLA_TEXTURES.put("acacia", new String[]{"minecraft:block/acacia_log", "minecraft:block/acacia_log_top", "minecraft:block/acacia_leaves", "minecraft:block/acacia_sapling"});
+        // ModelResourceLocations for vanilla block models in the baked registry
+        VANILLA_MODEL_KEYS.put("oak", new ModelResourceLocation[]{
+            new ModelResourceLocation(new ResourceLocation("minecraft", "oak_log"), "axis=y"),
+            new ModelResourceLocation(new ResourceLocation("minecraft", "oak_leaves"), ""),
+            new ModelResourceLocation(new ResourceLocation("minecraft", "oak_sapling"), "stage=0")
+        });
+        VANILLA_MODEL_KEYS.put("birch", new ModelResourceLocation[]{
+            new ModelResourceLocation(new ResourceLocation("minecraft", "birch_log"), "axis=y"),
+            new ModelResourceLocation(new ResourceLocation("minecraft", "birch_leaves"), ""),
+            new ModelResourceLocation(new ResourceLocation("minecraft", "birch_sapling"), "stage=0")
+        });
+        VANILLA_MODEL_KEYS.put("spruce", new ModelResourceLocation[]{
+            new ModelResourceLocation(new ResourceLocation("minecraft", "spruce_log"), "axis=y"),
+            new ModelResourceLocation(new ResourceLocation("minecraft", "spruce_leaves"), ""),
+            new ModelResourceLocation(new ResourceLocation("minecraft", "spruce_sapling"), "stage=0")
+        });
+        VANILLA_MODEL_KEYS.put("acacia", new ModelResourceLocation[]{
+            new ModelResourceLocation(new ResourceLocation("minecraft", "acacia_log"), "axis=y"),
+            new ModelResourceLocation(new ResourceLocation("minecraft", "acacia_leaves"), ""),
+            new ModelResourceLocation(new ResourceLocation("minecraft", "acacia_sapling"), "stage=0")
+        });
     }
 
     /** Tinted colors: all 7 cosmetic zone colors. */
@@ -98,29 +118,26 @@ public class TintedBlockModelLoader {
         // Tinted vanilla type variants (birch/spruce/acacia x 7 colors): log + leaf + sapling
         for (String color : TINTED_COLORS) {
             for (String type : VANILLA_TYPES) {
-                String[] textures = VANILLA_TEXTURES.get(type);
-
                 String logPath = color + "_" + type + "_log";
-                configMap.put(logPath, new TextureConfig(textures[0], textures[1]));
+                sourceTypeMap.put(logPath, type);
                 handledLogPaths.add(logPath);
 
                 String leafPath = color + "_" + type + "_leaf";
-                configMap.put(leafPath, new TextureConfig(textures[2], null));
+                sourceTypeMap.put(leafPath, type);
                 handledLeafPaths.add(leafPath);
 
                 String saplingPath = color + "_" + type + "_sapling";
-                configMap.put(saplingPath, new TextureConfig(textures[3], null));
+                sourceTypeMap.put(saplingPath, type);
                 handledSaplingPaths.add(saplingPath);
             }
         }
 
         // ALL saplings (including custom-textured trees) use tinted vanilla
         // oak sapling texture -- no custom sapling art exists.
-        String oakSaplingTex = VANILLA_TEXTURES.get("oak")[3];
         for (String color : ALL_TREE_COLORS) {
             String saplingPath = color + "_sapling";
             if (!handledSaplingPaths.contains(saplingPath)) {
-                configMap.put(saplingPath, new TextureConfig(oakSaplingTex, null));
+                sourceTypeMap.put(saplingPath, "oak");
                 handledSaplingPaths.add(saplingPath);
             }
         }
@@ -136,17 +153,74 @@ public class TintedBlockModelLoader {
 
     /**
      * ModelEvent.ModifyBakingResult handler: generates and injects baked models for all tinted blocks.
-     * This fires during resource reload (including texture pack changes), ensuring
-     * models are always regenerated with the correct textures.
      *
-     * In 1.19.4: ModelBakeEvent -> ModelEvent.ModifyBakingResult
-     *            event.getModelRegistry() -> event.getModels()
+     * This fires on a WORKER THREAD during resource reload. The ModelManager's atlases are NOT
+     * yet updated at this point, so Minecraft.getInstance().getModelManager().getAtlas() returns
+     * stale data. Instead, we extract sprites from already-baked vanilla models in the registry.
      */
     @SubscribeEvent
     public void onModelBake(ModelEvent.ModifyBakingResult event) {
         Map<ResourceLocation, BakedModel> registry = event.getModels();
-        TextureAtlas blockAtlas = Minecraft.getInstance().getModelManager()
-            .getAtlas(TextureAtlas.LOCATION_BLOCKS);
+
+        // Pre-extract sprites from vanilla baked models.
+        // The vanilla models are already baked with correct sprites at this point.
+        Map<String, TextureAtlasSprite> logSideSprites = new HashMap<>();
+        Map<String, TextureAtlasSprite> logTopSprites = new HashMap<>();
+        Map<String, TextureAtlasSprite> leafSprites = new HashMap<>();
+        Map<String, TextureAtlasSprite> saplingSprites = new HashMap<>();
+
+        for (Map.Entry<String, ModelResourceLocation[]> entry : VANILLA_MODEL_KEYS.entrySet()) {
+            String type = entry.getKey();
+            ModelResourceLocation[] keys = entry.getValue();
+
+            // Extract log sprites: side from NORTH face, top from UP face
+            BakedModel logModel = registry.get(keys[0]);
+            if (logModel != null) {
+                logSideSprites.put(type, extractSprite(logModel, Direction.NORTH));
+                logTopSprites.put(type, extractSprite(logModel, Direction.UP));
+            } else {
+                System.out.println("[BicBiomeCraft] WARN: Vanilla log model not found: " + keys[0]);
+            }
+
+            // Extract leaf sprite: try the model, then use particle icon as fallback.
+            // Vanilla leaf models may have different variant strings depending on block properties.
+            BakedModel leafModel = registry.get(keys[1]);
+            if (leafModel != null) {
+                TextureAtlasSprite ls = extractSprite(leafModel, Direction.NORTH);
+                if (ls == null) ls = leafModel.getParticleIcon();
+                leafSprites.put(type, ls);
+            } else {
+                // Leaf model not found with empty variant; search the registry for any matching leaf model
+                for (Map.Entry<ResourceLocation, BakedModel> regEntry : registry.entrySet()) {
+                    ResourceLocation rl = regEntry.getKey();
+                    if (rl instanceof ModelResourceLocation) {
+                        ModelResourceLocation mrl = (ModelResourceLocation) rl;
+                        if (mrl.getNamespace().equals(keys[1].getNamespace())
+                                && mrl.getPath().equals(keys[1].getPath())
+                                && !mrl.getVariant().equals("inventory")) {
+                            BakedModel found = regEntry.getValue();
+                            TextureAtlasSprite ls = extractSprite(found, Direction.NORTH);
+                            if (ls == null) ls = found.getParticleIcon();
+                            if (ls != null) {
+                                leafSprites.put(type, ls);
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (!leafSprites.containsKey(type)) {
+                    System.out.println("[BicBiomeCraft] WARN: Vanilla leaf model not found for type " + type + " (tried " + keys[1] + ")");
+                }
+            }
+
+            // Extract sapling sprite: from general quads (cross model)
+            BakedModel saplingModel = registry.get(keys[2]);
+            if (saplingModel != null) {
+                saplingSprites.put(type, extractGeneralSprite(saplingModel));
+            } else {
+                System.out.println("[BicBiomeCraft] WARN: Vanilla sapling model not found: " + keys[2]);
+            }
+        }
 
         int logCount = 0;
         int leafCount = 0;
@@ -154,12 +228,16 @@ public class TintedBlockModelLoader {
 
         // Generate log models (3 axis variants each)
         for (String logPath : handledLogPaths) {
-            TextureConfig config = configMap.get(logPath);
-            if (config == null) continue;
+            String type = sourceTypeMap.get(logPath);
+            if (type == null) continue;
 
-            TextureAtlasSprite sideSprite = blockAtlas.getSprite(parseTextureLocation(config.texture1));
-            TextureAtlasSprite topSprite = blockAtlas.getSprite(parseTextureLocation(config.texture2));
-            if (sideSprite == null || topSprite == null) continue;
+            TextureAtlasSprite sideSprite = logSideSprites.get(type);
+            TextureAtlasSprite topSprite = logTopSprites.get(type);
+            if (sideSprite == null || topSprite == null) {
+                System.out.println("[BicBiomeCraft] WARN: Could not extract log sprites for " + logPath
+                    + " (type=" + type + ", side=" + sideSprite + ", top=" + topSprite + ")");
+                continue;
+            }
 
             // axis=y (default upright)
             BakedModel yModel = buildCubeColumnModel(sideSprite, topSprite, BlockModelRotation.X0_Y0);
@@ -181,11 +259,14 @@ public class TintedBlockModelLoader {
 
         // Generate leaf models (cube_all with tintindex)
         for (String leafPath : handledLeafPaths) {
-            TextureConfig config = configMap.get(leafPath);
-            if (config == null) continue;
+            String type = sourceTypeMap.get(leafPath);
+            if (type == null) continue;
 
-            TextureAtlasSprite leafSprite = blockAtlas.getSprite(parseTextureLocation(config.texture1));
-            if (leafSprite == null) continue;
+            TextureAtlasSprite leafSprite = leafSprites.get(type);
+            if (leafSprite == null) {
+                System.out.println("[BicBiomeCraft] WARN: Could not extract leaf sprite for " + leafPath + " (type=" + type + ")");
+                continue;
+            }
 
             BakedModel leafModel = buildCubeAllModel(leafSprite);
             registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", leafPath), ""), leafModel);
@@ -196,18 +277,21 @@ public class TintedBlockModelLoader {
 
         // Generate sapling models (cross shape with tintindex)
         for (String saplingPath : handledSaplingPaths) {
-            TextureConfig config = configMap.get(saplingPath);
-            if (config == null) continue;
+            String type = sourceTypeMap.get(saplingPath);
+            if (type == null) continue;
 
-            TextureAtlasSprite saplingSprite = blockAtlas.getSprite(parseTextureLocation(config.texture1));
-            if (saplingSprite == null) continue;
+            TextureAtlasSprite sapSprite = saplingSprites.get(type);
+            if (sapSprite == null) {
+                System.out.println("[BicBiomeCraft] WARN: Could not extract sapling sprite for " + saplingPath + " (type=" + type + ")");
+                continue;
+            }
 
-            BakedModel crossModel = buildCrossModel(saplingSprite);
+            BakedModel crossModel = buildCrossModel(sapSprite);
             registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", saplingPath), "stage=0"), crossModel);
             registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", saplingPath), "stage=1"), crossModel);
 
             // Inventory model: flat sprite (generated item model style)
-            BakedModel itemModel = buildFlatItemModel(saplingSprite);
+            BakedModel itemModel = buildFlatItemModel(sapSprite);
             registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", saplingPath), "inventory"), itemModel);
 
             saplingCount++;
@@ -215,6 +299,36 @@ public class TintedBlockModelLoader {
 
         System.out.println("[BicBiomeCraft] ModelEvent.ModifyBakingResult: generated " + logCount + " log models (x3 axes), "
             + leafCount + " leaf models, " + saplingCount + " sapling models -- all with tintindex=0.");
+    }
+
+    // =========================================================================
+    // Sprite extraction from baked vanilla models
+    // =========================================================================
+
+    /**
+     * Extracts a TextureAtlasSprite from a face-culled quad of a baked model.
+     * Used for cube-shaped models (logs, leaves) where each Direction has quads.
+     */
+    private static TextureAtlasSprite extractSprite(BakedModel model, Direction face) {
+        List<BakedQuad> quads = model.getQuads(null, face, net.minecraft.util.RandomSource.create(0));
+        if (quads != null && !quads.isEmpty()) {
+            return quads.get(0).getSprite();
+        }
+        // Fallback: try particle sprite
+        return model.getParticleIcon();
+    }
+
+    /**
+     * Extracts a TextureAtlasSprite from general (non-culled) quads of a baked model.
+     * Used for cross-shaped models (saplings) where quads are in the general list.
+     */
+    private static TextureAtlasSprite extractGeneralSprite(BakedModel model) {
+        List<BakedQuad> quads = model.getQuads(null, null, net.minecraft.util.RandomSource.create(0));
+        if (quads != null && !quads.isEmpty()) {
+            return quads.get(0).getSprite();
+        }
+        // Fallback: try particle sprite
+        return model.getParticleIcon();
     }
 
     // =========================================================================
@@ -370,35 +484,8 @@ public class TintedBlockModelLoader {
         );
     }
 
-    // =========================================================================
-    // Helpers
-    // =========================================================================
-
-    /**
-     * Parses a texture string like "minecraft:block/oak_log" into a ResourceLocation.
-     */
-    private static ResourceLocation parseTextureLocation(String texture) {
-        if (texture == null) return new ResourceLocation("minecraft", "missingno");
-        int colon = texture.indexOf(':');
-        if (colon >= 0) {
-            return new ResourceLocation(texture.substring(0, colon), texture.substring(colon + 1));
-        }
-        return new ResourceLocation("minecraft", texture);
-    }
-
     @Override
     public String toString() {
         return "TintedBlockModelLoader";
-    }
-
-    /** Simple config holder for texture parameters. */
-    private static final class TextureConfig {
-        final String texture1; // side (log) or all (leaf/sapling)
-        final String texture2; // end (log) or null (leaf/sapling)
-
-        TextureConfig(String texture1, String texture2) {
-            this.texture1 = texture1;
-            this.texture2 = texture2;
-        }
     }
 }
