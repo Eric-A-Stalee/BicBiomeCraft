@@ -3,9 +3,9 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.ColorScheme;
 import com.bicbiomecraft.data.ZoneType;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.math.MathHelper;
@@ -26,12 +26,12 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
  *   Hybrid zone:   "Sub-biome: Hybrid Nether Jungle [MIXED]"
  *   Peaceful:      "Sub-biome: Crystal Hills [PEACEFUL]"
  */
-@SideOnly(Side.CLIENT)
+@OnlyIn(Dist.CLIENT)
 public class SubBiomeOverlay {
 
     @SubscribeEvent
     public void onRenderDebugText(RenderGameOverlayEvent.Text event) {
-        Minecraft mc = Minecraft.getMinecraft();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.gameSettings.showDebugInfo && mc.player != null && mc.world != null) {
             EntityPlayer player = mc.player;
             World world = mc.world;

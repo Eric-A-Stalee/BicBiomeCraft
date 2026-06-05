@@ -1,8 +1,8 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.ProjectileDefinition;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.util.EnumFacing;
@@ -256,14 +256,14 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
     // Client-side sync overrides
     // -------------------------------------------------------------------------
 
-    @SideOnly(Side.CLIENT)
+    @OnlyIn(Dist.CLIENT)
     public void setPositionAndRotation2(double x, double y, double z,
                                         float yaw, float pitch, int inc) {
         this.setPosition(x, y, z);
         this.setRotation(yaw, pitch);
     }
 
-    @SideOnly(Side.CLIENT)
+    @OnlyIn(Dist.CLIENT)
     public void setVelocity(double vx, double vy, double vz) {
         this.motionX = vx;
         this.motionY = vy;
@@ -310,7 +310,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
                 && !definition.particleType().isEmpty()) {
             // TODO: Map definition.particleType() string to EnumParticleTypes
             // For now using SMOKE_NORMAL as fallback
-            this.world.spawnParticle(net.minecraft.util.EnumParticleTypes.SMOKE_NORMAL,
+            this.world.addParticle(net.minecraft.util.Particles.SMOKE,
                     this.posX, this.posY, this.posZ, 0.0D, 0.0D, 0.0D);
         }
 
@@ -426,7 +426,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         // Critical-hit particle trail.
         if (this.getIsCritical()) {
             for (int i = 0; i < 4; ++i) {
-                this.world.spawnParticle(net.minecraft.util.EnumParticleTypes.CRIT,
+                this.world.addParticle(net.minecraft.util.Particles.CRIT,
                         this.posX + this.motionX * (double) i / 4.0D,
                         this.posY + this.motionY * (double) i / 4.0D,
                         this.posZ + this.motionZ * (double) i / 4.0D,
@@ -460,7 +460,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
         float drag = 0.99F;
         if (this.isInWater()) {
             for (int l = 0; l < 4; ++l) {
-                this.world.spawnParticle(net.minecraft.util.EnumParticleTypes.WATER_BUBBLE,
+                this.world.addParticle(net.minecraft.util.Particles.BUBBLE,
                         this.posX - this.motionX * 0.25D,
                         this.posY - this.motionY * 0.25D,
                         this.posZ - this.motionZ * 0.25D,
@@ -808,7 +808,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
 
         spawned.setLocationAndAngles(x, y, z, this.rotationYaw, 0.0F);
         this.world.spawnEntity(spawned);
-        this.world.spawnParticle(net.minecraft.util.EnumParticleTypes.SMOKE_NORMAL, x, y + 0.5D, z, 0.0D, 0.0D, 0.0D);
+        this.world.addParticle(net.minecraft.util.Particles.SMOKE, x, y + 0.5D, z, 0.0D, 0.0D, 0.0D);
     }
 
     // -------------------------------------------------------------------------
@@ -842,7 +842,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
     // -------------------------------------------------------------------------
 
     @Override
-    public void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeAdditional(NBTTagCompound tag) {
         tag.setShort("xTile",   (short) this.lodgedX);
         tag.setShort("yTile",   (short) this.lodgedY);
         tag.setShort("zTile",   (short) this.lodgedZ);
@@ -861,7 +861,7 @@ public class ParameterizedProjectile extends Entity implements IProjectile {
     }
 
     @Override
-    public void readEntityFromNBT(NBTTagCompound tag) {
+    public void readAdditional(NBTTagCompound tag) {
         this.lodgedX         = tag.getShort("xTile");
         this.lodgedY         = tag.getShort("yTile");
         this.lodgedZ         = tag.getShort("zTile");

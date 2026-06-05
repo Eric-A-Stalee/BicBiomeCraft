@@ -1,29 +1,19 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.MaterialDefinition;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemSpade;
-import net.minecraftforge.common.util.EnumHelper;
 
 /**
  * One spade class for all 8 materials.
- * Consolidated from: ItemHarmuraSpade, ItemSkinkiumSpade, etc.
+ * Migrated to 1.13.2: IItemTier replaces EnumHelper.addToolMaterial().
  */
 public class ParameterizedSpade extends ItemSpade {
 
     private final MaterialDefinition material;
 
     public ParameterizedSpade(MaterialDefinition material) {
-        super(EnumHelper.addToolMaterial(
-            material.id() + "_spade",
-            material.harvestLevel(),
-            material.durability(),
-            material.miningSpeed(),
-            material.attackDamage(),
-            material.enchantability()
-        ));
+        super(new BicItemTier(material), 1.5F, -3.0F, new Item.Properties());
         this.material = material;
-        String baseName = material.id().replace("bicbiome:", "");
-        this.setUnlocalizedName(baseName + "_spade");
-        // Texture: e.g. "bicbiomecraft:harmurashovel" -> assets/bicbiomecraft/textures/items/harmurashovel.png
     }
 }

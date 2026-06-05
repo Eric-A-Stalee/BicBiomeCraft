@@ -7,11 +7,11 @@ import net.minecraft.block.IGrowable;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.client.resources.I18n;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.world.World;
-import net.minecraft.world.gen.feature.WorldGenAbstractTree;
-import net.minecraftforge.event.terraingen.TerrainGen;
+// WorldGenAbstractTree -> AbstractTreeFeature in 1.13.2
+// TerrainGen class mostly removed in 1.13.2
 
 import java.util.Random;
 
@@ -49,7 +49,7 @@ public class ParameterizedSaplingBlock extends BlockBush implements IGrowable {
      * "bicbiomecraft.color.tung" would be returned as raw strings.
      */
     @Override
-    @SideOnly(Side.CLIENT)
+    @OnlyIn(Dist.CLIENT)
     public String getLocalizedName() {
         String vanillaType = tree.vanillaTreeType();
         if (vanillaType != null && tree.isTinted()) {
@@ -81,8 +81,8 @@ public class ParameterizedSaplingBlock extends BlockBush implements IGrowable {
     private void growTree(World world, BlockPos pos, Random rand) {
         if (!TerrainGen.saplingGrowTree(world, rand, pos)) return;
         world.setBlockToAir(pos);
-        WorldGenAbstractTree gen = new ParameterizedTreeGenerator(tree);
-        if (!gen.generate(world, rand, pos)) {
+        ParameterizedTreeGenerator gen = new ParameterizedTreeGenerator(tree);
+        if (!gen.generateTree(world, rand, pos)) {
             world.setBlockState(pos, this.getDefaultState());
         }
     }

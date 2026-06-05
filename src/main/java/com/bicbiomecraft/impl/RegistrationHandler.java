@@ -5,9 +5,9 @@ import net.minecraft.item.Item;
 import net.minecraft.world.biome.Biome;
 import net.minecraftforge.client.event.ModelRegistryEvent;
 import net.minecraftforge.event.RegistryEvent;
-import net.minecraftforge.fml.common.FMLCommonHandler;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.api.distmarker.Dist;
 
 /**
  * Event-driven registration handler for Forge 1.12.2.
@@ -47,7 +47,7 @@ public class RegistrationHandler {
      */
     @SubscribeEvent
     public void registerModels(ModelRegistryEvent event) {
-        if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
+        if (FMLEnvironment.dist.isClient()) {
             ClientProxy.registerTintedModelLoader();
             ClientProxy.registerModels();
             System.out.println("[BicBiomeCraft] Model registration complete via ModelRegistryEvent.");

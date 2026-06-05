@@ -1,8 +1,8 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.TreeDefinition;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
@@ -10,9 +10,9 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.BlockRenderLayer;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.EnumParticleTypes;
+import net.minecraft.init.Particles;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.IBlockReader;
 import net.minecraft.world.World;
 import net.minecraftforge.common.IShearable;
 
@@ -71,7 +71,7 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
      * I18n lookup which uses our lang file entries.
      */
     @Override
-    @SideOnly(Side.CLIENT)
+    @OnlyIn(Dist.CLIENT)
     public String getLocalizedName() {
         String vanillaType = tree.vanillaTreeType();
         if (vanillaType != null && tree.isTinted()) {
@@ -118,21 +118,21 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     }
 
     @Override
-    @SideOnly(Side.CLIENT)
+    @OnlyIn(Dist.CLIENT)
     public net.minecraft.util.BlockRenderLayer getBlockLayer() {
         return net.minecraft.util.BlockRenderLayer.CUTOUT_MIPPED;
     }
 
     @Override
-    public boolean isLeaves(IBlockState state, IBlockAccess world, BlockPos pos) {
+    public boolean isLeaves(IBlockState state, IBlockReader world, BlockPos pos) {
         return true;
     }
 
-    public boolean isShearable(ItemStack item, IBlockAccess world, BlockPos pos) {
+    public boolean isShearable(ItemStack item, IBlockReader world, BlockPos pos) {
         return true;
     }
 
-    public List<ItemStack> onSheared(ItemStack item, IBlockAccess world, BlockPos pos, int fortune) {
+    public List<ItemStack> onSheared(ItemStack item, IBlockReader world, BlockPos pos, int fortune) {
         ArrayList<ItemStack> drops = new ArrayList<ItemStack>();
         drops.add(new ItemStack(this, 1, 0));
         return drops;
@@ -253,7 +253,7 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     // -------------------------------------------------------------------------
 
     @Override
-    @SideOnly(Side.CLIENT)
+    @OnlyIn(Dist.CLIENT)
     public void randomDisplayTick(IBlockState state, World world, BlockPos pos, Random rand) {
         int x = pos.getX();
         int y = pos.getY();
@@ -261,18 +261,18 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
         if (world.isRaining()
                 && !world.getBlockState(pos.down()).getMaterial().isSolid()
                 && rand.nextInt(15) == 1) {
-            world.spawnParticle(EnumParticleTypes.DRIP_WATER,
+            world.addParticle(Particles.DRIPPING_WATER,
                     x + rand.nextFloat(), y - 0.05D, z + rand.nextFloat(),
                     0.0D, 0.0D, 0.0D);
         }
         if (tree.id().contains("nether")) {
             if (rand.nextInt(4) == 0) {
-                world.spawnParticle(EnumParticleTypes.FLAME,
+                world.addParticle(Particles.FLAME,
                         x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
                         0.0D, 0.0D, 0.0D);
             }
             if (rand.nextInt(4) == 0) {
-                world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL,
+                world.addParticle(Particles.SMOKE,
                         x + rand.nextFloat(), y + 1.2F, z + rand.nextFloat(),
                         0.0D, 0.0D, 0.0D);
             }

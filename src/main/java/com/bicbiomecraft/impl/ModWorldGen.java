@@ -9,7 +9,8 @@ import net.minecraft.block.Block;
 import net.minecraft.world.World;
 import net.minecraft.world.gen.IChunkGenerator;
 import net.minecraft.world.chunk.IChunkProvider;
-import net.minecraft.world.gen.feature.WorldGenMinable;
+import net.minecraft.world.gen.feature.MinableFeature;
+import net.minecraft.world.gen.feature.MinableConfig;
 
 import java.util.Random;
 
@@ -80,7 +81,7 @@ public class ModWorldGen implements IWorldGenerator {
                 int x = worldX + rand.nextInt(16);
                 int y = minY   + rand.nextInt(yRange);
                 int z = worldZ + rand.nextInt(16);
-                new WorldGenMinable(oreBlock.getDefaultState(), veinSize).generate(world, rand, new net.minecraft.util.math.BlockPos(x, y, z));
+                new MinableFeature().func_212245_a(world, null, rand, new net.minecraft.util.math.BlockPos(x, y, z), new MinableConfig(MinableConfig.IS_ROCK, oreBlock.getDefaultState(), veinSize));
             }
         }
     }
@@ -110,7 +111,7 @@ public class ModWorldGen implements IWorldGenerator {
                 int x = worldX + rand.nextInt(16);
                 int y = minY   + rand.nextInt(yRange);
                 int z = worldZ + rand.nextInt(16);
-                new WorldGenMinable(oreBlock.getDefaultState(), veinSize).generate(world, rand, new net.minecraft.util.math.BlockPos(x, y, z));
+                new MinableFeature().func_212245_a(world, null, rand, new net.minecraft.util.math.BlockPos(x, y, z), new MinableConfig(MinableConfig.IS_ROCK, oreBlock.getDefaultState(), veinSize));
             }
         }
     }

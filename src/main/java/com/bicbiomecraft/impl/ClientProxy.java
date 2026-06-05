@@ -11,20 +11,19 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockLog;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.block.model.ModelResourceLocation;
-import net.minecraft.client.renderer.block.statemap.StateMapperBase;
+import net.minecraft.client.renderer.model.ModelResourceLocation;
 import net.minecraft.client.renderer.color.IBlockColor;
 import net.minecraft.client.renderer.color.IItemColor;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.IBlockReader;
 import net.minecraftforge.client.model.ModelLoader;
 import net.minecraftforge.client.model.ModelLoaderRegistry;
 import net.minecraftforge.fml.client.registry.IRenderFactory;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
-import net.minecraft.client.model.ModelBiped;
-import net.minecraft.client.model.ModelZombie;
+import net.minecraft.client.renderer.entity.model.ModelBiped;
+import net.minecraft.client.renderer.entity.model.ModelZombie;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.EntityLiving;
@@ -35,7 +34,7 @@ import net.minecraftforge.common.MinecraftForge;
  * Client-side registration for entity renderers, block/item models, and keybindings.
  *
  * Migrated to 1.12.2: ModelResourceLocation moved to
- * net.minecraft.client.renderer.block.model. IRenderFactory and Render are now
+ * net.minecraft.client.renderer.model. IRenderFactory and Render are now
  * generic. Model registration must happen during preInit (before model baking).
  */
 public class ClientProxy {
@@ -287,9 +286,9 @@ public class ClientProxy {
         }
 
         if (!tintedLogs.isEmpty()) {
-            Minecraft.getMinecraft().getBlockColors().registerBlockColorHandler(
+            Minecraft.getInstance().getBlockColors().registerBlockColorHandler(
                 new IBlockColor() {
-                    public int colorMultiplier(IBlockState state, IBlockAccess worldIn, BlockPos pos, int tintIndex) {
+                    public int getColor(IBlockState state, net.minecraft.world.IWorldReaderBase worldIn, BlockPos pos, int tintIndex) {
                         if (tintIndex == 0 && state.getBlock() instanceof ParameterizedLogBlock) {
                             return ((ParameterizedLogBlock) state.getBlock()).getTintColor();
                         }
@@ -301,9 +300,9 @@ public class ClientProxy {
         }
 
         if (!tintedLeaves.isEmpty()) {
-            Minecraft.getMinecraft().getBlockColors().registerBlockColorHandler(
+            Minecraft.getInstance().getBlockColors().registerBlockColorHandler(
                 new IBlockColor() {
-                    public int colorMultiplier(IBlockState state, IBlockAccess worldIn, BlockPos pos, int tintIndex) {
+                    public int getColor(IBlockState state, net.minecraft.world.IWorldReaderBase worldIn, BlockPos pos, int tintIndex) {
                         if (tintIndex == 0 && state.getBlock() instanceof ParameterizedLeafBlock) {
                             return ((ParameterizedLeafBlock) state.getBlock()).getTintColor();
                         }
@@ -316,9 +315,9 @@ public class ClientProxy {
 
         // Item color tinting for inventory/held item rendering.
         if (!tintedLogs.isEmpty()) {
-            Minecraft.getMinecraft().getItemColors().registerItemColorHandler(
+            Minecraft.getInstance().getItemColors().registerItemColorHandler(
                 new IItemColor() {
-                    public int colorMultiplier(ItemStack stack, int tintIndex) {
+                    public int getColor(ItemStack stack, int tintIndex) {
                         if (tintIndex == 0 && Block.getBlockFromItem(stack.getItem()) instanceof ParameterizedLogBlock) {
                             return ((ParameterizedLogBlock) Block.getBlockFromItem(stack.getItem())).getTintColor();
                         }
@@ -330,9 +329,9 @@ public class ClientProxy {
         }
 
         if (!tintedLeaves.isEmpty()) {
-            Minecraft.getMinecraft().getItemColors().registerItemColorHandler(
+            Minecraft.getInstance().getItemColors().registerItemColorHandler(
                 new IItemColor() {
-                    public int colorMultiplier(ItemStack stack, int tintIndex) {
+                    public int getColor(ItemStack stack, int tintIndex) {
                         if (tintIndex == 0 && Block.getBlockFromItem(stack.getItem()) instanceof ParameterizedLeafBlock) {
                             return ((ParameterizedLeafBlock) Block.getBlockFromItem(stack.getItem())).getTintColor();
                         }
@@ -355,9 +354,9 @@ public class ClientProxy {
         }
 
         if (!tintedSaplings.isEmpty()) {
-            Minecraft.getMinecraft().getBlockColors().registerBlockColorHandler(
+            Minecraft.getInstance().getBlockColors().registerBlockColorHandler(
                 new IBlockColor() {
-                    public int colorMultiplier(IBlockState state, IBlockAccess worldIn, BlockPos pos, int tintIndex) {
+                    public int getColor(IBlockState state, net.minecraft.world.IWorldReaderBase worldIn, BlockPos pos, int tintIndex) {
                         if (tintIndex == 0 && state.getBlock() instanceof ParameterizedSaplingBlock) {
                             return ((ParameterizedSaplingBlock) state.getBlock()).getTintColor();
                         }
@@ -366,9 +365,9 @@ public class ClientProxy {
                 },
                 tintedSaplings.toArray(new Block[0])
             );
-            Minecraft.getMinecraft().getItemColors().registerItemColorHandler(
+            Minecraft.getInstance().getItemColors().registerItemColorHandler(
                 new IItemColor() {
-                    public int colorMultiplier(ItemStack stack, int tintIndex) {
+                    public int getColor(ItemStack stack, int tintIndex) {
                         if (tintIndex == 0 && Block.getBlockFromItem(stack.getItem()) instanceof ParameterizedSaplingBlock) {
                             return ((ParameterizedSaplingBlock) Block.getBlockFromItem(stack.getItem())).getTintColor();
                         }

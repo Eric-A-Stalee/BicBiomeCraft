@@ -1,29 +1,19 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.MaterialDefinition;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemPickaxe;
-import net.minecraftforge.common.util.EnumHelper;
 
 /**
  * One pickaxe class for all 8 materials.
- * Consolidated from: ItemHarmuraPickaxe, ItemSkinkiumPickaxe, etc.
+ * Migrated to 1.13.2: IItemTier replaces EnumHelper.addToolMaterial().
  */
 public class ParameterizedPickaxe extends ItemPickaxe {
 
     private final MaterialDefinition material;
 
     public ParameterizedPickaxe(MaterialDefinition material) {
-        super(EnumHelper.addToolMaterial(
-            material.id() + "_pick",
-            material.harvestLevel(),
-            material.durability(),
-            material.miningSpeed(),
-            material.attackDamage(),
-            material.enchantability()
-        ));
+        super(new BicItemTier(material), 1, -2.8F, new Item.Properties());
         this.material = material;
-        String baseName = material.id().replace("bicbiome:", "");
-        this.setUnlocalizedName(baseName + "_pickaxe");
-        // Texture: e.g. "bicbiomecraft:harmurapick" -> assets/bicbiomecraft/textures/items/harmurapick.png
     }
 }

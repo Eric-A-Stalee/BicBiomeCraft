@@ -1,7 +1,7 @@
 package com.bicbiomecraft.impl;
 
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.fml.common.registry.EntityRegistry;
+// EntityRegistry removed in 1.13.2 -- entities use EntityType.Builder
 
 /**
  * Registers all mod entities for Forge 1.11.2.
@@ -13,7 +13,8 @@ import net.minecraftforge.fml.common.registry.EntityRegistry;
  * The ordering is stable — do not reorder without updating world saves.
  *
  * Registration pattern (Forge 1.11.2):
- *   EntityRegistry.registerModEntity now requires a ResourceLocation as the
+ *   // TODO: Migrate to EntityType.Builder.create()
+        // EntityRegistry.registerModEntity now requires a ResourceLocation as the
  *   first parameter (added in 1.11).
  *
  * Natural spawn weights are declared in BiomeDefinitions (monsterSpawns /
@@ -44,7 +45,8 @@ public class ModEntities {
 
     private static void registerMobs() {
         // --- Hostile flying mobs ---
-        EntityRegistry.registerModEntity(
+        // TODO: Migrate to EntityType.Builder.create()
+        // EntityRegistry.registerModEntity(
                 new ResourceLocation(BicBiomeCraft.MODID, "tung_monster"),
                 EntityTungMonster.class,
                 "TungMonster",
@@ -55,7 +57,8 @@ public class ModEntities {
                 true  // sendVelocityUpdates
         );
 
-        EntityRegistry.registerModEntity(
+        // TODO: Migrate to EntityType.Builder.create()
+        // EntityRegistry.registerModEntity(
                 new ResourceLocation(BicBiomeCraft.MODID, "tung_soul_eater"),
                 EntityTungSoulEater.class,
                 "TungSoulEater",
@@ -65,7 +68,8 @@ public class ModEntities {
         );
 
         // --- Boss (no spawn — summoned only via LegendaryForbiddenArrow) ---
-        EntityRegistry.registerModEntity(
+        // TODO: Migrate to EntityType.Builder.create()
+        // EntityRegistry.registerModEntity(
                 new ResourceLocation(BicBiomeCraft.MODID, "tung_boss"),
                 EntityTungBoss.class,
                 "TungBoss",
@@ -75,7 +79,8 @@ public class ModEntities {
         );
 
         // --- Disguised hostile ---
-        EntityRegistry.registerModEntity(
+        // TODO: Migrate to EntityType.Builder.create()
+        // EntityRegistry.registerModEntity(
                 new ResourceLocation(BicBiomeCraft.MODID, "wonderer"),
                 EntityWonderer.class,
                 "Wonderer",
@@ -85,7 +90,8 @@ public class ModEntities {
         );
 
         // --- Friendly ---
-        EntityRegistry.registerModEntity(
+        // TODO: Migrate to EntityType.Builder.create()
+        // EntityRegistry.registerModEntity(
                 new ResourceLocation(BicBiomeCraft.MODID, "ninja"),
                 EntityNinja.class,
                 "Ninja",
@@ -104,7 +110,8 @@ public class ModEntities {
         // registering the same class 12 times just overwrites the mapping.
         // Turret variant is determined by TurretDefinition stored in NBT,
         // not by separate entity IDs.
-        EntityRegistry.registerModEntity(
+        // TODO: Migrate to EntityType.Builder.create()
+        // EntityRegistry.registerModEntity(
                 new ResourceLocation(BicBiomeCraft.MODID, "tung_turret"),
                 EntityTungTurret.class,
                 "TungTurret",
@@ -119,7 +126,8 @@ public class ModEntities {
     // -------------------------------------------------------------------------
 
     private static void registerProjectiles() {
-        EntityRegistry.registerModEntity(
+        // TODO: Migrate to EntityType.Builder.create()
+        // EntityRegistry.registerModEntity(
                 new ResourceLocation(BicBiomeCraft.MODID, "tung_fireball"),
                 EntityTungFireball.class,
                 "TungFireball",
@@ -130,7 +138,8 @@ public class ModEntities {
 
         // TODO: register ParameterizedProjectile for the remaining 14 projectile
         //   types once that class is implemented:
-        //   EntityRegistry.registerModEntity(
+        //   // TODO: Migrate to EntityType.Builder.create()
+        // EntityRegistry.registerModEntity(
         //       new ResourceLocation(BicBiomeCraft.MODID, "parameterized_projectile"),
         //       ParameterizedProjectile.class,
         //       "parameterized_projectile", nextId++,

@@ -3,34 +3,23 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.MaterialDefinition;
 import com.bicbiomecraft.data.SpecialEffect;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemSword;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
-import net.minecraftforge.common.util.EnumHelper;
 
 /**
  * One sword class that handles all 8 material variants.
- * Consolidated from: ItemHarmuraSword, ItemSkinkiumSword, ItemWakadewiaSword,
- *   ItemBicBoiniumSword, ItemWhlopromoreSword, ItemCrevburaSword, ItemPenoiumSword, ItemTungSword
+ * Migrated to 1.13.2: IItemTier replaces EnumHelper.addToolMaterial().
  */
 public class ParameterizedSword extends ItemSword {
 
     private final MaterialDefinition material;
 
     public ParameterizedSword(MaterialDefinition material) {
-        super(EnumHelper.addToolMaterial(
-            material.id(),
-            material.harvestLevel(),
-            material.durability(),
-            material.miningSpeed(),
-            material.attackDamage(),
-            material.enchantability()
-        ));
+        super(new BicItemTier(material), 3, -2.4F, new Item.Properties());
         this.material = material;
-        String baseName = material.id().replace("bicbiome:", "");
-        this.setUnlocalizedName(baseName + "_sword");
-        // Texture: e.g. "bicbiomecraft:harmurasword" -> assets/bicbiomecraft/textures/items/harmurasword.png
     }
 
     @Override

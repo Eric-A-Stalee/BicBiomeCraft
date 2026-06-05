@@ -1,29 +1,19 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.MaterialDefinition;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemHoe;
-import net.minecraftforge.common.util.EnumHelper;
 
 /**
  * One hoe class for all 8 materials.
- * Consolidated from: ItemHarmuraHoe, ItemSkinkiumHoe, etc.
+ * Migrated to 1.13.2: IItemTier replaces EnumHelper.addToolMaterial().
  */
 public class ParameterizedHoe extends ItemHoe {
 
     private final MaterialDefinition material;
 
     public ParameterizedHoe(MaterialDefinition material) {
-        super(EnumHelper.addToolMaterial(
-            material.id() + "_hoe",
-            material.harvestLevel(),
-            material.durability(),
-            material.miningSpeed(),
-            material.attackDamage(),
-            material.enchantability()
-        ));
+        super(new BicItemTier(material), -1.0F, new Item.Properties());
         this.material = material;
-        String baseName = material.id().replace("bicbiome:", "");
-        this.setUnlocalizedName(baseName + "_hoe");
-        // Texture: e.g. "bicbiomecraft:harmurahoe" -> assets/bicbiomecraft/textures/items/harmurahoe.png
     }
 }

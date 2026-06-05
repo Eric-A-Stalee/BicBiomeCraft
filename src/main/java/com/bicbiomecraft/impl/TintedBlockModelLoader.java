@@ -1,12 +1,12 @@
 package com.bicbiomecraft.impl;
 
 import com.google.common.collect.ImmutableMap;
-import net.minecraft.client.renderer.block.model.IBakedModel;
-import net.minecraft.client.renderer.block.model.ModelResourceLocation;
-import net.minecraft.client.renderer.block.model.ModelRotation;
+import net.minecraft.client.renderer.model.IBakedModel;
+import net.minecraft.client.renderer.model.ModelResourceLocation;
+import net.minecraft.client.renderer.model.ModelRotation;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.vertex.VertexFormat;
-import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.resources.IResourceManager;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.model.ICustomModelLoader;
 import net.minecraftforge.client.model.IModel;
@@ -114,16 +114,16 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
 
     @Override
     public boolean accepts(ResourceLocation modelLocation) {
-        if (!"bicbiomecraft".equals(modelLocation.getResourceDomain())) {
+        if (!"bicbiomecraft".equals(modelLocation.getNamespace())) {
             return false;
         }
-        String path = modelLocation.getResourcePath();
+        String path = modelLocation.getPath();
         return handledLogPaths.contains(path) || handledLeafPaths.contains(path) || handledSaplingPaths.contains(path);
     }
 
     @Override
     public IModel loadModel(ResourceLocation modelLocation) throws Exception {
-        String path = modelLocation.getResourcePath();
+        String path = modelLocation.getPath();
 
         TextureConfig config = configMap.get(path);
         if (config == null) {

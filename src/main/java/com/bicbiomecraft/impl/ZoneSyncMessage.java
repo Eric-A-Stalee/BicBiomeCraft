@@ -1,22 +1,19 @@
 package com.bicbiomecraft.impl;
 
-import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
-import io.netty.buffer.ByteBuf;
+import net.minecraft.network.PacketBuffer;
 
 /**
  * Network packet that carries a single chunk's zone assignment from server to client.
  *
- * Sent when the server starts watching a chunk for a player (ChunkWatchEvent.Watch).
- * The client stores the zone in its local ZoneStorage, ensuring the F3 overlay
- * and any client-side zone queries match the server's authoritative data.
+ * Migrated to 1.13.2: SimpleChannel uses encode/decode/handle static methods
+ * instead of implementing IMessage/IMessageHandler interfaces.
  */
-public class ZoneSyncMessage implements IMessage {
+public class ZoneSyncMessage {
 
     int chunkX;
     int chunkZ;
     int zoneOrdinal;
 
-    /** No-arg constructor required by Forge's message system. */
     public ZoneSyncMessage() {
     }
 
@@ -26,17 +23,17 @@ public class ZoneSyncMessage implements IMessage {
         this.zoneOrdinal = zoneOrdinal;
     }
 
-    @Override
-    public void fromBytes(ByteBuf buf) {
-        chunkX = buf.readInt();
-        chunkZ = buf.readInt();
-        zoneOrdinal = buf.readInt();
+    public static void encode(ZoneSyncMessage msg, PacketBuffer buf) {
+        buf.writeInt(msg.chunkX);
+        buf.writeInt(msg.chunkZ);
+        buf.writeInt(msg.zoneOrdinal);
     }
 
-    @Override
-    public void toBytes(ByteBuf buf) {
-        buf.writeInt(chunkX);
-        buf.writeInt(chunkZ);
-        buf.writeInt(zoneOrdinal);
+    public static ZoneSyncMessage decode(PacketBuffer buf) {
+        ZoneSyncMessage msg = new ZoneSyncMessage();
+        msg.chunkX = buf.readInt();
+        msg.chunkZ = buf.readInt();
+        msg.zoneOrdinal = buf.readInt();
+        return msg;
     }
 }

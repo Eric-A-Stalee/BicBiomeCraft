@@ -2,16 +2,16 @@ package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.TreeDefinition;
 import net.minecraft.block.BlockLog;
-import net.minecraft.block.properties.IProperty;
-import net.minecraft.block.state.BlockStateContainer;
+import net.minecraft.state.IProperty;
+import net.minecraft.state.StateContainer;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.client.resources.I18n;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
-import net.minecraft.world.IBlockAccess;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.world.IBlockReader;
 
 /**
  * One log block class for all tree color variants.
@@ -36,8 +36,8 @@ public class ParameterizedLogBlock extends BlockLog {
     }
 
     @Override
-    protected BlockStateContainer createBlockState() {
-        return new BlockStateContainer(this, new IProperty[] {LOG_AXIS});
+    protected StateContainer createBlockState() {
+        return new StateContainer(this, new IProperty[] {LOG_AXIS});
     }
 
     @Override
@@ -110,7 +110,7 @@ public class ParameterizedLogBlock extends BlockLog {
      * I18n lookup which uses our lang file entries (tile.tung_log.name=Tung Log).
      */
     @Override
-    @SideOnly(Side.CLIENT)
+    @OnlyIn(Dist.CLIENT)
     public String getLocalizedName() {
         String vanillaType = tree.vanillaTreeType();
         if (vanillaType != null && tree.isTinted()) {

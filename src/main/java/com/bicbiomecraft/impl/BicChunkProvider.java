@@ -19,22 +19,9 @@ import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkPrimer;
 import net.minecraft.world.gen.IChunkGenerator;
-import net.minecraft.world.gen.MapGenBase;
-import net.minecraft.world.gen.MapGenCaves;
-import net.minecraft.world.gen.MapGenRavine;
 import net.minecraft.world.gen.NoiseGeneratorOctaves;
 import net.minecraft.world.gen.NoiseGeneratorPerlin;
-import net.minecraft.world.gen.feature.WorldGenDungeons;
-import net.minecraft.world.gen.feature.WorldGenLakes;
-import net.minecraft.world.gen.structure.MapGenMineshaft;
-import net.minecraft.world.gen.structure.MapGenScatteredFeature;
-import net.minecraft.world.gen.structure.MapGenStronghold;
-import net.minecraft.world.gen.structure.MapGenVillage;
-
-import static net.minecraftforge.event.terraingen.InitMapGenEvent.EventType.*;
-import static net.minecraftforge.event.terraingen.PopulateChunkEvent.Populate.EventType.*;
 import net.minecraftforge.common.*;
-import net.minecraftforge.fml.common.eventhandler.Event.*;
 import net.minecraftforge.event.terraingen.*;
 
 /**
@@ -70,12 +57,9 @@ public class BicChunkProvider implements IChunkGenerator {
     private final float[] terrainBuf = new float[2];
     private double[] stoneNoise = new double[256];
 
-    private MapGenBase caveGenerator = new MapGenCaves();
-    private MapGenStronghold strongholdGenerator = new MapGenStronghold();
-    private MapGenVillage villageGenerator = new MapGenVillage();
-    private MapGenMineshaft mineshaftGenerator = new MapGenMineshaft();
-    private MapGenScatteredFeature scatteredFeatureGenerator = new BicScatteredFeature();
-    private MapGenBase ravineGenerator = new MapGenRavine();
+    // Structure generators removed in 1.13.2 migration -- structures are now
+    // configured per-biome via Biome.addStructure() / addFeature().
+    // Cave/ravine carving is now handled by WorldCarver configured on biomes.
 
     private Biome[] biomesForGeneration;
 
@@ -109,6 +93,7 @@ public class BicChunkProvider implements IChunkGenerator {
             }
         }
 
+        // In 1.13.2, TerrainGen.getModdedNoiseGenerators still exists with IWorld
         InitNoiseGensEvent.ContextOverworld ctx = new InitNoiseGensEvent.ContextOverworld(
                 noiseGen1, noiseGen2, noiseGen3, surfaceNoise, noiseGen5, noiseGen6, mobSpawnerNoise);
         ctx = TerrainGen.getModdedNoiseGenerators(world, this.rand, ctx);
@@ -120,12 +105,8 @@ public class BicChunkProvider implements IChunkGenerator {
         this.noiseGen6 = ctx.getDepth();
         this.mobSpawnerNoise = ctx.getForest();
 
-        this.caveGenerator = TerrainGen.getModdedMapGen(this.caveGenerator, CAVE);
-        this.strongholdGenerator = (MapGenStronghold) TerrainGen.getModdedMapGen(this.strongholdGenerator, STRONGHOLD);
-        this.villageGenerator = (MapGenVillage) TerrainGen.getModdedMapGen(this.villageGenerator, VILLAGE);
-        this.mineshaftGenerator = (MapGenMineshaft) TerrainGen.getModdedMapGen(this.mineshaftGenerator, MINESHAFT);
-        this.scatteredFeatureGenerator = (MapGenScatteredFeature) TerrainGen.getModdedMapGen(this.scatteredFeatureGenerator, SCATTERED_FEATURE);
-        this.ravineGenerator = TerrainGen.getModdedMapGen(this.ravineGenerator, RAVINE);
+        // Structure generators and TerrainGen.getModdedMapGen removed in 1.13.2.
+        // Structures are now configured per-biome via Biome.addStructure().
     }
 
     // =========================================================================
@@ -347,15 +328,9 @@ public class BicChunkProvider implements IChunkGenerator {
             .getBiomes(this.biomesForGeneration, chunkX * 16, chunkZ * 16, 16, 16);
         this.replaceBlocksForBiome(chunkX, chunkZ, primer, this.biomesForGeneration);
 
-        this.caveGenerator.generate(this.world, chunkX, chunkZ, primer);
-        this.ravineGenerator.generate(this.world, chunkX, chunkZ, primer);
-
-        if (this.mapFeaturesEnabled) {
-            this.mineshaftGenerator.generate(this.world, chunkX, chunkZ, primer);
-            this.villageGenerator.generate(this.world, chunkX, chunkZ, primer);
-            this.strongholdGenerator.generate(this.world, chunkX, chunkZ, primer);
-            this.scatteredFeatureGenerator.generate(this.world, chunkX, chunkZ, primer);
-        }
+        // TODO: Cave/ravine carving and structure generation are now handled by
+        // WorldCarver and Structure features configured per-biome in 1.13.2.
+        // These need to be migrated to the new API.
 
         Chunk chunk = new Chunk(this.world, primer, chunkX, chunkZ);
         byte[] biomeArray = chunk.getBiomeArray();
@@ -381,64 +356,14 @@ public class BicChunkProvider implements IChunkGenerator {
         this.rand.setSeed((long)chunkX * i1 + (long)chunkZ * j1 ^ this.world.getSeed());
         boolean hasVillage = false;
 
-        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Pre(this, world, rand, chunkX, chunkZ, hasVillage));
-
-        if (this.mapFeaturesEnabled) {
-            this.mineshaftGenerator.generateStructure(this.world, this.rand, new ChunkPos(chunkX, chunkZ));
-            hasVillage = this.villageGenerator.generateStructure(this.world, this.rand, new ChunkPos(chunkX, chunkZ));
-            this.strongholdGenerator.generateStructure(this.world, this.rand, new ChunkPos(chunkX, chunkZ));
-            this.scatteredFeatureGenerator.generateStructure(this.world, this.rand, new ChunkPos(chunkX, chunkZ));
-        }
-
-        if (biome != Biome.getBiome(2) && biome != Biome.getBiome(17) && !hasVillage
-            && this.rand.nextInt(4) == 0
-            && TerrainGen.populate(this, world, rand, chunkX, chunkZ, hasVillage, LAKE)) {
-            int lx = k + this.rand.nextInt(16) + 8;
-            int ly = this.rand.nextInt(256);
-            int lz = l + this.rand.nextInt(16) + 8;
-            (new WorldGenLakes(Blocks.WATER)).generate(this.world, this.rand, new BlockPos(lx, ly, lz));
-        }
-
-        if (TerrainGen.populate(this, world, rand, chunkX, chunkZ, hasVillage, LAVA)
-            && !hasVillage && this.rand.nextInt(8) == 0) {
-            int lx = k + this.rand.nextInt(16) + 8;
-            int ly = this.rand.nextInt(this.rand.nextInt(248) + 8);
-            int lz = l + this.rand.nextInt(16) + 8;
-            if (ly < 63 || this.rand.nextInt(10) == 0) {
-                (new WorldGenLakes(Blocks.LAVA)).generate(this.world, this.rand, new BlockPos(lx, ly, lz));
-            }
-        }
-
-        boolean doGen = TerrainGen.populate(this, world, rand, chunkX, chunkZ, hasVillage, DUNGEON);
-        for (int d = 0; doGen && d < 8; ++d) {
-            int dx = k + this.rand.nextInt(16) + 8;
-            int dy = this.rand.nextInt(256);
-            int dz = l + this.rand.nextInt(16) + 8;
-            (new WorldGenDungeons()).generate(this.world, this.rand, new BlockPos(dx, dy, dz));
-        }
+        // TODO: In 1.13.2, populate() is replaced by decorate(WorldGenRegion).
+        // Structure generation, lakes, dungeons, ice/snow are all handled via
+        // per-biome Feature/Placement configuration.
+        // For now, just do biome decoration and spawning.
 
         biome.decorate(this.world, this.rand, chunkCorner);
-        if (TerrainGen.populate(this, world, rand, chunkX, chunkZ, hasVillage, ANIMALS)) {
-            WorldEntitySpawner.performWorldGenSpawning(this.world, biome, k + 8, l + 8, 16, 16, this.rand);
-        }
-        k += 8;
-        l += 8;
+        WorldEntitySpawner.performWorldGenSpawning(this.world, biome, k + 8, l + 8, 16, 16, this.rand);
 
-        doGen = TerrainGen.populate(this, world, rand, chunkX, chunkZ, hasVillage, ICE);
-        for (int ix = 0; doGen && ix < 16; ++ix) {
-            for (int iz = 0; iz < 16; ++iz) {
-                BlockPos precipPos = this.world.getPrecipitationHeight(new BlockPos(k + ix, 0, l + iz));
-                BlockPos icePos = precipPos.down();
-                if (this.world.canBlockFreeze(icePos, false)) {
-                    this.world.setBlockState(icePos, Blocks.ICE.getDefaultState(), 2);
-                }
-                if (this.world.canSnowAt(precipPos, true)) {
-                    this.world.setBlockState(precipPos, Blocks.SNOW_LAYER.getDefaultState(), 2);
-                }
-            }
-        }
-
-        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(this, world, rand, chunkX, chunkZ, hasVillage));
         BlockFalling.fallInstantly = false;
     }
 
@@ -451,50 +376,24 @@ public class BicChunkProvider implements IChunkGenerator {
     @SuppressWarnings("rawtypes")
     public List getPossibleCreatures(EnumCreatureType creatureType, BlockPos pos) {
         Biome biome = this.world.getBiome(pos);
-        return creatureType == EnumCreatureType.MONSTER
-            && this.scatteredFeatureGenerator.isInsideStructure(pos)
-                ? this.scatteredFeatureGenerator.getMonsters()
-                : biome.getSpawnableList(creatureType);
+        return biome.getSpawnableList(creatureType);
     }
 
     @Override
     @Nullable
     public BlockPos getNearestStructurePos(World world, String structureName, BlockPos pos, boolean findUnexplored) {
-        return "Stronghold".equals(structureName) && this.strongholdGenerator != null
-            ? this.strongholdGenerator.getNearestStructurePos(world, pos, findUnexplored)
-            : null;
+        // TODO: Structure lookup needs migration to 1.13.2 Structure API
+        return null;
     }
 
     @Override
     public boolean isInsideStructure(World world, String structureName, BlockPos pos) {
-        if ("Stronghold".equals(structureName) && this.strongholdGenerator != null) {
-            return this.strongholdGenerator.isInsideStructure(pos);
-        }
-        if ("Mansion".equals(structureName)) {
-            return false;
-        }
-        if ("Monument".equals(structureName)) {
-            return false;
-        }
-        if ("Village".equals(structureName) && this.villageGenerator != null) {
-            return this.villageGenerator.isInsideStructure(pos);
-        }
-        if ("Mineshaft".equals(structureName) && this.mineshaftGenerator != null) {
-            return this.mineshaftGenerator.isInsideStructure(pos);
-        }
-        if ("Temple".equals(structureName) && this.scatteredFeatureGenerator != null) {
-            return this.scatteredFeatureGenerator.isInsideStructure(pos);
-        }
+        // TODO: Structure lookup needs migration to 1.13.2 Structure API
         return false;
     }
 
     @Override
     public void recreateStructures(Chunk chunkIn, int x, int z) {
-        if (this.mapFeaturesEnabled) {
-            this.mineshaftGenerator.generate(this.world, x, z, (ChunkPrimer)null);
-            this.villageGenerator.generate(this.world, x, z, (ChunkPrimer)null);
-            this.strongholdGenerator.generate(this.world, x, z, (ChunkPrimer)null);
-            this.scatteredFeatureGenerator.generate(this.world, x, z, (ChunkPrimer)null);
-        }
+        // TODO: Structure recreation needs migration to 1.13.2 Structure API
     }
 }

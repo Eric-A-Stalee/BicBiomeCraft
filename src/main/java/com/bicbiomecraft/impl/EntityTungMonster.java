@@ -1,5 +1,6 @@
 package com.bicbiomecraft.impl;
 
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.*;
 import net.minecraft.entity.monster.EntityMob;
@@ -10,21 +11,17 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
 /**
- * Tung Monster — ground hostile mob.
- *
- * Consolidated from: EntityTungMonster (V7.0)
- * Stats: 50 HP, 6 attack, burns in sunlight, drops TungChops + arrows.
- * Sounds: ghast moan/scream, zombie death.
- * Held item: Tung Sword.
+ * Tung Monster -- ground hostile mob.
+ * Migrated to 1.13.2: EntityType parameter, registerAttributes, loot tables.
  */
 public class EntityTungMonster extends EntityMob {
 
+    public static EntityType<EntityTungMonster> TYPE;
+
     public EntityTungMonster(World world) {
-        super(world);
-        this.setSize(0.6F, 1.8F);
+        super(TYPE, world);
         this.isImmuneToFire = false;
 
-        // AI tasks (registered in constructor per 1.7.10 pattern)
         this.tasks.addTask(0, new EntityAISwimming(this));
         this.tasks.addTask(2, new EntityAIAttackMelee(this, 1.0D, false));
         this.tasks.addTask(5, new EntityAIWander(this, 1.0D));
@@ -32,77 +29,36 @@ public class EntityTungMonster extends EntityMob {
         this.tasks.addTask(7, new EntityAILookIdle(this));
         this.targetTasks.addTask(1, new EntityAINearestAttackableTarget(this, EntityPlayer.class, true));
 
-        // Equip Tung Sword
         net.minecraft.item.Item sword = ModItems.get("tung_sword");
         if (sword != null) {
             this.setItemStackToSlot(net.minecraft.inventory.EntityEquipmentSlot.MAINHAND, new ItemStack(sword));
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Attributes
-    // -------------------------------------------------------------------------
-
     @Override
-    protected void applyEntityAttributes() {
-        super.applyEntityAttributes();
-        this.getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(50.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(1.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.ATTACK_DAMAGE).setBaseValue(6.0D);
-        this.getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE).setBaseValue(40.0D);
+    protected void registerAttributes() {
+        super.registerAttributes();
+        this.getAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(50.0D);
+        this.getAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(1.0D);
+        this.getAttribute(SharedMonsterAttributes.ATTACK_DAMAGE).setBaseValue(6.0D);
+        this.getAttribute(SharedMonsterAttributes.FOLLOW_RANGE).setBaseValue(40.0D);
     }
 
-
-    // -------------------------------------------------------------------------
-    // Sunlight combustion
-    // -------------------------------------------------------------------------
-
     @Override
-    public void onLivingUpdate() {
-        super.onLivingUpdate();
-
+    public void livingTick() {
+        super.livingTick();
         if (!this.world.isRemote && this.world.isDaytime()) {
             float brightness = this.getBrightness();
-            // Check sky exposure — same pattern used by zombies/skeletons.
             if (brightness > 0.5F
                     && this.rand.nextFloat() * 30.0F < (brightness - 0.4F) * 2.0F
                     && this.world.canSeeSky(new net.minecraft.util.math.BlockPos(
-                            (int) this.posX,
-                            (int) (this.posY + this.height),
-                            (int) this.posZ))) {
+                            (int) this.posX, (int) (this.posY + this.height), (int) this.posZ))) {
                 this.setFire(8);
             }
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Drops
-    // -------------------------------------------------------------------------
-
-    @Override
-    protected void dropFewItems(boolean recentlyHit, int looting) {
-        // Drop TungChops
-        net.minecraft.item.Item chops = ModItems.get("tung_chops");
-        if (chops != null) {
-            int count = 1 + this.rand.nextInt(3) + this.rand.nextInt(1 + looting);
-            this.dropItem(chops, count);
-        }
-        // Drop arrows
-        if (recentlyHit || this.rand.nextInt(3) == 0) {
-            int arrows = 1 + this.rand.nextInt(2);
-            this.dropItem(Items.ARROW, arrows);
-        }
-    }
-
-    @Override
-    protected net.minecraft.item.Item getDropItem() {
-        net.minecraft.item.Item chops = ModItems.get("tung_chops");
-        return chops != null ? chops : Items.ROTTEN_FLESH;
-    }
-
-    // -------------------------------------------------------------------------
-    // Sounds (ghast ambient/hurt, zombie death)
-    // -------------------------------------------------------------------------
+    // TODO: Convert drops to loot table (data/bicbiomecraft/loot_tables/entities/)
 
     @Override
     protected net.minecraft.util.SoundEvent getAmbientSound() {
@@ -110,7 +66,7 @@ public class EntityTungMonster extends EntityMob {
     }
 
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound(net.minecraft.util.DamageSource damageSourceIn) {
+    protected net.minecraft.util.SoundEvent getHurtSound(net.minecraft.util.DamageSource src) {
         return net.minecraft.init.SoundEvents.ENTITY_GHAST_SCREAM;
     }
 
@@ -120,31 +76,14 @@ public class EntityTungMonster extends EntityMob {
     }
 
     @Override
-    protected float getSoundVolume() {
-        return 1.0F;
-    }
-
-    // -------------------------------------------------------------------------
-    // NBT
-    // -------------------------------------------------------------------------
+    protected float getSoundVolume() { return 1.0F; }
 
     @Override
-    public void writeEntityToNBT(NBTTagCompound tag) {
-        super.writeEntityToNBT(tag);
-    }
+    public boolean canDespawn() { return true; }
 
     @Override
-    public void readEntityFromNBT(NBTTagCompound tag) {
-        super.readEntityFromNBT(tag);
-    }
+    public void writeAdditional(NBTTagCompound tag) { super.writeAdditional(tag); }
 
-    // -------------------------------------------------------------------------
-    // Misc overrides
-    // -------------------------------------------------------------------------
-
-    /** Despawns like a normal hostile unless prevented by definition. */
     @Override
-    protected boolean canDespawn() {
-        return true;
-    }
+    public void readAdditional(NBTTagCompound tag) { super.readAdditional(tag); }
 }

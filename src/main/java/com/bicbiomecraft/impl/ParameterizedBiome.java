@@ -13,8 +13,9 @@ import com.bicbiomecraft.data.TreeTypeWeight;
 import com.bicbiomecraft.data.ZoneBlendResult;
 import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
-import net.minecraftforge.fml.relauncher.Side;
-import net.minecraftforge.fml.relauncher.SideOnly;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraft.block.Block;
 import net.minecraft.entity.monster.EntityBlaze;
 import net.minecraft.entity.monster.EntityGhast;
@@ -25,15 +26,12 @@ import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.biome.Biome;
-import net.minecraft.world.gen.feature.WorldGenAbstractTree;
-import net.minecraft.world.gen.feature.WorldGenBigMushroom;
-import net.minecraftforge.event.terraingen.TerrainGen;
+import net.minecraft.world.gen.feature.BigBrownMushroomFeature;
+import net.minecraft.world.gen.feature.NoFeatureConfig;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
-
-import static net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.EventType.TREE;
 
 /**
  * One biome class that handles all behavioral archetypes.
@@ -95,23 +93,60 @@ public class ParameterizedBiome extends Biome {
     private static Block cachedGlowstone;
     private static boolean zoneBlocksCached = false;
 
-    private static Biome.BiomeProperties buildProperties(BiomeDefinition definition, TerrainProfile profile) {
-        String name = definition.displayName();
-        if (!profile.displaySuffix().isEmpty() && !name.endsWith(profile.displaySuffix())) {
-            name = name + " " + profile.displaySuffix();
+    /**
+     * Build a BiomeBuilder for the 1.13.2 Biome constructor.
+     * Replaces BiomeProperties which was removed in 1.13.
+     */
+    private static Biome.BiomeBuilder buildProperties(BiomeDefinition definition, TerrainProfile profile) {
+        Biome.BiomeBuilder builder = new Biome.BiomeBuilder()
+            .surfaceBuilder(DEFAULT_SURFACE_BUILDER, GRASS_DIRT_GRAVEL_SURFACE)
+            .depth(profile.baseHeight())
+            .scale(profile.heightVariation())
+            .temperature(definition.temperature())
+            .downfall(definition.rainfall())
+            .waterColor(4159204)
+            .waterFogColor(329011)
+            .parent(null);
+
+        if (definition.enableSnow() || definition.temperature() < 0.15F) {
+            builder.precipitation(Biome.RainType.SNOW);
+        } else if (definition.disableRain()) {
+            builder.precipitation(Biome.RainType.NONE);
+        } else {
+            builder.precipitation(Biome.RainType.RAIN);
         }
-        Biome.BiomeProperties props = new Biome.BiomeProperties(name)
-            .setBaseHeight(profile.baseHeight())
-            .setHeightVariation(profile.heightVariation())
-            .setTemperature(definition.temperature())
-            .setRainfall(definition.rainfall());
-        if (definition.enableSnow()) {
-            props.setSnowEnabled();
+
+        // Categorize based on BiomeType for vanilla compatibility
+        builder.category(mapToCategory(definition.type()));
+
+        return builder;
+    }
+
+    private static Biome.Category mapToCategory(BiomeType type) {
+        switch (type) {
+            case JUNGLE:
+            case MEGA_JUNGLE:
+            case RAINFOREST:
+                return Biome.Category.JUNGLE;
+            case FOREST:
+            case ALL_TREES:
+                return Biome.Category.FOREST;
+            case SWAMP:
+                return Biome.Category.SWAMP;
+            case DESERT_MOUNTAIN:
+                return Biome.Category.DESERT;
+            case SAVANNA:
+                return Biome.Category.SAVANNA;
+            case GLACIER:
+            case WINTER:
+                return Biome.Category.ICY;
+            case ISLAND:
+                return Biome.Category.BEACH;
+            case DEATH:
+                return Biome.Category.NETHER;
+            default:
+                return Biome.Category.PLAINS;
         }
-        if (definition.disableRain()) {
-            props.setRainDisabled();
-        }
-        return props;
     }
 
     public ParameterizedBiome(int biomeId, BiomeDefinition definition, TerrainProfile profile) {
@@ -350,7 +385,7 @@ public class ParameterizedBiome extends Biome {
         // Mod blocks: try ModBlocks registry first, fall back to vanilla dirt/grass
         Block tungGrass = ModBlocks.get("bicbiome:tung_grass");
         Block tungDirt = ModBlocks.get("bicbiome:tung_dirt");
-        cachedTungGrass = tungGrass != null ? tungGrass : Blocks.GRASS;
+        cachedTungGrass = tungGrass != null ? tungGrass : Blocks.GRASS_BLOCK;
         cachedTungDirt = tungDirt != null ? tungDirt : Blocks.DIRT;
 
         zoneBlocksCached = true;
@@ -391,10 +426,10 @@ public class ParameterizedBiome extends Biome {
         if (!zoneVariationEnabled) {
             return definition.skyColor();
         }
-        if (net.minecraftforge.fml.common.FMLCommonHandler.instance().getEffectiveSide() != Side.CLIENT) {
+        if (!FMLEnvironment.dist.isClient()) {
             return definition.skyColor();
         }
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.world == null || mc.player == null) {
             return definition.skyColor();
         }
@@ -415,11 +450,11 @@ public class ParameterizedBiome extends Biome {
      * the color from looking perfectly flat within a zone.
      */
     @Override
-    @SideOnly(Side.CLIENT)
+    @OnlyIn(Dist.CLIENT)
     public int getGrassColorAtPos(BlockPos pos) {
         int x = pos.getX();
         int z = pos.getZ();
-        World world = net.minecraft.client.Minecraft.getMinecraft().world;
+        World world = net.minecraft.client.Minecraft.getInstance().world;
         if (world == null) return 0x99FFFF;
 
         ZoneType zone = resolveZone(world, world.getSeed(), x, z, definition.type());
@@ -443,11 +478,11 @@ public class ParameterizedBiome extends Biome {
      * Slightly darker than grass color for visual depth.
      */
     @Override
-    @SideOnly(Side.CLIENT)
+    @OnlyIn(Dist.CLIENT)
     public int getFoliageColorAtPos(BlockPos pos) {
         int x = pos.getX();
         int z = pos.getZ();
-        World world = net.minecraft.client.Minecraft.getMinecraft().world;
+        World world = net.minecraft.client.Minecraft.getInstance().world;
         if (world == null) return 0x88DDDD;
 
         ZoneType zone = resolveZone(world, world.getSeed(), x, z, definition.type());
@@ -876,8 +911,8 @@ public class ParameterizedBiome extends Biome {
             if (treeCount < 0) treeCount = 0;
         }
         if (treeCount > 0) {
-            boolean doGen = TerrainGen.decorate(world, random, pos, TREE);
-            if (doGen) {
+            // TerrainGen.decorate() removed in 1.13.2 -- tree generation always proceeds
+            {
                 for (int i = 0; i < treeCount; i++) {
                     int x = chunkX + random.nextInt(16) + 8;
                     int z = chunkZ + random.nextInt(16) + 8;
@@ -904,8 +939,8 @@ public class ParameterizedBiome extends Biome {
                             + " shape=" + treeDef.shape());
                     }
 
-                    WorldGenAbstractTree generator = new ParameterizedTreeGenerator(treeDef);
-                    generator.generate(world, random, new BlockPos(x, y, z));
+                    ParameterizedTreeGenerator generator = new ParameterizedTreeGenerator(treeDef);
+                    generator.generateTree(world, random, new BlockPos(x, y, z));
                 }
             }
         }
@@ -1154,7 +1189,7 @@ public class ParameterizedBiome extends Biome {
         int scatterAttempts = isPure ? 32 : 10;
 
         // Giant mushroom generation
-        WorldGenBigMushroom bigMushroomGen = new WorldGenBigMushroom();
+        BigBrownMushroomFeature bigMushroomGen = new BigBrownMushroomFeature();
         for (int attempt = 0; attempt < giantAttempts; attempt++) {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
@@ -1165,7 +1200,7 @@ public class ParameterizedBiome extends Biome {
             }
 
             int y = world.getHeight(new BlockPos(x, 0, z)).getY();
-            bigMushroomGen.generate(world, random, new BlockPos(x, y, z));
+            bigMushroomGen.func_212245_a(world, null, random, new BlockPos(x, y, z), new NoFeatureConfig());
         }
 
         // Scatter small mushroom blocks on the surface

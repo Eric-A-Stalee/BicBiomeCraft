@@ -4,9 +4,9 @@ import com.bicbiomecraft.data.MaterialDefinition;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.block.material.Material;
-import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.item.ItemGroup;
 import net.minecraft.item.Item;
-import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.IBlockReader;
 
 import java.util.Random;
 
@@ -28,7 +28,7 @@ public class ParameterizedOreBlock extends Block {
         this.setSoundType(net.minecraft.block.SoundType.STONE);
         String baseName = material.id().replace("bicbiome:", "");
         this.setUnlocalizedName(baseName + "_ore");
-        this.setCreativeTab(CreativeTabs.BUILDING_BLOCKS);
+        this.setCreativeTab(ItemGroup.BUILDING_BLOCKS);
         this.setHarvestLevel("pickaxe", material.harvestLevel());
         // Register texture: maps to assets/bicbiomecraft/textures/blocks/block<name>.png
         // e.g. "harmura" -> "bicbiomecraft:blockharmura"
@@ -48,7 +48,7 @@ public class ParameterizedOreBlock extends Block {
     /**
      * Drops 1–5 XP when mined, mirroring BlockWakadewia.getExpDrop().
      */
-    public int getExpDrop(net.minecraft.world.IBlockAccess world, net.minecraft.util.math.BlockPos pos, int fortune) {
+    public int getExpDrop(net.minecraft.world.IBlockReader world, net.minecraft.util.math.BlockPos pos, int fortune) {
         if (this.getItemDropped(this.getDefaultState(), dropRand, fortune) != Item.getItemFromBlock(this)) {
             return 1 + dropRand.nextInt(5);
         }

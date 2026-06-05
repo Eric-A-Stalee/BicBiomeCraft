@@ -1,8 +1,8 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.ZoneType;
-import net.minecraftforge.fml.common.eventhandler.Event;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraft.entity.monster.EntityGhast;
 import net.minecraft.entity.monster.EntityMagmaCube;
 import net.minecraft.entity.monster.EntityPigZombie;
@@ -36,7 +36,9 @@ public class SubBiomeSpawnHandler {
             return;
         }
 
-        World world = event.getWorld();
+        net.minecraft.world.IWorld iworld = event.getWorld();
+        if (!(iworld instanceof World)) return;
+        World world = (World) iworld;
         int x = MathHelper.floor(event.getX());
         int z = MathHelper.floor(event.getZ());
 

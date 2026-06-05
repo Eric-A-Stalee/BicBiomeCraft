@@ -4,16 +4,15 @@ import com.bicbiomecraft.data.MaterialDefinition;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.entity.Entity;
-import net.minecraft.init.SoundEvents;
 import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.item.IArmorMaterial;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
-import net.minecraftforge.common.util.EnumHelper;
 
 /**
  * One armor class for all materials and slots.
- * Consolidated from: ItemHarmuraHelmet, ItemHarmuraChest, ItemHarmuraLegs, ItemHarmuraBoots,
- *   ItemSkinkiumHelmet, ... (8 materials x 4 slots = 32 original classes)
+ * Migrated to 1.13.2: IArmorMaterial replaces EnumHelper.addArmorMaterial().
  */
 public class ParameterizedArmor extends ItemArmor {
 
@@ -26,30 +25,19 @@ public class ParameterizedArmor extends ItemArmor {
         EntityEquipmentSlot.LEGS, EntityEquipmentSlot.FEET
     };
 
+    private static final Map<String, IArmorMaterial> ARMOR_MATERIAL_CACHE = new HashMap<String, IArmorMaterial>();
+
     public ParameterizedArmor(MaterialDefinition material, int armorSlot) {
-        super(createArmorMaterial(material), 0, SLOT_MAP[armorSlot]);
+        super(getOrCreateMaterial(material), SLOT_MAP[armorSlot], new Item.Properties());
         this.material = material;
-        String baseName = material.id().replace("bicbiome:", "");
-        this.setUnlocalizedName(baseName + "_" + SLOT_NAMES[armorSlot]);
     }
 
-    private static final Map<String, ArmorMaterial> ARMOR_MATERIAL_CACHE = new HashMap<String, ArmorMaterial>();
-
-    private static ArmorMaterial createArmorMaterial(MaterialDefinition mat) {
-        ArmorMaterial cached = ARMOR_MATERIAL_CACHE.get(mat.id());
+    private static IArmorMaterial getOrCreateMaterial(MaterialDefinition mat) {
+        IArmorMaterial cached = ARMOR_MATERIAL_CACHE.get(mat.id());
         if (cached != null) {
             return cached;
         }
-        MaterialDefinition.ArmorStats stats = mat.armorStats();
-        ArmorMaterial created = EnumHelper.addArmorMaterial(
-            mat.id() + "_armor",
-            "bicbiomecraft:" + mat.id().replace("bicbiome:", ""),
-            stats.durability(),
-            new int[]{stats.boots(), stats.leggings(), stats.chestplate(), stats.helmet()},
-            stats.enchantability(),
-            SoundEvents.ITEM_ARMOR_EQUIP_IRON,
-            0.0F
-        );
+        IArmorMaterial created = new BicArmorMaterial(mat);
         ARMOR_MATERIAL_CACHE.put(mat.id(), created);
         return created;
     }
