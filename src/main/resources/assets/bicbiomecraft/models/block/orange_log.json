@@ -1,5 +1,5 @@
 {
-    "parent": "block/cube_column",
+    "parent": "bicbiomecraft:block/tinted_cube_column",
     "textures": {
         "end": "minecraft:blocks/log_oak_top",
         "side": "minecraft:blocks/log_oak"

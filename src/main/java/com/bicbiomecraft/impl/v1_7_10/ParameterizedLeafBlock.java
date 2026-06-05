@@ -61,6 +61,12 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     }
 
     @Override
+    @SideOnly(Side.CLIENT)
+    public net.minecraft.util.BlockRenderLayer getBlockLayer() {
+        return net.minecraft.util.BlockRenderLayer.CUTOUT_MIPPED;
+    }
+
+    @Override
     public boolean isLeaves(IBlockState state, IBlockAccess world, BlockPos pos) {
         return true;
     }

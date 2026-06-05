@@ -17,11 +17,11 @@ import net.minecraftforge.common.MinecraftForge;
  *
  * FML lifecycle (1.12.2):
  *   RegistryEvent.Register<Block/Item/Biome/EntityEntry> — event-driven registration
- *   preInit  — network, world type, structure IO
- *   init     — recipes, event bus listeners, client renderers
+ *   preInit  — network, world type, structure IO, client models/renderers
+ *   init     — recipes, event bus listeners, client block colors
  *   postInit — world gen registration, cross-mod compat
  *
- * Block/item/biome/entity registration is handled by RegistrationHandler
+ * Block/item/biome registration is handled by RegistrationHandler
  * via @SubscribeEvent on RegistryEvent.Register<T> events.
  *
  * Original reference: com.tung.bicbiomecraft.Bicbiome (PoisenFox-1.7.10)
@@ -55,6 +55,14 @@ public class BicBiomeCraft {
 
         // Register the event-driven registration handler for blocks, items, biomes, entities
         MinecraftForge.EVENT_BUS.register(new RegistrationHandler());
+
+        // Client-side model and renderer registration must happen in preInit,
+        // before model baking. Entity renderers also register here (1.12.2
+        // requires IRenderFactory registration before init).
+        if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
+            ClientProxy.registerModels();
+            ClientProxy.registerRenderers();
+        }
     }
 
     @EventHandler
@@ -73,9 +81,10 @@ public class BicBiomeCraft {
         // Register zone sync handler — pushes server zone data to clients
         MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
-        // Register entity renderers and debug overlay on the client side only.
+        // Register block color tinting for tinted tree variants (blue, green,
+        // orange, red). Must happen during init when BlockColors is available.
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
-            ClientProxy.registerRenderers();
+            ClientProxy.registerBlockColors();
         }
     }
 

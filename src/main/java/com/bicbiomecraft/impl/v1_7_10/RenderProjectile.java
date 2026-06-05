@@ -6,17 +6,16 @@ import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
 /**
  * Renderer for ParameterizedProjectile entities.
- * Migrated to 1.8.9: Tessellator API changed to use WorldRenderer,
- * Render constructor requires RenderManager.
+ * Migrated to 1.12.2: Tessellator API uses BufferBuilder,
+ * Render is generic and parameterized on EntityTungFireball.
  */
-public class RenderProjectile extends Render {
+public class RenderProjectile extends Render<EntityTungFireball> {
 
     private static final ResourceLocation DEFAULT_TEXTURE =
         new ResourceLocation("bicbiomecraft", "textures/entity/projectile.png");
@@ -26,7 +25,7 @@ public class RenderProjectile extends Render {
     }
 
     @Override
-    public void doRender(Entity entity, double x, double y, double z,
+    public void doRender(EntityTungFireball entity, double x, double y, double z,
                          float yaw, float partialTicks) {
         this.bindEntityTexture(entity);
 
@@ -66,7 +65,7 @@ public class RenderProjectile extends Render {
     }
 
     @Override
-    protected ResourceLocation getEntityTexture(Entity entity) {
+    protected ResourceLocation getEntityTexture(EntityTungFireball entity) {
         return DEFAULT_TEXTURE;
     }
 }

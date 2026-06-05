@@ -1,10 +1,8 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:white_log"
-        },
-        "inventory": {
-            "model": "bicbiomecraft:white_log"
-        }
+        "axis=y":    { "model": "bicbiomecraft:white_log" },
+        "axis=z":    { "model": "bicbiomecraft:white_log", "x": 90 },
+        "axis=x":    { "model": "bicbiomecraft:white_log", "x": 90, "y": 90 },
+        "axis=none": { "model": "bicbiomecraft:white_log" }
     }
 }
