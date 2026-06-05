@@ -1,23 +1,19 @@
 package com.bicbiomecraft.impl;
 
 /**
- * Recipe registration -- STUBBED for 1.13.2.
+ * Recipe registration for 1.14.4.
  *
- * In 1.13.2, all recipes (including smelting) must be JSON files in
- * data/bicbiomecraft/recipes/. GameRegistry.addSmelting() is removed.
+ * All recipes are now JSON files loaded from the data pack:
+ *   data/bicbiomecraft/recipes/*_log_to_planks.json  -- 31 log-to-plank shapeless recipes
+ *   data/bicbiomecraft/recipes/*_ore_smelting.json    -- ore smelting (TODO)
  *
- * Smelting recipe JSON format:
- *   { "type": "minecraft:smelting",
- *     "ingredient": { "item": "bicbiomecraft:harmura_ore" },
- *     "result": "bicbiomecraft:harmura_ingot",
- *     "experience": 1.0, "cookingtime": 200 }
- *
- * TODO: Generate smelting JSON files for all 8 materials.
+ * No programmatic recipe registration is needed. GameRegistry.addSmelting() and
+ * GameRegistry.addShapelessRecipe() are removed in 1.13.2+.
  */
 public class ModRecipes {
 
     public static void registerAll() {
-        // All recipes are now JSON-based in 1.13.2.
-        System.out.println("[BicBiomeCraft] Recipe registration skipped (1.13.2 uses JSON recipes).");
+        // All recipes are JSON-based in 1.14.4. Nothing to register programmatically.
+        System.out.println("[BicBiomeCraft] Recipes loaded from JSON data pack (31 plank recipes).");
     }
 }

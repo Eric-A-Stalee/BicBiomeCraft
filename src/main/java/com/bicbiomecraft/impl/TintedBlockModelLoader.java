@@ -6,16 +6,13 @@ import net.minecraft.client.renderer.model.IUnbakedModel;
 import net.minecraft.client.renderer.model.ModelResourceLocation;
 import net.minecraft.client.renderer.model.ModelRotation;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.renderer.vertex.VertexFormat;
 import net.minecraft.resources.IResourceManager;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.model.ICustomModelLoader;
-import net.minecraftforge.client.model.IModel;
 import net.minecraftforge.client.model.ModelLoaderRegistry;
 import net.minecraftforge.common.model.IModelState;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -42,10 +39,12 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
 
     private static final Map<String, String[]> VANILLA_TEXTURES = new HashMap<String, String[]>();
     static {
-        VANILLA_TEXTURES.put("oak",    new String[]{"minecraft:blocks/log_oak",    "minecraft:blocks/log_oak_top",    "minecraft:blocks/leaves_oak",    "minecraft:blocks/sapling_oak"});
-        VANILLA_TEXTURES.put("birch",  new String[]{"minecraft:blocks/log_birch",  "minecraft:blocks/log_birch_top",  "minecraft:blocks/leaves_birch",  "minecraft:blocks/sapling_birch"});
-        VANILLA_TEXTURES.put("spruce", new String[]{"minecraft:blocks/log_spruce", "minecraft:blocks/log_spruce_top", "minecraft:blocks/leaves_spruce", "minecraft:blocks/sapling_spruce"});
-        VANILLA_TEXTURES.put("acacia", new String[]{"minecraft:blocks/log_acacia", "minecraft:blocks/log_acacia_top", "minecraft:blocks/leaves_acacia", "minecraft:blocks/sapling_acacia"});
+        // 1.13+ texture paths: block/ (not blocks/), name_type (not type_name)
+        // { log_side, log_top, leaves, sapling }
+        VANILLA_TEXTURES.put("oak",    new String[]{"minecraft:block/oak_log",    "minecraft:block/oak_log_top",    "minecraft:block/oak_leaves",    "minecraft:block/oak_sapling"});
+        VANILLA_TEXTURES.put("birch",  new String[]{"minecraft:block/birch_log",  "minecraft:block/birch_log_top",  "minecraft:block/birch_leaves",  "minecraft:block/birch_sapling"});
+        VANILLA_TEXTURES.put("spruce", new String[]{"minecraft:block/spruce_log", "minecraft:block/spruce_log_top", "minecraft:block/spruce_leaves", "minecraft:block/spruce_sapling"});
+        VANILLA_TEXTURES.put("acacia", new String[]{"minecraft:block/acacia_log", "minecraft:block/acacia_log_top", "minecraft:block/acacia_leaves", "minecraft:block/acacia_sapling"});
     }
 
     private static final String[] TINTED_COLORS = {
@@ -201,7 +200,9 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
 
     /**
      * Wraps an IUnbakedModel to override its default state with a specific rotation.
-     * In 1.13.2, implements IUnbakedModel (extends IModel<IUnbakedModel>).
+     * In 1.14.4, IUnbakedModel extends IModel<IUnbakedModel>.
+     * bake() takes (ModelBakery, Function<RL, TextureAtlasSprite>, ISprite) -- no VertexFormat.
+     * ModelRotation implements ISprite, so we pass it directly as the rotation state.
      */
     private static final class RotatedModelWrapper implements IUnbakedModel {
         private final IUnbakedModel delegate;
@@ -230,6 +231,11 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
                                 net.minecraft.client.renderer.vertex.VertexFormat format) {
             // Bake with our rotation state instead of the delegate's default
             return delegate.bake(bakery, spriteGetter, rotation, format);
+        }
+
+        @Override
+        public IModelState getDefaultState() {
+            return rotation;
         }
     }
 }

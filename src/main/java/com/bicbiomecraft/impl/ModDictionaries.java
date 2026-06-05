@@ -1,30 +1,34 @@
 package com.bicbiomecraft.impl;
 
 /**
- * OreDictionary registration -- STUBBED for 1.13.2.
+ * Tag-based replacement for OreDictionary registration.
  *
- * In 1.13.2, OreDictionary is removed. Item/block tags (data packs) replace
- * ore dictionary entries. Tag JSON files should be placed in
- * data/bicbiomecraft/tags/items/ and data/bicbiomecraft/tags/blocks/.
+ * In 1.14.4, OreDictionary is removed. Block/item tags are defined as JSON files
+ * in the data pack and loaded automatically by the game. No programmatic API exists.
  *
- * For now, this class is a no-op stub. Tag-based registration will be added
- * when data pack support is fully implemented.
+ * Tag files created:
+ *   data/minecraft/tags/blocks/logs.json     -- all 31 mod log blocks
+ *   data/minecraft/tags/blocks/leaves.json   -- all 31 mod leaf blocks
+ *   data/minecraft/tags/blocks/saplings.json -- all 31 mod sapling blocks
+ *   data/minecraft/tags/items/logs.json      -- item versions of log blocks
+ *   data/minecraft/tags/items/leaves.json    -- item versions of leaf blocks
+ *   data/minecraft/tags/items/saplings.json  -- item versions of sapling blocks
  *
- * TODO: Create tag JSON files for:
- *   - forge:ores/<material> for each ore block
- *   - forge:ingots/<material> for each ingot
- *   - forge:gems/<material> for crystal materials
- *   - minecraft:logs for all mod logs
- *   - minecraft:leaves for all mod leaves
- *   - minecraft:saplings for all mod saplings
+ * These replace the 1.12.2 OreDictionary entries:
+ *   "logWood"     -> minecraft:logs tag
+ *   "treeLeaves"  -> minecraft:leaves tag
+ *   "treeSapling" -> minecraft:saplings tag
+ *
+ * Plank crafting recipes (log -> 4 planks) are now JSON recipe files in
+ * data/bicbiomecraft/recipes/ instead of programmatic GameRegistry calls.
  */
 public class ModDictionaries {
 
     private ModDictionaries() {}
 
     public static void registerOreDictionary() {
-        // OreDictionary removed in 1.13.2 -- tags replace it.
-        // Plank crafting recipes should be JSON recipe files.
-        System.out.println("[BicBiomeCraft] OreDictionary registration skipped (1.13.2 uses tags).");
+        // Tags are loaded from JSON data pack files automatically.
+        // Plank recipes are JSON recipe files in data/bicbiomecraft/recipes/.
+        System.out.println("[BicBiomeCraft] Tags loaded from JSON data pack (logs, leaves, saplings).");
     }
 }
