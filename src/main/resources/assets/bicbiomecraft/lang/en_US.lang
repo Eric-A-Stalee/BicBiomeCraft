@@ -144,6 +144,7 @@ entity.bicbiomecraft.giant_ninja.name=Giant Ninja
 # === Mod-specific color names (no vanilla translation key available) ===
 bicbiomecraft.color.nether=Nether
 bicbiomecraft.color.tung=Tung
+bicbiomecraft.color.glass=Glass
 bicbiomecraft.blocktype.wood=Wood
 bicbiomecraft.blocktype.leaves=Leaves
 bicbiomecraft.blocktype.sapling=Sapling
