@@ -28,7 +28,7 @@ public class BicBiomeCraft {
 
     public static final String MODID   = "bicbiomecraft";
     public static final String NAME    = "BicBiomeCraft";
-    public static final String VERSION = "8.0.0-1.14.4";
+    public static final String VERSION = "8.0.0-1.15.2";
 
     /** Singleton instance. */
     public static BicBiomeCraft instance;

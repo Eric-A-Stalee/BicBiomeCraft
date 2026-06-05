@@ -11,20 +11,17 @@ import net.minecraft.block.BlockState;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockReader;
 import net.minecraft.world.World;
+import net.minecraft.world.server.ServerWorld;
 
 import java.util.Random;
 
 /**
  * Sapling block for all tree variants.
  *
- * Migrated to 1.13.2:
- * - BlockBush requires Block.Properties
- * - IGrowable.canGrow takes IBlockReader, not World
- * - updateTick -> tick
- * - setBlockToAir -> removeBlock
- * - getLightFromNeighbors -> getLightSubtracted
- * - TerrainGen.saplingGrowTree removed
- * - getLocalizedName removed
+ * Migrated to 1.15.2:
+ * - tick() takes ServerWorld instead of World
+ * - IGrowable.grow() takes ServerWorld instead of World
+ * - IGrowable.canUseBonemeal() takes World (unchanged)
  */
 public class ParameterizedSaplingBlock extends BushBlock implements IGrowable {
 
@@ -49,9 +46,9 @@ public class ParameterizedSaplingBlock extends BushBlock implements IGrowable {
         return tree.vanillaTreeType();
     }
 
-    // 1.13.2: tick() replaces updateTick()
+    // 1.15.2: tick() takes ServerWorld instead of World
     @Override
-    public void tick(BlockState state, World world, BlockPos pos, Random rand) {
+    public void tick(BlockState state, ServerWorld world, BlockPos pos, Random rand) {
         if (!world.isRemote) {
             super.tick(state, world, pos, rand);
             if (world.getLight(pos.up()) >= 9 && rand.nextInt(7) == 0) {
@@ -61,7 +58,6 @@ public class ParameterizedSaplingBlock extends BushBlock implements IGrowable {
     }
 
     private void growTree(World world, BlockPos pos, Random rand) {
-        // TerrainGen.saplingGrowTree removed in 1.13.2
         world.removeBlock(pos, false);
         ParameterizedTreeGenerator gen = new ParameterizedTreeGenerator(tree);
         if (!gen.generateTree(world, rand, pos)) {
@@ -69,7 +65,7 @@ public class ParameterizedSaplingBlock extends BushBlock implements IGrowable {
         }
     }
 
-    // IGrowable: canGrow takes IBlockReader in 1.13.2
+    // IGrowable: canGrow takes IBlockReader
     @Override
     public boolean canGrow(IBlockReader world, BlockPos pos, BlockState state, boolean isClient) {
         return true;
@@ -80,8 +76,9 @@ public class ParameterizedSaplingBlock extends BushBlock implements IGrowable {
         return rand.nextFloat() < 0.45f;
     }
 
+    // 1.15.2: grow() takes ServerWorld instead of World
     @Override
-    public void grow(World world, Random rand, BlockPos pos, BlockState state) {
+    public void grow(ServerWorld world, Random rand, BlockPos pos, BlockState state) {
         growTree(world, pos, rand);
     }
 }

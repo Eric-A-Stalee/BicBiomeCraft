@@ -48,8 +48,8 @@ public class ZoneSyncEventHandler {
         }
 
         ZoneStorage storage = ZoneStorage.get(world);
-        int playerChunkX = (int) player.posX >> 4;
-        int playerChunkZ = (int) player.posZ >> 4;
+        int playerChunkX = (int) player.getPosX() >> 4;
+        int playerChunkZ = (int) player.getPosZ() >> 4;
         int radius = 10;
         int count = 0;
 

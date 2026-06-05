@@ -68,10 +68,10 @@ public class ParameterizedProjectile extends ArrowEntity {
         this.definition = definition;
         this.setDamage(definition != null ? definition.baseDamage() : 2.0D);
 
-        double dx = target.posX - shooter.posX;
+        double dx = target.getPosX() - shooter.getPosX();
         double dy = target.getBoundingBox().minY + (double)(target.getHeight() / 3.0F)
-                    - (shooter.posY + (double)shooter.getEyeHeight());
-        double dz = target.posZ - shooter.posZ;
+                    - (shooter.getPosY() + (double)shooter.getEyeHeight());
+        double dz = target.getPosZ() - shooter.getPosZ();
         this.shoot(dx, dy, dz, velocity, spread);
     }
 
@@ -103,7 +103,7 @@ public class ParameterizedProjectile extends ArrowEntity {
         switch (definition.onHitEffect()) {
             case EXPLOSION:
             case CUSTOM_EXPLOSION:
-                this.world.createExplosion(this, this.posX, this.posY, this.posZ,
+                this.world.createExplosion(this, this.getPosX(), this.getPosY(), this.getPosZ(),
                         definition.effectSize(), net.minecraft.world.Explosion.Mode.DESTROY);
                 this.remove();
                 break;
@@ -112,7 +112,7 @@ public class ParameterizedProjectile extends ArrowEntity {
                 break;
             case PLACE_BLOCK:
                 if (result.getType() == RayTraceResult.Type.BLOCK) {
-                    BlockPos pos = new BlockPos(this.posX, this.posY, this.posZ);
+                    BlockPos pos = new BlockPos(this.getPosX(), this.getPosY(), this.getPosZ());
                     if (this.world.isAirBlock(pos)) {
                         this.world.setBlockState(pos, Blocks.GLASS.getDefaultState());
                     }

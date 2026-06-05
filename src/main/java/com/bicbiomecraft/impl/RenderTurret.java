@@ -6,7 +6,7 @@ import net.minecraft.util.ResourceLocation;
 
 /**
  * Renderer for all turret variants.
- * Migrated to 1.14.4: MobRenderer replaces LivingRenderer.
+ * Migrated to 1.15.2: getEntityTexture takes typed parameter.
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 public class RenderTurret extends MobRenderer {
@@ -25,7 +25,7 @@ public class RenderTurret extends MobRenderer {
     }
 
     @Override
-    protected ResourceLocation getEntityTexture(net.minecraft.entity.Entity entity) {
+    public ResourceLocation getEntityTexture(net.minecraft.entity.Entity entity) {
         if (entity instanceof EntityTungTurret) {
             EntityTungTurret turret = (EntityTungTurret) entity;
             if (turret.getDefinition() != null) {

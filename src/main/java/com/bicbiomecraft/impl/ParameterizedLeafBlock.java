@@ -11,7 +11,6 @@ import net.minecraft.block.Blocks;
 import net.minecraft.particles.ParticleTypes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.BlockRenderLayer;
 import net.minecraft.util.IItemProvider;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockReader;
@@ -71,13 +70,9 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     }
 
     // -------------------------------------------------------------------------
-    // Render layer
+    // Render layer -- In 1.15.2, render layers are set via RenderTypeLookup
+    // in client setup, not per-block override. See ClientProxy.
     // -------------------------------------------------------------------------
-
-    @Override
-    public BlockRenderLayer getRenderLayer() {
-        return BlockRenderLayer.CUTOUT_MIPPED;
-    }
 
     // -------------------------------------------------------------------------
     // Shearing
@@ -100,7 +95,7 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     // -------------------------------------------------------------------------
 
     @Override
-    public void tick(BlockState state, World world, BlockPos pos, Random rand) {
+    public void tick(BlockState state, net.minecraft.world.server.ServerWorld world, BlockPos pos, Random rand) {
         if (world.isRemote) return;
 
         int x = pos.getX();

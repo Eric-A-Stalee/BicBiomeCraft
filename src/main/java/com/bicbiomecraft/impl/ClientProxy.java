@@ -18,7 +18,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockReader;
-import net.minecraftforge.client.model.ModelLoaderRegistry;
 import net.minecraftforge.fml.client.registry.IRenderFactory;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.renderer.entity.model.BipedModel;
@@ -41,11 +40,12 @@ import net.minecraftforge.common.MinecraftForge;
 public class ClientProxy {
 
     /**
-     * Register the TintedBlockModelLoader so it can intercept model requests
-     * for tinted vanilla tree blocks.
+     * Register the TintedBlockModelLoader.
+     * In 1.15.2, ICustomModelLoader was replaced by IModelLoader<IModelGeometry>.
+     * The tinted model loader is now a stub; tinting uses IBlockColor/IItemColor.
      */
     public static void registerTintedModelLoader() {
-        ModelLoaderRegistry.registerLoader(new TintedBlockModelLoader());
+        new TintedBlockModelLoader().register();
     }
 
     /**
@@ -67,67 +67,42 @@ public class ClientProxy {
     // Entity renderers
     // -------------------------------------------------------------------------
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public static void registerRenderers() {
+        // In 1.15.2, registerEntityRenderingHandler takes EntityType<T> instead of Class<T>.
         // All mob textures are 64x32 (1.7.10 legacy format).
-        // ZombieModel(0.0F, true) = 64x32; BipedModel(0.0F, 0.0F, 64, 32) = 64x32.
+        // ZombieModel(0.0F, true) = 64x32; BipedModel(0.0F) = default size.
 
         // ---- Humanoid hostile mobs (zombie model, 64x32 textures) ----
-        RenderingRegistry.registerEntityRenderingHandler(EntityTungMonster.class,
-            new net.minecraftforge.fml.client.registry.IRenderFactory<EntityTungMonster>() {
-                public net.minecraft.client.renderer.entity.EntityRenderer<? super EntityTungMonster> createRenderFor(EntityRendererManager manager) {
-                    return new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
-                        new ResourceLocation("bicbiomecraft", "textures/entity/tung_monster.png"));
-                }
-            });
+        RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_MONSTER,
+            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+                new ResourceLocation("bicbiomecraft", "textures/entity/tung_monster.png")));
 
-        RenderingRegistry.registerEntityRenderingHandler(EntityTungSoulEater.class,
-            new net.minecraftforge.fml.client.registry.IRenderFactory<EntityTungSoulEater>() {
-                public net.minecraft.client.renderer.entity.EntityRenderer<? super EntityTungSoulEater> createRenderFor(EntityRendererManager manager) {
-                    return new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
-                        new ResourceLocation("bicbiomecraft", "textures/entity/tung_soul_eater.png"));
-                }
-            });
+        RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_SOUL_EATER,
+            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+                new ResourceLocation("bicbiomecraft", "textures/entity/tung_soul_eater.png")));
 
-        RenderingRegistry.registerEntityRenderingHandler(EntityTungBoss.class,
-            new net.minecraftforge.fml.client.registry.IRenderFactory<EntityTungBoss>() {
-                public net.minecraft.client.renderer.entity.EntityRenderer<? super EntityTungBoss> createRenderFor(EntityRendererManager manager) {
-                    return new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
-                        new ResourceLocation("bicbiomecraft", "textures/entity/tung_evil_fire.png"));
-                }
-            });
+        RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_BOSS,
+            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+                new ResourceLocation("bicbiomecraft", "textures/entity/tung_evil_fire.png")));
 
         // ---- Humanoid mobs (biped model, 64x32 textures) ----
-        RenderingRegistry.registerEntityRenderingHandler(EntityWonderer.class,
-            new net.minecraftforge.fml.client.registry.IRenderFactory<EntityWonderer>() {
-                public net.minecraft.client.renderer.entity.EntityRenderer<? super EntityWonderer> createRenderFor(EntityRendererManager manager) {
-                    return new RenderBicBiomeMob(manager, new BipedModel(0.0F, 0.0F, 64, 32), 0.5F,
-                        new ResourceLocation("bicbiomecraft", "textures/entity/wonderer.png"));
-                }
-            });
+        // BipedModel constructor changed in 1.15.2: BipedModel(float) only
+        RenderingRegistry.registerEntityRenderingHandler(ModEntities.WONDERER,
+            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new BipedModel(0.0F), 0.5F,
+                new ResourceLocation("bicbiomecraft", "textures/entity/wonderer.png")));
 
-        RenderingRegistry.registerEntityRenderingHandler(EntityNinja.class,
-            new net.minecraftforge.fml.client.registry.IRenderFactory<EntityNinja>() {
-                public net.minecraft.client.renderer.entity.EntityRenderer<? super EntityNinja> createRenderFor(EntityRendererManager manager) {
-                    return new RenderBicBiomeMob(manager, new BipedModel(0.0F, 0.0F, 64, 32), 0.5F,
-                        new ResourceLocation("bicbiomecraft", "textures/entity/ninja.png"));
-                }
-            });
+        RenderingRegistry.registerEntityRenderingHandler(ModEntities.NINJA,
+            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new BipedModel(0.0F), 0.5F,
+                new ResourceLocation("bicbiomecraft", "textures/entity/ninja.png")));
 
         // ---- Turrets (custom box model) ----
-        RenderingRegistry.registerEntityRenderingHandler(EntityTungTurret.class,
-            new net.minecraftforge.fml.client.registry.IRenderFactory<EntityTungTurret>() {
-                public net.minecraft.client.renderer.entity.EntityRenderer<? super EntityTungTurret> createRenderFor(EntityRendererManager manager) {
-                    return new RenderTurret(manager);
-                }
-            });
+        RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_TURRET,
+            (IRenderFactory) manager -> new RenderTurret(manager));
 
         // ---- Projectiles ----
-        RenderingRegistry.registerEntityRenderingHandler(EntityTungFireball.class,
-            new net.minecraftforge.fml.client.registry.IRenderFactory<EntityTungFireball>() {
-                public net.minecraft.client.renderer.entity.EntityRenderer<? super EntityTungFireball> createRenderFor(EntityRendererManager manager) {
-                    return new RenderProjectile(manager);
-                }
-            });
+        RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_FIREBALL,
+            (IRenderFactory) manager -> new RenderProjectile(manager));
 
         // ---- F3 Debug Overlay ----
         MinecraftForge.EVENT_BUS.register(new SubBiomeOverlay());
@@ -164,7 +139,7 @@ public class ClientProxy {
         if (!tintedLogs.isEmpty()) {
             blockColors.register(
                 new IBlockColor() {
-                    public int getColor(BlockState state, net.minecraft.world.IEnviromentBlockReader worldIn, BlockPos pos, int tintIndex) {
+                    public int getColor(BlockState state, net.minecraft.world.ILightReader worldIn, BlockPos pos, int tintIndex) {
                         if (tintIndex == 0 && state.getBlock() instanceof ParameterizedLogBlock) {
                             return ((ParameterizedLogBlock) state.getBlock()).getTintColor();
                         }
@@ -178,7 +153,7 @@ public class ClientProxy {
         if (!tintedLeaves.isEmpty()) {
             blockColors.register(
                 new IBlockColor() {
-                    public int getColor(BlockState state, net.minecraft.world.IEnviromentBlockReader worldIn, BlockPos pos, int tintIndex) {
+                    public int getColor(BlockState state, net.minecraft.world.ILightReader worldIn, BlockPos pos, int tintIndex) {
                         if (tintIndex == 0 && state.getBlock() instanceof ParameterizedLeafBlock) {
                             return ((ParameterizedLeafBlock) state.getBlock()).getTintColor();
                         }
@@ -203,7 +178,7 @@ public class ClientProxy {
         if (!tintedSaplings.isEmpty()) {
             blockColors.register(
                 new IBlockColor() {
-                    public int getColor(BlockState state, net.minecraft.world.IEnviromentBlockReader worldIn, BlockPos pos, int tintIndex) {
+                    public int getColor(BlockState state, net.minecraft.world.ILightReader worldIn, BlockPos pos, int tintIndex) {
                         if (tintIndex == 0 && state.getBlock() instanceof ParameterizedSaplingBlock) {
                             return ((ParameterizedSaplingBlock) state.getBlock()).getTintColor();
                         }

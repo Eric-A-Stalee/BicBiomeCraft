@@ -53,9 +53,9 @@ public class EntityTungTurret extends MonsterEntity {
         LivingEntity target = findNearestHostile();
         if (target == null) return;
 
-        double dx = target.posX - this.posX;
-        double dy = target.posY + target.getEyeHeight() - (this.posY + this.getEyeHeight());
-        double dz = target.posZ - this.posZ;
+        double dx = target.getPosX() - this.getPosX();
+        double dy = target.getPosY() + target.getEyeHeight() - (this.getPosY() + this.getEyeHeight());
+        double dz = target.getPosZ() - this.getPosZ();
         this.rotationYaw = (float)(Math.atan2(dz, dx) * 180.0D / Math.PI) - 90.0F;
         this.rotationPitch = (float)(-(Math.atan2(dy, MathHelper.sqrt(dx*dx + dz*dz)) * 180.0D / Math.PI));
 

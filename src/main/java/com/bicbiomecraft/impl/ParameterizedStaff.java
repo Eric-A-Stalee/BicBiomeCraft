@@ -149,7 +149,7 @@ public class ParameterizedStaff extends Item {
         }
 
         stack.damageItem(1, player, (p) -> p.sendBreakAnimation(net.minecraft.util.Hand.MAIN_HAND));
-        world.playSound(null, player.posX, player.posY, player.posZ,
+        world.playSound(null, player.getPosX(), player.getPosY(), player.getPosZ(),
                 SoundEvents.ENTITY_ARROW_SHOOT,
                 SoundCategory.PLAYERS, 1.0F,
                 1.0F / (new java.util.Random().nextFloat() * 0.4F + 1.2F) + charge * 0.5F);

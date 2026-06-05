@@ -9,8 +9,6 @@ import net.minecraft.util.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.IWorld;
 import net.minecraft.world.World;
-import net.minecraft.world.gen.feature.AbstractTreeFeature;
-import net.minecraft.world.gen.feature.NoFeatureConfig;
 
 import java.util.HashSet;
 import java.util.Random;
@@ -18,25 +16,21 @@ import java.util.Set;
 
 /**
  * One tree generator for all 24 tree variants (6 colors x 4 shapes).
- * Migrated to 1.13.2: extends AbstractTreeFeature<NoFeatureConfig>.
- * setBlockAndNotifyAdequately -> setBlockState(IWorld, BlockPos, BlockState).
+ * Migrated to 1.15.2: No longer extends AbstractTreeFeature (API changed to
+ * require BaseTreeFeatureConfig). Operates as a standalone tree generator
+ * called directly from ParameterizedBiome.decorateZoneAware().
  */
-public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureConfig> {
+public class ParameterizedTreeGenerator {
 
     private final TreeDefinition definition;
 
     public ParameterizedTreeGenerator(TreeDefinition definition) {
-        super(dynamic -> NoFeatureConfig.NO_FEATURE_CONFIG, false);
         this.definition = definition;
     }
 
-    @Override
-    protected boolean place(Set<BlockPos> changedBlocks, net.minecraft.world.gen.IWorldGenerationReader world,
-                             Random rand, BlockPos pos, net.minecraft.util.math.MutableBoundingBox boundingBox) {
-        if (world instanceof IWorld) {
-            return generateTree((IWorld) world, rand, pos);
-        }
-        return false;
+    /** Helper to set block state in the world during generation. */
+    protected void setBlockState(IWorld world, BlockPos pos, BlockState state) {
+        world.setBlockState(pos, state, 2);
     }
 
     /** Legacy entry point for direct generation (from ParameterizedBiome.decorate). */

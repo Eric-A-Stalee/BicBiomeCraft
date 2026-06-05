@@ -130,8 +130,8 @@ public class SubBiomeSpawnHandler {
             return;
         }
 
-        int x = MathHelper.floor(event.getEntity().posX);
-        int z = MathHelper.floor(event.getEntity().posZ);
+        int x = MathHelper.floor(event.getEntity().getPosX());
+        int z = MathHelper.floor(event.getEntity().getPosZ());
 
         Biome biome = event.getWorld().getBiome(new net.minecraft.util.math.BlockPos(x, 0, z));
         if (!(biome instanceof ParameterizedBiome)) {

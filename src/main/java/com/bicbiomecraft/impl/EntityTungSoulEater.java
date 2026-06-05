@@ -59,15 +59,15 @@ public class EntityTungSoulEater extends MonsterEntity {
 
         if (--waypointChangeTicks <= 0) {
             waypointChangeTicks = 20 + this.rand.nextInt(10);
-            targetX = this.posX + (this.rand.nextFloat() * 2.0F - 1.0F) * 16.0F;
-            targetY = this.posY + (this.rand.nextFloat() * 2.0F - 1.0F) * 16.0F;
-            targetZ = this.posZ + (this.rand.nextFloat() * 2.0F - 1.0F) * 16.0F;
+            targetX = this.getPosX() + (this.rand.nextFloat() * 2.0F - 1.0F) * 16.0F;
+            targetY = this.getPosY() + (this.rand.nextFloat() * 2.0F - 1.0F) * 16.0F;
+            targetZ = this.getPosZ() + (this.rand.nextFloat() * 2.0F - 1.0F) * 16.0F;
             targetY = Math.max(32.0D, Math.min(targetY, 200.0D));
         }
 
-        double dx = targetX - this.posX;
-        double dy = targetY - this.posY;
-        double dz = targetZ - this.posZ;
+        double dx = targetX - this.getPosX();
+        double dy = targetY - this.getPosY();
+        double dz = targetZ - this.getPosZ();
         double dist = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist > 1.0D) {
             this.setMotion(this.getMotion().add((dx / dist) * 0.1D, (dy / dist) * 0.1D, (dz / dist) * 0.1D));
@@ -76,7 +76,7 @@ public class EntityTungSoulEater extends MonsterEntity {
 
         LivingEntity target = this.getAttackTarget();
         if (target == null) {
-            target = this.world.getClosestPlayer(this.posX, this.posY, this.posZ, 64.0D, null);
+            target = this.world.getClosestPlayer(this.getPosX(), this.getPosY(), this.getPosZ(), 64.0D, null);
         }
 
         if (attackCooldown > 0) { attackCooldown--; setChargeState(false); return; }
@@ -103,15 +103,15 @@ public class EntityTungSoulEater extends MonsterEntity {
     }
 
     private void fireAtTarget(LivingEntity target) {
-        double dx = target.posX - this.posX;
-        double dy = target.getBoundingBox().minY + (double)(target.getHeight() / 2.0F) - (this.posY + (double)(this.getHeight() / 2.0F));
-        double dz = target.posZ - this.posZ;
+        double dx = target.getPosX() - this.getPosX();
+        double dy = target.getBoundingBox().minY + (double)(target.getHeight() / 2.0F) - (this.getPosY() + (double)(this.getHeight() / 2.0F));
+        double dz = target.getPosZ() - this.getPosZ();
         double speed = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
         FireballEntity fireball = new FireballEntity(this.world, this, dx / speed, dy / speed, dz / speed);
         fireball.setPosition(
-            this.posX + (dx / speed),
-            this.posY + (double)(this.getHeight() / 2.0F) + 1.0D,
-            this.posZ + (dz / speed));
+            this.getPosX() + (dx / speed),
+            this.getPosY() + (double)(this.getHeight() / 2.0F) + 1.0D,
+            this.getPosZ() + (dz / speed));
         this.world.addEntity(fireball);
         this.playSound(net.minecraft.util.SoundEvents.ENTITY_GHAST_SHOOT, 1.0F, this.rand.nextFloat() * 0.2F + 0.85F);
     }

@@ -52,7 +52,7 @@ public class EntityTungMonster extends MonsterEntity {
             if (brightness > 0.5F
                     && this.rand.nextFloat() * 30.0F < (brightness - 0.4F) * 2.0F
                     && this.world.canBlockSeeSky(new net.minecraft.util.math.BlockPos(
-                            (int) this.posX, (int) (this.posY + this.getHeight()), (int) this.posZ))) {
+                            (int) this.getPosX(), (int) (this.getPosY() + this.getHeight()), (int) this.getPosZ()))) {
                 this.setFire(8);
             }
         }

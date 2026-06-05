@@ -36,9 +36,9 @@ public class SubBiomeOverlay {
             PlayerEntity player = mc.player;
             World world = mc.world;
 
-            int x = MathHelper.floor(player.posX);
-            int y = MathHelper.floor(player.posY);
-            int z = MathHelper.floor(player.posZ);
+            int x = MathHelper.floor(player.getPosX());
+            int y = MathHelper.floor(player.getPosY());
+            int z = MathHelper.floor(player.getPosZ());
 
             Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(x, 0, z));
 

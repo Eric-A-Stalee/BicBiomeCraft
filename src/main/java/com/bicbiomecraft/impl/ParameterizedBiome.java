@@ -378,27 +378,9 @@ public class ParameterizedBiome extends Biome {
      * Falls back to the archetype definition's fixed sky color on the server
      * side or when zone lookup is unavailable.
      */
-    @Override
-    public int getSkyColorByTemp(float temp) {
-        if (!zoneVariationEnabled) {
-            return definition.skyColor();
-        }
-        if (!FMLEnvironment.dist.isClient()) {
-            return definition.skyColor();
-        }
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.world == null || mc.player == null) {
-            return definition.skyColor();
-        }
-        int x = net.minecraft.util.math.MathHelper.floor(mc.player.posX);
-        int z = net.minecraft.util.math.MathHelper.floor(mc.player.posZ);
-        ZoneType zone = resolveZone(mc.world, mc.world.getSeed(), x, z, definition.type());
-        BiomeDefinition zoneDef = BiomeDefinitions.forZone(definition.type(), zone);
-        if (zoneDef != null) {
-            return zoneDef.skyColor();
-        }
-        return definition.skyColor();
-    }
+    // getSkyColorByTemp removed in 1.15.2 -- sky color is set via Biome.Builder.
+    // Zone-based sky color variation is not available in 1.15.2's builder pattern.
+    // The archetype's fixed sky color is used (set in buildProperties).
 
     /**
      * Returns grass color derived from the zone type at this position.
@@ -408,9 +390,9 @@ public class ParameterizedBiome extends Biome {
      */
     @Override
     @OnlyIn(Dist.CLIENT)
-    public int getGrassColor(BlockPos pos) {
-        int x = pos.getX();
-        int z = pos.getZ();
+    public int getGrassColor(double posX, double posZ) {
+        int x = (int) Math.floor(posX);
+        int z = (int) Math.floor(posZ);
         World world = net.minecraft.client.Minecraft.getInstance().world;
         if (world == null) return 0x99FFFF;
 
@@ -434,11 +416,13 @@ public class ParameterizedBiome extends Biome {
      * Returns foliage color derived from the zone type at this position.
      * Slightly darker than grass color for visual depth.
      */
-    @Override
+    // In 1.15.2, getFoliageColor() has no per-position signature to override.
+    // Foliage color is set via Biome.Builder. This method is kept as a
+    // utility for any callers that need zone-based foliage color.
     @OnlyIn(Dist.CLIENT)
-    public int getFoliageColor(BlockPos pos) {
-        int x = pos.getX();
-        int z = pos.getZ();
+    public int getZoneFoliageColor(double posX, double posZ) {
+        int x = (int) Math.floor(posX);
+        int z = (int) Math.floor(posZ);
         World world = net.minecraft.client.Minecraft.getInstance().world;
         if (world == null) return 0x88DDDD;
 
