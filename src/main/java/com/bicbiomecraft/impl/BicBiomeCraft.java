@@ -11,11 +11,10 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 /**
- * Main mod entry point for BicBiomeCraft on Forge 1.19.4.
+ * Main mod entry point for BicBiomeCraft on Forge 1.20.1.
  *
- * Migrated from 1.18.2:
- * - FMLJavaModLoadingContext.get() deprecated but still works
- *   (1.19.4 MDK passes context as constructor param; both patterns valid)
+ * Migrated from 1.19.4:
+ * - FMLJavaModLoadingContext constructor param pattern unchanged
  * - Version string updated
  *
  * Original reference: com.tung.bicbiomecraft.Bicbiome (PoisenFox-1.7.10)
@@ -25,7 +24,7 @@ public class BicBiomeCraft {
 
     public static final String MODID   = "bicbiomecraft";
     public static final String NAME    = "BicBiomeCraft";
-    public static final String VERSION = "8.0.0-1.19.4";
+    public static final String VERSION = "8.0.0-1.20.1";
 
     public static BicBiomeCraft instance;
     public static SimpleChannel NETWORK;

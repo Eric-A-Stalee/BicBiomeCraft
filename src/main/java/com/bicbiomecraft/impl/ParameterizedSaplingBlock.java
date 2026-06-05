@@ -6,7 +6,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.material.Material;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -18,17 +18,15 @@ import net.minecraft.util.RandomSource;
 import java.util.Random;
 
 /**
- * Sapling block for Forge 1.19.4.
+ * Sapling block for Forge 1.20.1.
  *
- * Migrated from 1.18.2:
- * - randomTick/isBonemealSuccess/performBonemeal: Random -> RandomSource
- * - ParameterizedTreeGenerator still takes Random; wrap RandomSource via toJavaRandom()
- *   or just pass it since RandomSource extends Random behavior
+ * Migrated from 1.19.4:
+ * - Material removed -> BlockBehaviour.Properties.of() with mapColor
  */
 public class ParameterizedSaplingBlock extends BushBlock implements BonemealableBlock {
     private final TreeDefinition tree;
     public ParameterizedSaplingBlock(TreeDefinition tree) {
-        super(Block.Properties.of(Material.PLANT).noCollission().sound(SoundType.GRASS).randomTicks());
+        super(Block.Properties.of().mapColor(MapColor.PLANT).noCollission().sound(SoundType.GRASS).randomTicks());
         this.tree = tree;
     }
     public TreeDefinition getTree() { return tree; }

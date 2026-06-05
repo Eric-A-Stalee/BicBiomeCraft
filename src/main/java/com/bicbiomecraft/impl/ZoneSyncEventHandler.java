@@ -36,7 +36,7 @@ public class ZoneSyncEventHandler {
         if (BicBiomeCraft.NETWORK == null) return;
 
         ServerPlayer player = (ServerPlayer) event.player;
-        Level world = player.level;
+        Level world = player.level();
         if (world == null || world.isClientSide || player.connection == null) return;
         if (!(world instanceof ServerLevel)) return;
 

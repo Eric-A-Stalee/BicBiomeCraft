@@ -74,7 +74,7 @@ public class ParameterizedTreeGenerator {
         int height = definition.minHeight() + rand.nextInt(Math.max(1, definition.maxHeight() - definition.minHeight() + 1));
         if (y < world.getMinBuildHeight() + 1 || y + height > world.getMaxBuildHeight() - 1) return false;
         int baseY = y - 1;
-        while (baseY >= world.getMinBuildHeight() + 1 && world.getBlockState(new BlockPos(x, baseY, z)).getMaterial() == net.minecraft.world.level.material.Material.WATER) baseY--;
+        while (baseY >= world.getMinBuildHeight() + 1 && world.getBlockState(new BlockPos(x, baseY, z)).getFluidState().is(net.minecraft.tags.FluidTags.WATER)) baseY--;
         if (baseY < world.getMinBuildHeight() + 1) return false;
         for (int ty = baseY + 1; ty < y + height; ty++) this.setBlockState(world, new BlockPos(x, ty, z), log.defaultBlockState());
         int top = y + height;
