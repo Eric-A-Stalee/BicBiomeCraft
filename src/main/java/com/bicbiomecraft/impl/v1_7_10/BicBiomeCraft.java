@@ -56,6 +56,7 @@ public class BicBiomeCraft {
         // before model baking. Entity renderers also register here (1.9.4
         // requires IRenderFactory registration before init).
         if (FMLCommonHandler.instance().getEffectiveSide() == Side.CLIENT) {
+            ClientProxy.registerTintedModelLoader();
             ClientProxy.registerModels();
             ClientProxy.registerRenderers();
         }
@@ -74,7 +75,7 @@ public class BicBiomeCraft {
         MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
 
         // Register zone sync handler — pushes server zone data to clients
-        // via tick-based polling, so the F3 overlay shows correct zone names.
+        // when chunks are sent, so the F3 overlay shows correct zone names.
         MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
         // Note: Entity renderers and model registration moved to preInit.

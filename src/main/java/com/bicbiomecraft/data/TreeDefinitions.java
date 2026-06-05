@@ -1,14 +1,21 @@
 package com.bicbiomecraft.data;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * All 6 tree color variants consolidated from the original mod's individual WorldGen classes.
+ * All tree color variants consolidated from the original mod's individual WorldGen classes.
  *
  * Original pattern: Each color had separate WorldGen classes for normal, huge, shrub, pillar, and triangle
- * shapes — 6 colors × 5 shapes = 30 WorldGen classes. Consolidated here into 6 TreeDefinition records
+ * shapes -- 6 colors x 5 shapes = 30 WorldGen classes. Consolidated here into TreeDefinition records
  * with shape handled as a parameter.
+ *
+ * Tinted vanilla tree entries (birch/spruce/acacia variants per color) are generated programmatically
+ * to avoid 21 manual entries. Custom-textured blocks (tung, nether, glass, purple, white, yellow)
+ * serve as the OAK TYPE variant for their respective colors. Existing tinted oak blocks (blue, green,
+ * orange, red) continue as the oak type for those 4 tinted colors.
  *
  * Values extracted from: WorldGenTungTree, WorldGenTNetherTree, etc. (V7.0 decompile)
  */
@@ -17,8 +24,6 @@ public final class TreeDefinitions {
     private TreeDefinitions() {}
 
     // === Tung Trees (mod's signature tree) ===
-    // Consolidated from: WorldGenTungTree, WorldGenTTungHugeTrees, WorldGenTungShrub,
-    //   WorldGenTungPillarTrees, WorldGenTungTriangleTree
     public static final TreeDefinition TUNG_NORMAL = new TreeDefinition(
         "bicbiome:tung_tree", "Tung Tree",
         new String[]{"WorldGenTungTree"},
@@ -48,8 +53,6 @@ public final class TreeDefinitions {
     );
 
     // === Nether Trees ===
-    // Consolidated from: WorldGenTNetherTree, WorldGenTNetherHugeTrees, WorldGenNetherShrub,
-    //   WorldGenNetherPillarTrees, WorldGenNetherTriangleTree
     public static final TreeDefinition NETHER_NORMAL = new TreeDefinition(
         "bicbiome:nether_tree", "Nether Tree",
         new String[]{"WorldGenTNetherTree"},
@@ -194,40 +197,40 @@ public final class TreeDefinitions {
         8, 16, 2, TreeShape.TRIANGLE, false, 0.0f
     );
 
-    // === Blue Trees (tinted vanilla oak texture) ===
-    public static final TreeDefinition BLUE_NORMAL = new TreeDefinition(
-        "bicbiome:blue_tree", "Blue Tree",
-        new String[]{"Tinted oak — completing V7.0 dead-code BiomeGenBlueGrass/BlueJungle"},
+    // === Tinted Oak Trees (renamed from BLUE_NORMAL etc.) ===
+    // These use vanilla oak textures with a color tint applied at runtime.
+    // IDs kept as "blue_tree" etc. to preserve block registration names and
+    // existing blockstate/model JSON compatibility.
+
+    public static final TreeDefinition BLUE_OAK = new TreeDefinition(
+        "bicbiome:blue_tree", "Blue Oak Tree",
+        new String[]{"Tinted oak -- completing V7.0 dead-code BiomeGenBlueGrass/BlueJungle"},
         "bicbiome:blue_log", "bicbiome:blue_leaf", "bicbiome:blue_sapling", "bicbiome:huge_blue_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0x4488FF
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0x4488FF, "oak"
     );
 
-    // === Green Trees (tinted vanilla oak texture) ===
-    public static final TreeDefinition GREEN_NORMAL = new TreeDefinition(
-        "bicbiome:green_tree", "Green Tree",
-        new String[]{"Tinted oak — completing V7.0 dead-code BiomeGenGreenGrass/GreenJungle"},
+    public static final TreeDefinition GREEN_OAK = new TreeDefinition(
+        "bicbiome:green_tree", "Green Oak Tree",
+        new String[]{"Tinted oak -- completing V7.0 dead-code BiomeGenGreenGrass/GreenJungle"},
         "bicbiome:green_log", "bicbiome:green_leaf", "bicbiome:green_sapling", "bicbiome:huge_green_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0x66CC00
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0x66CC00, "oak"
     );
 
-    // === Orange Trees (tinted vanilla oak texture) ===
-    public static final TreeDefinition ORANGE_NORMAL = new TreeDefinition(
-        "bicbiome:orange_tree", "Orange Tree",
-        new String[]{"Tinted birch — completing V7.0 dead-code BiomeGenOrangeGrass/OrangeJungle"},
+    public static final TreeDefinition ORANGE_OAK = new TreeDefinition(
+        "bicbiome:orange_tree", "Orange Oak Tree",
+        new String[]{"Tinted oak -- completing V7.0 dead-code BiomeGenOrangeGrass/OrangeJungle"},
         "bicbiome:orange_log", "bicbiome:orange_leaf", "bicbiome:orange_sapling", "bicbiome:huge_orange_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xFF8800
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xFF8800, "oak"
     );
 
-    // === Red Trees (tinted vanilla birch texture) ===
-    public static final TreeDefinition RED_NORMAL = new TreeDefinition(
-        "bicbiome:red_tree", "Red Tree",
-        new String[]{"Tinted birch — completing V7.0 dead-code BiomeGenRedGrass/RedJungle"},
+    public static final TreeDefinition RED_OAK = new TreeDefinition(
+        "bicbiome:red_tree", "Red Oak Tree",
+        new String[]{"Tinted oak -- completing V7.0 dead-code BiomeGenRedGrass/RedJungle"},
         "bicbiome:red_log", "bicbiome:red_leaf", "bicbiome:red_sapling", "bicbiome:huge_red_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xCC3300
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xCC3300, "oak"
     );
 
     // === Archetype-specific shape variants ===
-    // Swamp trees: short, with vines (mimics vanilla swamp tree feel)
     public static final TreeDefinition TUNG_SWAMP = new TreeDefinition(
         "bicbiome:tung_swamp_tree", "Tung Swamp Tree",
         new String[]{"Swamp-adapted short tung tree"},
@@ -235,7 +238,6 @@ public final class TreeDefinitions {
         3, 5, 2, TreeShape.NORMAL, true, 0.1f
     );
 
-    // Mountain/alpine trees: stunted, no vines, sparse branching
     public static final TreeDefinition TUNG_ALPINE = new TreeDefinition(
         "bicbiome:tung_alpine_tree", "Tung Alpine Tree",
         new String[]{"Mountain-adapted stunted tung tree"},
@@ -243,7 +245,6 @@ public final class TreeDefinitions {
         3, 5, 1, TreeShape.NORMAL, false, 0.05f
     );
 
-    // Jungle trees: tall with vines and branches (standard jungle feel)
     public static final TreeDefinition TUNG_JUNGLE = new TreeDefinition(
         "bicbiome:tung_jungle_tree", "Tung Jungle Tree",
         new String[]{"Jungle-adapted tall tung tree with vines"},
@@ -251,7 +252,6 @@ public final class TreeDefinitions {
         7, 12, 2, TreeShape.NORMAL, true, 0.35f
     );
 
-    // Savanna/wasteland trees: medium, no vines, moderate
     public static final TreeDefinition TUNG_SPARSE = new TreeDefinition(
         "bicbiome:tung_sparse_tree", "Tung Sparse Tree",
         new String[]{"Sparse/savanna-adapted tung tree"},
@@ -259,19 +259,119 @@ public final class TreeDefinitions {
         4, 6, 1, TreeShape.NORMAL, false, 0.1f
     );
 
-    public static final TreeDefinition[] ALL = {
-        TUNG_NORMAL, TUNG_HUGE, TUNG_PILLAR, TUNG_TRIANGLE,
-        TUNG_SWAMP, TUNG_ALPINE, TUNG_JUNGLE, TUNG_SPARSE,
-        NETHER_NORMAL, NETHER_HUGE, NETHER_PILLAR, NETHER_TRIANGLE,
-        GLASS_NORMAL, GLASS_HUGE, GLASS_PILLAR, GLASS_TRIANGLE,
-        PURPLE_NORMAL, PURPLE_HUGE, PURPLE_PILLAR, PURPLE_TRIANGLE,
-        WHITE_NORMAL, WHITE_HUGE, WHITE_PILLAR, WHITE_TRIANGLE,
-        YELLOW_NORMAL, YELLOW_HUGE, YELLOW_PILLAR, YELLOW_TRIANGLE,
-        BLUE_NORMAL,
-        GREEN_NORMAL,
-        ORANGE_NORMAL,
-        RED_NORMAL
+    // === Shape template definitions for vanilla tree types ===
+    // Used as the SHAPE source in combineShapeAndColor(). Tung blocks are placeholders;
+    // the color source provides the actual log/leaf blocks.
+
+    /** Acacia shape template: flat-topped with diagonal trunk. */
+    public static final TreeDefinition TUNG_ACACIA = new TreeDefinition(
+        "bicbiome:tung_acacia_tree", "Tung Acacia Tree",
+        new String[]{"Shape template for acacia-type trees"},
+        "bicbiome:tung_log", "bicbiome:tung_leaf", "bicbiome:tung_sapling", null,
+        5, 8, 2, TreeShape.ACACIA, false, 0.0f
+    );
+
+    /** Spruce shape template: layered conical (Christmas tree). */
+    public static final TreeDefinition TUNG_SPRUCE = new TreeDefinition(
+        "bicbiome:tung_spruce_tree", "Tung Spruce Tree",
+        new String[]{"Shape template for spruce-type trees"},
+        "bicbiome:tung_log", "bicbiome:tung_leaf", "bicbiome:tung_sapling", null,
+        6, 10, 2, TreeShape.SPRUCE, false, 0.0f
+    );
+
+    /** Birch shape template: taller/thinner normal tree. */
+    public static final TreeDefinition TUNG_BIRCH = new TreeDefinition(
+        "bicbiome:tung_birch_tree", "Tung Birch Tree",
+        new String[]{"Shape template for birch-type trees"},
+        "bicbiome:tung_log", "bicbiome:tung_leaf", "bicbiome:tung_sapling", null,
+        5, 8, 1, TreeShape.NORMAL, false, 0.0f
+    );
+
+    // === Programmatically generated tinted vanilla tree entries ===
+    // 7 colors x 3 non-oak vanilla types = 21 entries.
+    // Colors: purple(0xAA00FF), white(0xEEEEFF), yellow(0xFFFF00),
+    //         blue(0x4488FF), green(0x66CC00), orange(0xFF8800), red(0xCC3300)
+    // Types:  birch, spruce, acacia
+
+    private static final String[][] TINTED_COLORS = {
+        // { colorName, hexColor }
+        { "purple", "0xAA00FF" },
+        { "white",  "0xEEEEFF" },
+        { "yellow", "0xFFFF00" },
+        { "blue",   "0x4488FF" },
+        { "green",  "0x66CC00" },
+        { "orange", "0xFF8800" },
+        { "red",    "0xCC3300" },
     };
+
+    private static final int[] TINTED_COLOR_VALUES = {
+        0xAA00FF, 0xEEEEFF, 0xFFFF00, 0x4488FF, 0x66CC00, 0xFF8800, 0xCC3300
+    };
+
+    private static final String[] VANILLA_TYPES = { "birch", "spruce", "acacia" };
+
+    /** Generated tinted vanilla tree entries. 21 entries total. */
+    public static final TreeDefinition[] TINTED_VANILLA;
+
+    static {
+        TINTED_VANILLA = new TreeDefinition[TINTED_COLORS.length * VANILLA_TYPES.length];
+        int idx = 0;
+        for (int c = 0; c < TINTED_COLORS.length; c++) {
+            String colorName = TINTED_COLORS[c][0];
+            int tintColor = TINTED_COLOR_VALUES[c];
+            for (String vanillaType : VANILLA_TYPES) {
+                String capColor = capitalize(colorName);
+                String capType = capitalize(vanillaType);
+                TINTED_VANILLA[idx] = new TreeDefinition(
+                    "bicbiome:" + colorName + "_" + vanillaType + "_tree",
+                    capColor + " " + capType + " Tree",
+                    new String[]{"Tinted " + vanillaType + " -- " + colorName + " zone variant"},
+                    "bicbiome:" + colorName + "_" + vanillaType + "_log",
+                    "bicbiome:" + colorName + "_" + vanillaType + "_leaf",
+                    "bicbiome:" + colorName + "_" + vanillaType + "_sapling",
+                    null,
+                    5, 8, 2, TreeShape.NORMAL, false, 0.2f,
+                    tintColor, vanillaType
+                );
+                idx++;
+            }
+        }
+    }
+
+    private static String capitalize(String s) {
+        if (s == null || s.isEmpty()) return s;
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    // === ALL array: every tree definition including generated tinted entries ===
+    public static final TreeDefinition[] ALL;
+
+    static {
+        List<TreeDefinition> all = new ArrayList<TreeDefinition>();
+
+        // Custom-textured trees (manually defined above)
+        all.add(TUNG_NORMAL);  all.add(TUNG_HUGE);  all.add(TUNG_PILLAR);  all.add(TUNG_TRIANGLE);
+        all.add(TUNG_SWAMP);   all.add(TUNG_ALPINE); all.add(TUNG_JUNGLE); all.add(TUNG_SPARSE);
+        all.add(TUNG_ACACIA);  all.add(TUNG_SPRUCE); all.add(TUNG_BIRCH);
+        all.add(NETHER_NORMAL); all.add(NETHER_HUGE); all.add(NETHER_PILLAR); all.add(NETHER_TRIANGLE);
+        all.add(GLASS_NORMAL);  all.add(GLASS_HUGE);  all.add(GLASS_PILLAR);  all.add(GLASS_TRIANGLE);
+        all.add(PURPLE_NORMAL); all.add(PURPLE_HUGE);  all.add(PURPLE_PILLAR);  all.add(PURPLE_TRIANGLE);
+        all.add(WHITE_NORMAL);  all.add(WHITE_HUGE);   all.add(WHITE_PILLAR);   all.add(WHITE_TRIANGLE);
+        all.add(YELLOW_NORMAL); all.add(YELLOW_HUGE);  all.add(YELLOW_PILLAR);  all.add(YELLOW_TRIANGLE);
+
+        // Tinted oak entries (4 tinted colors, oak type)
+        all.add(BLUE_OAK);
+        all.add(GREEN_OAK);
+        all.add(ORANGE_OAK);
+        all.add(RED_OAK);
+
+        // Programmatically generated tinted vanilla entries (21 entries)
+        for (TreeDefinition tinted : TINTED_VANILLA) {
+            all.add(tinted);
+        }
+
+        ALL = all.toArray(new TreeDefinition[0]);
+    }
 
     private static final Map<String, TreeDefinition> BY_ID = new HashMap<String, TreeDefinition>();
     static {
@@ -283,4 +383,14 @@ public final class TreeDefinitions {
     public static TreeDefinition byId(String id) {
         return BY_ID.get(id);
     }
+
+    // Backward compat aliases for old field names
+    /** @deprecated Use BLUE_OAK */
+    public static final TreeDefinition BLUE_NORMAL = BLUE_OAK;
+    /** @deprecated Use GREEN_OAK */
+    public static final TreeDefinition GREEN_NORMAL = GREEN_OAK;
+    /** @deprecated Use ORANGE_OAK */
+    public static final TreeDefinition ORANGE_NORMAL = ORANGE_OAK;
+    /** @deprecated Use RED_OAK */
+    public static final TreeDefinition RED_NORMAL = RED_OAK;
 }
