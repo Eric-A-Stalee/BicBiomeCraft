@@ -17,7 +17,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Parameterized biome for Forge 1.19.4.
+ * Parameterized biome for Forge 1.20.1.
  *
  * Migrated from 1.18.2:
  * - Registry.BIOME_REGISTRY -> Registries.BIOME
@@ -26,6 +26,7 @@ import java.util.Map;
  * - Biome.Precipitation: SNOW/RAIN/NONE still exist but BiomeBuilder.precipitation()
  *   changed: hasPrecipitation(boolean) replaces precipitation(Precipitation)
  * - BiomeGenerationSettings.Builder now takes PlainBiomeGenerationSettings.InLookup
+ * - Entity spawns wired from BiomeDefinition spawn lists
  */
 public class ParameterizedBiome {
     private final BiomeDefinition definition;
@@ -54,6 +55,7 @@ public class ParameterizedBiome {
             .skyColor(getSkyColor(definition.temperature()))
             .grassColorOverride(grassColor).foliageColorOverride(scaleColor(grassColor, 0.90));
         MobSpawnSettings.Builder spawns = new MobSpawnSettings.Builder();
+        addSpawns(spawns, definition);
         BiomeGenerationSettings.PlainBuilder generation = new BiomeGenerationSettings.PlainBuilder();
         return new Biome.BiomeBuilder()
             .hasPrecipitation(hasPrecipitation)
@@ -64,6 +66,61 @@ public class ParameterizedBiome {
             .generationSettings(generation.build())
             .build();
     }
+    /**
+     * Adds mob spawns from BiomeDefinition to the MobSpawnSettings builder.
+     * Maps entity IDs from the data layer to registered EntityType instances.
+     */
+    private static void addSpawns(MobSpawnSettings.Builder spawns, BiomeDefinition definition) {
+        if (definition.monsterSpawns() != null) {
+            for (BiomeDefinition.SpawnEntry entry : definition.monsterSpawns()) {
+                net.minecraft.world.entity.EntityType<?> type = resolveEntityType(entry.entityId());
+                if (type != null) {
+                    spawns.addSpawn(net.minecraft.world.entity.MobCategory.MONSTER,
+                        new MobSpawnSettings.SpawnerData(type, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
+                }
+            }
+        }
+        if (definition.creatureSpawns() != null) {
+            for (BiomeDefinition.SpawnEntry entry : definition.creatureSpawns()) {
+                net.minecraft.world.entity.EntityType<?> type = resolveEntityType(entry.entityId());
+                if (type != null) {
+                    spawns.addSpawn(net.minecraft.world.entity.MobCategory.CREATURE,
+                        new MobSpawnSettings.SpawnerData(type, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
+                }
+            }
+        }
+        if (definition.waterCreatureSpawns() != null) {
+            for (BiomeDefinition.SpawnEntry entry : definition.waterCreatureSpawns()) {
+                net.minecraft.world.entity.EntityType<?> type = resolveEntityType(entry.entityId());
+                if (type != null) {
+                    spawns.addSpawn(net.minecraft.world.entity.MobCategory.WATER_CREATURE,
+                        new MobSpawnSettings.SpawnerData(type, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
+                }
+            }
+        }
+    }
+
+    /**
+     * Maps data-layer entity IDs to registered EntityType instances.
+     * Handles both mod entities (bicbiome:*) and vanilla entities (minecraft:*).
+     */
+    private static net.minecraft.world.entity.EntityType<?> resolveEntityType(String entityId) {
+        if (entityId == null) return null;
+        // Mod entities
+        if ("bicbiome:tung_monster".equals(entityId)) return ModEntities.TUNG_MONSTER;
+        if ("bicbiome:tung_soul_eater".equals(entityId)) return ModEntities.TUNG_SOUL_EATER;
+        if ("bicbiome:tung_boss".equals(entityId)) return ModEntities.TUNG_BOSS;
+        if ("bicbiome:wonderer".equals(entityId)) return ModEntities.WONDERER;
+        if ("bicbiome:ninja".equals(entityId)) return ModEntities.NINJA;
+        // Vanilla entities
+        if ("minecraft:zombie_pigman".equals(entityId)) return net.minecraft.world.entity.EntityType.ZOMBIFIED_PIGLIN;
+        if ("minecraft:ghast".equals(entityId)) return net.minecraft.world.entity.EntityType.GHAST;
+        if ("minecraft:magma_cube".equals(entityId)) return net.minecraft.world.entity.EntityType.MAGMA_CUBE;
+        // Unknown entity
+        System.err.println("[BicBiomeCraft] WARNING: Unknown entity ID for biome spawn: " + entityId);
+        return null;
+    }
+
     private static int getSkyColor(float temperature) {
         float t = temperature / 3.0F; t = Math.max(-1.0F, Math.min(1.0F, t));
         return Mth.hsvToRgb(0.62222224F - t * 0.05F, 0.5F + t * 0.1F, 1.0F);

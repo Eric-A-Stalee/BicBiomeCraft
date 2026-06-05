@@ -16,7 +16,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
 
 public class ClientProxy {
-    public static void registerTintedModelLoader() { new TintedBlockModelLoader().register(); }
+    private static TintedBlockModelLoader tintedModelLoader;
+    public static void registerTintedModelLoader() {
+        tintedModelLoader = new TintedBlockModelLoader();
+        tintedModelLoader.register();
+        // Register on mod event bus so ModelEvent.ModifyBakingResult fires the @SubscribeEvent handler
+        net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus().register(tintedModelLoader);
+    }
     public static void registerModels() { System.out.println("[BicBiomeCraft] Model registration: using JSON blockstates + TintedBlockModelLoader."); }
 
     @SuppressWarnings({"unchecked","rawtypes"})

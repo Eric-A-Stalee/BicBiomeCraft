@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "I I"
+  ],
+  "key": {
+    "I": {
+      "item": "bicbiomecraft:whlopmore_ingot"
+    }
+  },
+  "result": {
+    "item": "bicbiomecraft:whlopmore_boots"
+  }
+}

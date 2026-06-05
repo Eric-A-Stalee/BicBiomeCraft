@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "bicbiomecraft:tung_ore"
+  },
+  "result": "bicbiomecraft:tung_ingot",
+  "experience": 1.0,
+  "cookingtime": 200
+}
