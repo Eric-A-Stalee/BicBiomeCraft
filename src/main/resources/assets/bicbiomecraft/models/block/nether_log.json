@@ -1,7 +1,7 @@
 {
     "parent": "block/cube_column",
     "textures": {
-        "end": "bicbiomecraft:blocks/netherlog_top",
-        "side": "bicbiomecraft:blocks/netherlog_side"
+        "end": "bicbiomecraft:block/netherlog_top",
+        "side": "bicbiomecraft:block/netherlog_side"
     }
 }

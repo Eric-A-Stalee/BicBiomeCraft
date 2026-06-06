@@ -1,6 +1,6 @@
 {
     "parent": "block/cube_all",
     "textures": {
-        "all": "bicbiomecraft:blocks/blocktung"
+        "all": "bicbiomecraft:block/blocktung"
     }
 }
