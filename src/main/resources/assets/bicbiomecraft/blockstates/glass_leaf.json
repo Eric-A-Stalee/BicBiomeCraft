@@ -1,10 +1,7 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:glass_leaf"
-        },
-        "inventory": {
-            "model": "bicbiomecraft:glass_leaf"
+        "": {
+            "model": "bicbiomecraft:block/glass_leaf"
         }
     }
 }

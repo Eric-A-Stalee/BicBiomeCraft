@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/crevburasword"
+        "layer0": "bicbiomecraft:item/crevburasword"
     },
     "display": {
         "thirdperson": {

@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/tungshovel"
+        "layer0": "bicbiomecraft:item/tungshovel"
     },
     "display": {
         "thirdperson": {

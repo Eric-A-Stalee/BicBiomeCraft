@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/warsongteleporiumstaff"
+        "layer0": "bicbiomecraft:item/warsongteleporiumstaff"
     },
     "display": {
         "thirdperson": {

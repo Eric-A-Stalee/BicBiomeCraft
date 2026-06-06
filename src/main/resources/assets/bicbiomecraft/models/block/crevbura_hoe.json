@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/crevburahoe"
+        "layer0": "bicbiomecraft:item/crevburahoe"
     },
     "display": {
         "thirdperson": {

@@ -1,8 +1,16 @@
 {
     "variants": {
-        "axis=y":    { "model": "bicbiomecraft:nether_log" },
-        "axis=z":    { "model": "bicbiomecraft:nether_log", "x": 90 },
-        "axis=x":    { "model": "bicbiomecraft:nether_log", "x": 90, "y": 90 },
-        "axis=none": { "model": "bicbiomecraft:nether_log" }
+        "axis=y": {
+            "model": "bicbiomecraft:block/nether_log"
+        },
+        "axis=z": {
+            "model": "bicbiomecraft:block/nether_log",
+            "x": 90
+        },
+        "axis=x": {
+            "model": "bicbiomecraft:block/nether_log",
+            "x": 90,
+            "y": 90
+        }
     }
 }

@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/tungaxe"
+        "layer0": "bicbiomecraft:item/tungaxe"
     },
     "display": {
         "thirdperson": {

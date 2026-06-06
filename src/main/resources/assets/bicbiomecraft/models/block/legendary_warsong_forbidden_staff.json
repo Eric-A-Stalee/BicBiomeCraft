@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/legendarywarsongforbiddenstaff"
+        "layer0": "bicbiomecraft:item/legendarywarsongforbiddenstaff"
     },
     "display": {
         "thirdperson": {

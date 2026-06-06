@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/bicboiniumsword"
+        "layer0": "bicbiomecraft:item/bicboiniumsword"
     },
     "display": {
         "thirdperson": {

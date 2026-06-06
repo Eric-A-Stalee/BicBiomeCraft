@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/bicboiniumshovel"
+        "layer0": "bicbiomecraft:item/bicboiniumshovel"
     },
     "display": {
         "thirdperson": {

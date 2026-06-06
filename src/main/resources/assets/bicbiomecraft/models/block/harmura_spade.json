@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/harmurashovel"
+        "layer0": "bicbiomecraft:item/harmurashovel"
     },
     "display": {
         "thirdperson": {
