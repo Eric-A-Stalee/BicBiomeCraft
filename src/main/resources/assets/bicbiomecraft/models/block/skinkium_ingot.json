@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/skinkiumcrystal"
+        "layer0": "bicbiomecraft:item/skinkiumcrystal"
     },
     "display": {
         "thirdperson": {

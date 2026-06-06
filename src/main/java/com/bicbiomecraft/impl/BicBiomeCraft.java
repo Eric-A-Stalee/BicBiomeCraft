@@ -90,6 +90,7 @@ public class BicBiomeCraft {
 
     private void clientSetup(FMLClientSetupEvent event) {
         ClientProxy.registerRenderers();
+        ClientProxy.registerRenderLayers();
         // Model registration and tinted model loader are handled by
         // RegistrationHandler.registerModels() via ModelRegistryEvent.
         // Block/item color registration is handled by

@@ -25,16 +25,18 @@ import net.minecraft.client.renderer.entity.model.ZombieModel;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererManager;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.RenderTypeLookup;
 import net.minecraftforge.common.MinecraftForge;
 
 /**
  * Client-side registration for entity renderers, block/item models, and keybindings.
  *
- * Migrated to 1.13.2:
+ * Migrated to 1.15.2:
  * - StateMapperBase removed -- blockstate JSON files drive model selection
  * - setCustomModelResourceLocation removed -- item models from registry name
  * - setCustomStateMapper removed
- * - Model/item registration now relies on JSON blockstate files + ICustomModelLoader
+ * - Model/item registration now relies on JSON blockstate files + ModelBakeEvent
  * - GlStateManager methods renamed (translate->translatef, etc.)
  */
 public class ClientProxy {
@@ -68,6 +70,32 @@ public class ClientProxy {
         // TintedBlockModelLoader intercepts tinted block requests via accepts().
         // No explicit registration calls needed.
         System.out.println("[BicBiomeCraft] Model registration: using JSON blockstates + TintedBlockModelLoader.");
+    }
+
+    /**
+     * Registers render layers for blocks that need transparency (leaves, saplings).
+     * Without this, leaves render as opaque solid blocks.
+     * Called from FMLClientSetupEvent.
+     */
+    public static void registerRenderLayers() {
+        int leafCount = 0, sapCount = 0;
+        if (ModBlocks.leafBlocks != null) {
+            for (Block leaf : ModBlocks.leafBlocks) {
+                if (leaf != null) {
+                    RenderTypeLookup.setRenderLayer(leaf, RenderType.getCutoutMipped());
+                    leafCount++;
+                }
+            }
+        }
+        if (ModBlocks.saplingBlocks != null) {
+            for (Block sap : ModBlocks.saplingBlocks) {
+                if (sap != null) {
+                    RenderTypeLookup.setRenderLayer(sap, RenderType.getCutout());
+                    sapCount++;
+                }
+            }
+        }
+        System.out.println("[BicBiomeCraft] Render layers: " + leafCount + " leaves (cutoutMipped), " + sapCount + " saplings (cutout).");
     }
 
     // -------------------------------------------------------------------------

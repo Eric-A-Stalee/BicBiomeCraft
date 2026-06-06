@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/skinkiumhoe"
+        "layer0": "bicbiomecraft:item/skinkiumhoe"
     },
     "display": {
         "thirdperson": {

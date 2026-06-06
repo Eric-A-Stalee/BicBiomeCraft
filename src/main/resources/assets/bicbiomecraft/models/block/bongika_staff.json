@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/bongikastaff"
+        "layer0": "bicbiomecraft:item/bongikastaff"
     },
     "display": {
         "thirdperson": {

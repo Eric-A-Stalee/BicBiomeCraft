@@ -1,7 +1,7 @@
 {
     "parent": "block/cube_column",
     "textures": {
-        "end": "bicbiomecraft:blocks/purplelog_top",
-        "side": "bicbiomecraft:blocks/purplelog_side"
+        "end": "bicbiomecraft:block/purplelog_top",
+        "side": "bicbiomecraft:block/purplelog_side"
     }
 }

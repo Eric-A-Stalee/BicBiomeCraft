@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/whlopmorepick"
+        "layer0": "bicbiomecraft:item/whlopmorepick"
     },
     "display": {
         "thirdperson": {

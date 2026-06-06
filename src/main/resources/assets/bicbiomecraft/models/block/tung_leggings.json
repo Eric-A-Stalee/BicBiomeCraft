@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/tunglegs"
+        "layer0": "bicbiomecraft:item/tunglegs"
     },
     "display": {
         "thirdperson": {

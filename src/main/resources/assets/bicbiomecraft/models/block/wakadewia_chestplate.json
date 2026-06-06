@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/wakadewiachest"
+        "layer0": "bicbiomecraft:item/wakadewiachest"
     },
     "display": {
         "thirdperson": {

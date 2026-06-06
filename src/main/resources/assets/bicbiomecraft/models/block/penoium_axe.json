@@ -1,7 +1,7 @@
 {
     "parent": "builtin/generated",
     "textures": {
-        "layer0": "bicbiomecraft:items/penoiumaxe"
+        "layer0": "bicbiomecraft:item/penoiumaxe"
     },
     "display": {
         "thirdperson": {
