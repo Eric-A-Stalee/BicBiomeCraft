@@ -1,6 +1,6 @@
 {
     "parent": "block/cube_all",
     "textures": {
-        "all": "bicbiomecraft:blocks/purpleleaf"
+        "all": "bicbiomecraft:block/purpleleaf"
     }
 }

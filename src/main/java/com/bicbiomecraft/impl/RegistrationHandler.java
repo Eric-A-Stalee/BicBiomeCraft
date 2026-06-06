@@ -68,7 +68,7 @@ public class RegistrationHandler {
     @SubscribeEvent
     public void registerModels(ModelRegistryEvent event) {
         if (FMLEnvironment.dist.isClient()) {
-            ClientProxy.registerTintedModelLoader();
+            ClientProxy.registerTintedModelLoader(BicBiomeCraft.MOD_BUS);
             ClientProxy.registerModels();
             System.out.println("[BicBiomeCraft] Model registration complete via ModelRegistryEvent.");
         }

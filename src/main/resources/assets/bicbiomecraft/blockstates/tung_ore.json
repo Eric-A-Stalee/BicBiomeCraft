@@ -1,10 +1,7 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:tung_ore"
-        },
-        "inventory": {
-            "model": "bicbiomecraft:tung_ore"
+        "": {
+            "model": "bicbiomecraft:block/tung_ore"
         }
     }
 }

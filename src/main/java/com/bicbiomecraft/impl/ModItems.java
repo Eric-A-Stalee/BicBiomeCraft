@@ -7,6 +7,7 @@ import com.bicbiomecraft.data.StaffDefinitions;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraftforge.registries.IForgeRegistry;
 
 import java.util.HashMap;
@@ -26,7 +27,7 @@ public class ModItems {
             if (blocks == null) continue;
             for (Block block : blocks) {
                 if (block != null) {
-                    BlockItem itemBlock = new BlockItem(block, new Item.Properties());
+                    BlockItem itemBlock = new BlockItem(block, new Item.Properties().tab(CreativeModeTab.TAB_BUILDING_BLOCKS));
                     itemBlock.setRegistryName(block.getRegistryName());
                     registry.register(itemBlock);
                 }

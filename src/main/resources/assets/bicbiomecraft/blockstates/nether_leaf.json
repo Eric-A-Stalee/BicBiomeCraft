@@ -1,10 +1,7 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:nether_leaf"
-        },
-        "inventory": {
-            "model": "bicbiomecraft:nether_leaf"
+        "": {
+            "model": "bicbiomecraft:block/nether_leaf"
         }
     }
 }

@@ -30,6 +30,7 @@ public class BicBiomeCraft {
 
     public static BicBiomeCraft instance;
     public static SimpleChannel NETWORK;
+    public static IEventBus MOD_BUS;
 
     private static final String PROTOCOL_VERSION = "1";
 
@@ -37,6 +38,7 @@ public class BicBiomeCraft {
         instance = this;
 
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        MOD_BUS = modBus;
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::clientSetup);
 
@@ -68,6 +70,7 @@ public class BicBiomeCraft {
     }
 
     private void clientSetup(FMLClientSetupEvent event) {
+        ClientProxy.registerRenderLayers();
         ClientProxy.registerRenderers();
     }
 }

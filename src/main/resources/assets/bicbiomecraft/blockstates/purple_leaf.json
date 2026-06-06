@@ -1,10 +1,7 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:purple_leaf"
-        },
-        "inventory": {
-            "model": "bicbiomecraft:purple_leaf"
+        "": {
+            "model": "bicbiomecraft:block/purple_leaf"
         }
     }
 }

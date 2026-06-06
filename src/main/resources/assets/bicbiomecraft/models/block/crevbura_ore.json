@@ -1,6 +1,6 @@
 {
     "parent": "block/cube_all",
     "textures": {
-        "all": "bicbiomecraft:blocks/blockcrevbura"
+        "all": "bicbiomecraft:block/blockcrevbura"
     }
 }
