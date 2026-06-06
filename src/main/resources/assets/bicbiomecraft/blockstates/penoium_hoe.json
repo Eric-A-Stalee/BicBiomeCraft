@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:penoium_hoe"
+            "model": "bicbiomecraft:block/penoium_hoe"
         }
     }
 }

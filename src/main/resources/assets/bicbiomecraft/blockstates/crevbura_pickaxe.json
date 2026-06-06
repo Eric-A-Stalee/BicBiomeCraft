@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:crevbura_pickaxe"
+            "model": "bicbiomecraft:block/crevbura_pickaxe"
         }
     }
 }

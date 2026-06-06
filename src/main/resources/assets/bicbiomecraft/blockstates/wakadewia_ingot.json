@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:wakadewia_ingot"
+            "model": "bicbiomecraft:block/wakadewia_ingot"
         }
     }
 }

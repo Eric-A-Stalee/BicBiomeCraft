@@ -1,10 +1,10 @@
 {
-    "parent": "builtin/generated",
+    "parent": "item/generated",
     "textures": {
         "layer0": "bicbiomecraft:items/glassiumstaff"
     },
     "display": {
-        "thirdperson": {
+        "thirdperson_righthand": {
             "rotation": [
                 0,
                 90,
@@ -21,7 +21,7 @@
                 0.85
             ]
         },
-        "firstperson": {
+        "firstperson_righthand": {
             "rotation": [
                 0,
                 -135,

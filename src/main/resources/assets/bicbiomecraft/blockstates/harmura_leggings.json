@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:harmura_leggings"
+            "model": "bicbiomecraft:block/harmura_leggings"
         }
     }
 }

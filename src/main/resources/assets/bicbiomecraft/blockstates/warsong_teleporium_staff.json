@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:warsong_teleporium_staff"
+            "model": "bicbiomecraft:block/warsong_teleporium_staff"
         }
     }
 }

@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:warsong_bongika_staff"
+            "model": "bicbiomecraft:block/warsong_bongika_staff"
         }
     }
 }

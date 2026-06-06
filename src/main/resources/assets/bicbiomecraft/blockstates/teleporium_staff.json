@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:teleporium_staff"
+            "model": "bicbiomecraft:block/teleporium_staff"
         }
     }
 }

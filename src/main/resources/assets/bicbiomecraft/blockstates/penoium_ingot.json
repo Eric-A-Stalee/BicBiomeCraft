@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:penoium_ingot"
+            "model": "bicbiomecraft:block/penoium_ingot"
         }
     }
 }

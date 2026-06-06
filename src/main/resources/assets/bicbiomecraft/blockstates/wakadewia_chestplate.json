@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:wakadewia_chestplate"
+            "model": "bicbiomecraft:block/wakadewia_chestplate"
         }
     }
 }

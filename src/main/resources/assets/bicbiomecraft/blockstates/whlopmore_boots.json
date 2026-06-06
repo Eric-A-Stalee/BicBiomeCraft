@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:whlopmore_boots"
+            "model": "bicbiomecraft:block/whlopmore_boots"
         }
     }
 }

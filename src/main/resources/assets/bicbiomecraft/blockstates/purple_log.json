@@ -1,8 +1,19 @@
 {
     "variants": {
-        "axis=y":    { "model": "bicbiomecraft:purple_log" },
-        "axis=z":    { "model": "bicbiomecraft:purple_log", "x": 90 },
-        "axis=x":    { "model": "bicbiomecraft:purple_log", "x": 90, "y": 90 },
-        "axis=none": { "model": "bicbiomecraft:purple_log" }
+        "axis=y": {
+            "model": "bicbiomecraft:block/purple_log"
+        },
+        "axis=z": {
+            "model": "bicbiomecraft:block/purple_log",
+            "x": 90
+        },
+        "axis=x": {
+            "model": "bicbiomecraft:block/purple_log",
+            "x": 90,
+            "y": 90
+        },
+        "axis=none": {
+            "model": "bicbiomecraft:block/purple_log"
+        }
     }
 }

@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:crevbura_spade"
+            "model": "bicbiomecraft:block/crevbura_spade"
         }
     }
 }

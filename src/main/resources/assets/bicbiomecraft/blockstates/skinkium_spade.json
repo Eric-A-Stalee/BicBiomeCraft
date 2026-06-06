@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:skinkium_spade"
+            "model": "bicbiomecraft:block/skinkium_spade"
         }
     }
 }

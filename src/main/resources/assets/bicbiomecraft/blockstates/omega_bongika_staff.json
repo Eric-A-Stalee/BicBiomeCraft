@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:omega_bongika_staff"
+            "model": "bicbiomecraft:block/omega_bongika_staff"
         }
     }
 }

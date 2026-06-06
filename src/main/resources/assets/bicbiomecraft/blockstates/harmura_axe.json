@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:harmura_axe"
+            "model": "bicbiomecraft:block/harmura_axe"
         }
     }
 }

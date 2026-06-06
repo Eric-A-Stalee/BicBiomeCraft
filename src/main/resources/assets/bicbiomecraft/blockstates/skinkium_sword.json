@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:skinkium_sword"
+            "model": "bicbiomecraft:block/skinkium_sword"
         }
     }
 }

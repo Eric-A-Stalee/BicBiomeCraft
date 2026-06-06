@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:penoium_sword"
+            "model": "bicbiomecraft:block/penoium_sword"
         }
     }
 }

@@ -351,14 +351,23 @@ public class BicChunkProvider extends AbstractChunkGenerator<OverworldGenSetting
 
     @Override
     public void spawnMobs(WorldGenRegion region) {
-        // Delegate to vanilla spawning behavior
+        // Vanilla WorldEntitySpawner.performWorldGenSpawning accesses neighbor chunks,
+        // which can be outside the WorldGenRegion bounds causing
+        // "region for chunk out of bound" RuntimeException.
+        // Guard with try-catch so the crash doesn't prevent world loading.
         int chunkX = region.getMainChunkX();
         int chunkZ = region.getMainChunkZ();
-        Biome biome = region.getBiome(new BlockPos(chunkX * 16 + 8, 0, chunkZ * 16 + 8));
-        SharedSeedRandom seedRand = new SharedSeedRandom();
-        seedRand.setDecorationSeed(region.getSeed(), chunkX * 16, chunkZ * 16);
-        net.minecraft.world.WorldEntitySpawner.performWorldGenSpawning(region, biome,
-            chunkX * 16 + 8, chunkZ * 16 + 8, seedRand);
+        try {
+            Biome biome = region.getBiome(new BlockPos(chunkX * 16 + 8, 0, chunkZ * 16 + 8));
+            SharedSeedRandom seedRand = new SharedSeedRandom();
+            seedRand.setDecorationSeed(region.getSeed(), chunkX * 16, chunkZ * 16);
+            net.minecraft.world.WorldEntitySpawner.performWorldGenSpawning(region, biome,
+                chunkX * 16 + 8, chunkZ * 16 + 8, seedRand);
+        } catch (RuntimeException e) {
+            // WorldGenRegion.getChunk throws if chunk is outside the gen region;
+            // silently skip spawning for this chunk -- mobs will still spawn later
+            // via the normal tick-based spawner.
+        }
     }
 
     @Override

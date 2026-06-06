@@ -54,6 +54,7 @@ public class SubBiomeSpawnHandler {
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
         ZoneStorage storage = ZoneStorage.get(world);
+        if (storage == null) return; // MapStorage not yet ready
         ZoneType zone = storage.getOrAssignZone(world, chunkX, chunkZ, pb.getDefinition().type());
 
         // Pure CRYSTAL and MUSHROOM zones: deny ALL hostile mob spawns (peaceful)
@@ -146,6 +147,7 @@ public class SubBiomeSpawnHandler {
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
         ZoneStorage storage = ZoneStorage.get(event.getWorld());
+        if (storage == null) return; // MapStorage not yet ready
         ZoneType zone = storage.getOrAssignZone(event.getWorld(), chunkX, chunkZ, pb.getDefinition().type());
 
         if (!zone.spawnsMooshrooms()) {

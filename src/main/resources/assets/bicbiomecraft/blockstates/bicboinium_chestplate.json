@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:bicboinium_chestplate"
+            "model": "bicbiomecraft:block/bicboinium_chestplate"
         }
     }
 }

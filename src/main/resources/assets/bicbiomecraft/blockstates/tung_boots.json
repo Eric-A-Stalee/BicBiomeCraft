@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:tung_boots"
+            "model": "bicbiomecraft:block/tung_boots"
         }
     }
 }

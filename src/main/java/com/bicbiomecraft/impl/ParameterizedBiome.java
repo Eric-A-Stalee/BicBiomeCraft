@@ -1277,11 +1277,13 @@ public class ParameterizedBiome extends Biome {
             int chunkX = blockX >> 4;
             int chunkZ = blockZ >> 4;
             ZoneStorage storage = ZoneStorage.get(world);
-            ZoneType stored = storage.getZone(chunkX, chunkZ);
-            if (stored != null) {
-                return stored;
+            if (storage != null) {
+                ZoneType stored = storage.getZone(chunkX, chunkZ);
+                if (stored != null) {
+                    return stored;
+                }
+                return storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
             }
-            return storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
         }
         return ZoneResolver.getZone(worldSeed, blockX, blockZ, archetype);
     }

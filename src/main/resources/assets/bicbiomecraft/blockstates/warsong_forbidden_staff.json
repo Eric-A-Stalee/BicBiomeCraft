@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:warsong_forbidden_staff"
+            "model": "bicbiomecraft:block/warsong_forbidden_staff"
         }
     }
 }

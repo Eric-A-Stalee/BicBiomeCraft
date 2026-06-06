@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:harmura_pickaxe"
+            "model": "bicbiomecraft:block/harmura_pickaxe"
         }
     }
 }
