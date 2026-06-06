@@ -1,10 +1,10 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:crevbura_ore"
+        "": {
+            "model": "bicbiomecraft:block/crevbura_ore"
         },
         "inventory": {
-            "model": "bicbiomecraft:crevbura_ore"
+            "model": "bicbiomecraft:block/crevbura_ore"
         }
     }
 }

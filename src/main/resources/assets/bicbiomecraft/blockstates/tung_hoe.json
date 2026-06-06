@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:tung_hoe"
+            "model": "bicbiomecraft:block/tung_hoe"
         }
     }
 }

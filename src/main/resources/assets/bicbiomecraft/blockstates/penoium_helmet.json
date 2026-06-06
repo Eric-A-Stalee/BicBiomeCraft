@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:penoium_helmet"
+            "model": "bicbiomecraft:block/penoium_helmet"
         }
     }
 }

@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:harmura_spade"
+            "model": "bicbiomecraft:block/harmura_spade"
         }
     }
 }

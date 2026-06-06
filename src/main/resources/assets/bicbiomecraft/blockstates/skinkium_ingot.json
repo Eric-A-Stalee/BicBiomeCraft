@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:skinkium_ingot"
+            "model": "bicbiomecraft:block/skinkium_ingot"
         }
     }
 }

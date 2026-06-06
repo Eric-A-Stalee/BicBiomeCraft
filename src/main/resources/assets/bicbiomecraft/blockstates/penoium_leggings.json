@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:penoium_leggings"
+            "model": "bicbiomecraft:block/penoium_leggings"
         }
     }
 }

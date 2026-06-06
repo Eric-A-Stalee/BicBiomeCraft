@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:firerar_staff"
+            "model": "bicbiomecraft:block/firerar_staff"
         }
     }
 }

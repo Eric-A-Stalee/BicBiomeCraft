@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:tung_spade"
+            "model": "bicbiomecraft:block/tung_spade"
         }
     }
 }

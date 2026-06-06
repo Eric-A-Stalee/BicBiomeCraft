@@ -53,12 +53,18 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
 
     private static final String[] VANILLA_TYPES = { "birch", "spruce", "acacia" };
 
+    /** Colors that use tinted oak textures (block names: {color}_log, {color}_leaf). */
+    private static final String[] OAK_TINTED_COLORS = {
+        "blue", "green", "orange", "red"
+    };
+
     private static final String[] ALL_TREE_COLORS = {
         "tung", "nether", "glass", "purple", "white", "yellow",
         "blue", "green", "orange", "red"
     };
 
     public TintedBlockModelLoader() {
+        // Tinted birch/spruce/acacia: {color}_{type}_log, {color}_{type}_leaf, {color}_{type}_sapling
         for (String color : TINTED_COLORS) {
             for (String type : VANILLA_TYPES) {
                 String[] textures = VANILLA_TEXTURES.get(type);
@@ -77,7 +83,20 @@ public class TintedBlockModelLoader implements ICustomModelLoader {
             }
         }
 
-        String oakSaplingTex = VANILLA_TEXTURES.get("oak")[3];
+        // Tinted oak: {color}_log, {color}_leaf (no "oak" in the name)
+        String[] oakTextures = VANILLA_TEXTURES.get("oak");
+        for (String color : OAK_TINTED_COLORS) {
+            String logPath = color + "_log";
+            configMap.put(logPath, new TextureConfig(oakTextures[0], oakTextures[1]));
+            handledLogPaths.add(logPath);
+
+            String leafPath = color + "_leaf";
+            configMap.put(leafPath, new TextureConfig(oakTextures[2], null));
+            handledLeafPaths.add(leafPath);
+        }
+
+        // Saplings: all tree colors get tinted oak sapling texture
+        String oakSaplingTex = oakTextures[3];
         for (String color : ALL_TREE_COLORS) {
             String saplingPath = color + "_sapling";
             if (!handledSaplingPaths.contains(saplingPath)) {

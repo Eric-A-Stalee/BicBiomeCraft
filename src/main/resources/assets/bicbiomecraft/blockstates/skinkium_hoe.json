@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:skinkium_hoe"
+            "model": "bicbiomecraft:block/skinkium_hoe"
         }
     }
 }

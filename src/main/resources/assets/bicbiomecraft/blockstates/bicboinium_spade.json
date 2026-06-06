@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:bicboinium_spade"
+            "model": "bicbiomecraft:block/bicboinium_spade"
         }
     }
 }

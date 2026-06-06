@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:whlopmore_chestplate"
+            "model": "bicbiomecraft:block/whlopmore_chestplate"
         }
     }
 }

@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:tung_pickaxe"
+            "model": "bicbiomecraft:block/tung_pickaxe"
         }
     }
 }

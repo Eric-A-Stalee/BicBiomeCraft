@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:tung_ingot"
+            "model": "bicbiomecraft:block/tung_ingot"
         }
     }
 }

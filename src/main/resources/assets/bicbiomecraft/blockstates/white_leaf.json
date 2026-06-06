@@ -1,10 +1,10 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:white_leaf"
+        "": {
+            "model": "bicbiomecraft:block/white_leaf"
         },
         "inventory": {
-            "model": "bicbiomecraft:white_leaf"
+            "model": "bicbiomecraft:block/white_leaf"
         }
     }
 }

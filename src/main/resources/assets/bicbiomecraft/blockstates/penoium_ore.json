@@ -1,10 +1,10 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:penoium_ore"
+        "": {
+            "model": "bicbiomecraft:block/penoium_ore"
         },
         "inventory": {
-            "model": "bicbiomecraft:penoium_ore"
+            "model": "bicbiomecraft:block/penoium_ore"
         }
     }
 }

@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:harmura_hoe"
+            "model": "bicbiomecraft:block/harmura_hoe"
         }
     }
 }

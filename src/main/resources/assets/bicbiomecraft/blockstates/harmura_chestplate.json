@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:harmura_chestplate"
+            "model": "bicbiomecraft:block/harmura_chestplate"
         }
     }
 }

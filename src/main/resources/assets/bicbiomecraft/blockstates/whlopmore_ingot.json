@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:whlopmore_ingot"
+            "model": "bicbiomecraft:block/whlopmore_ingot"
         }
     }
 }

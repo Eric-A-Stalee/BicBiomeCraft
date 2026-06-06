@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:crevbura_leggings"
+            "model": "bicbiomecraft:block/crevbura_leggings"
         }
     }
 }

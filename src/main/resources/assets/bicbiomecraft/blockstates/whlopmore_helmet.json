@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:whlopmore_helmet"
+            "model": "bicbiomecraft:block/whlopmore_helmet"
         }
     }
 }

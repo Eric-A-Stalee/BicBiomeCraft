@@ -1,10 +1,10 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:bicboinium_ore"
+        "": {
+            "model": "bicbiomecraft:block/bicboinium_ore"
         },
         "inventory": {
-            "model": "bicbiomecraft:bicboinium_ore"
+            "model": "bicbiomecraft:block/bicboinium_ore"
         }
     }
 }

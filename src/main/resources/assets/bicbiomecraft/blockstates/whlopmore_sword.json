@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:whlopmore_sword"
+            "model": "bicbiomecraft:block/whlopmore_sword"
         }
     }
 }

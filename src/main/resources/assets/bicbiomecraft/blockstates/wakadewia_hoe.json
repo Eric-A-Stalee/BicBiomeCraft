@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:wakadewia_hoe"
+            "model": "bicbiomecraft:block/wakadewia_hoe"
         }
     }
 }

@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:crevbura_ingot"
+            "model": "bicbiomecraft:block/crevbura_ingot"
         }
     }
 }

@@ -1,7 +1,7 @@
 {
     "variants": {
         "inventory": {
-            "model": "bicbiomecraft:tung_chestplate"
+            "model": "bicbiomecraft:block/tung_chestplate"
         }
     }
 }
