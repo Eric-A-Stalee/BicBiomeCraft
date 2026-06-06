@@ -1,10 +1,7 @@
 {
     "variants": {
-        "normal": {
-            "model": "bicbiomecraft:tung_leaf"
-        },
-        "inventory": {
-            "model": "bicbiomecraft:tung_leaf"
+        "": {
+            "model": "bicbiomecraft:block/tung_leaf"
         }
     }
 }

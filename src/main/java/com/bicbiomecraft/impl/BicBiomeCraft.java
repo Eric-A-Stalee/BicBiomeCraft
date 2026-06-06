@@ -67,5 +67,8 @@ public class BicBiomeCraft {
 
     private void clientSetup(FMLClientSetupEvent event) {
         ClientProxy.registerRenderers();
+        event.enqueueWork(() -> {
+            ClientProxy.registerRenderLayers();
+        });
     }
 }

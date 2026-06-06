@@ -4,6 +4,8 @@ import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.client.color.block.BlockColors;
@@ -24,6 +26,32 @@ public class ClientProxy {
         net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus().register(tintedModelLoader);
     }
     public static void registerModels() { System.out.println("[BicBiomeCraft] Model registration: using JSON blockstates + TintedBlockModelLoader."); }
+
+    /**
+     * Registers render layers for blocks that need transparency (leaves, saplings).
+     * Without this, leaves render as opaque solid blocks.
+     * Called from FMLClientSetupEvent.
+     */
+    public static void registerRenderLayers() {
+        int leafCount = 0, sapCount = 0;
+        if (ModBlocks.leafBlocks != null) {
+            for (Block leaf : ModBlocks.leafBlocks) {
+                if (leaf != null) {
+                    ItemBlockRenderTypes.setRenderLayer(leaf, RenderType.cutoutMipped());
+                    leafCount++;
+                }
+            }
+        }
+        if (ModBlocks.saplingBlocks != null) {
+            for (Block sap : ModBlocks.saplingBlocks) {
+                if (sap != null) {
+                    ItemBlockRenderTypes.setRenderLayer(sap, RenderType.cutout());
+                    sapCount++;
+                }
+            }
+        }
+        System.out.println("[BicBiomeCraft] Render layers: " + leafCount + " leaves (cutoutMipped), " + sapCount + " saplings (cutout).");
+    }
 
     @SuppressWarnings({"unchecked","rawtypes"})
     public static void registerRenderers() {

@@ -2,15 +2,19 @@ package com.bicbiomecraft.impl;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegisterEvent;
 
 /**
@@ -85,6 +89,65 @@ public class RegistrationHandler {
         if (FMLEnvironment.dist.isClient()) {
             ClientProxy.registerItemColors(event.getItemColors());
             System.out.println("[BicBiomeCraft] Item color registration complete.");
+        }
+    }
+
+    /**
+     * Populates creative mode tabs with all BicBiomeCraft items.
+     *
+     * In 1.20.1, Item.Properties.tab() was removed. Items must be added to creative
+     * tabs via this event instead. Without this, all mod items are invisible in the
+     * creative inventory (though they still exist in the registry and work with /give).
+     */
+    @SubscribeEvent
+    public void onBuildCreativeTabContents(BuildCreativeModeTabContentsEvent event) {
+        // Blocks: ores -> NATURAL_BLOCKS, logs/leaves/saplings -> BUILDING_BLOCKS
+        if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
+            addBlockArrayToTab(event, ModBlocks.logBlocks);
+            addBlockArrayToTab(event, ModBlocks.leafBlocks);
+            addBlockArrayToTab(event, ModBlocks.saplingBlocks);
+        }
+        if (event.getTabKey() == CreativeModeTabs.NATURAL_BLOCKS) {
+            addBlockArrayToTab(event, ModBlocks.oreBlocks);
+            addBlockArrayToTab(event, ModBlocks.saplingBlocks);
+        }
+        // Tools, weapons, armor, ingots -> appropriate tabs
+        if (event.getTabKey() == CreativeModeTabs.COMBAT) {
+            addModItemsByType(event, ParameterizedSword.class);
+            addModItemsByType(event, ParameterizedArmor.class);
+        }
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            addModItemsByType(event, ParameterizedPickaxe.class);
+            addModItemsByType(event, ParameterizedAxe.class);
+            addModItemsByType(event, ParameterizedSpade.class);
+            addModItemsByType(event, ParameterizedHoe.class);
+        }
+        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+            addModItemsByType(event, ParameterizedIngot.class);
+        }
+        // Staves -> combat (they're weapons)
+        if (event.getTabKey() == CreativeModeTabs.COMBAT) {
+            addModItemsByType(event, ParameterizedStaff.class);
+        }
+    }
+
+    private static void addBlockArrayToTab(BuildCreativeModeTabContentsEvent event, Block[] blocks) {
+        if (blocks == null) return;
+        for (Block block : blocks) {
+            if (block != null && block.asItem() != net.minecraft.world.item.Items.AIR) {
+                event.accept(block);
+            }
+        }
+    }
+
+    private static void addModItemsByType(BuildCreativeModeTabContentsEvent event, Class<?> itemClass) {
+        for (Item item : ForgeRegistries.ITEMS) {
+            if (itemClass.isInstance(item)) {
+                net.minecraft.resources.ResourceLocation key = ForgeRegistries.ITEMS.getKey(item);
+                if (key != null && key.getNamespace().equals(BicBiomeCraft.MODID)) {
+                    event.accept(item);
+                }
+            }
         }
     }
 }

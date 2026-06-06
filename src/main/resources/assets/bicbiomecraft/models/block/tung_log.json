@@ -1,7 +1,7 @@
 {
     "parent": "block/cube_column",
     "textures": {
-        "end": "bicbiomecraft:blocks/tunglog_top",
-        "side": "bicbiomecraft:blocks/tunglog_side"
+        "end": "bicbiomecraft:block/tunglog_top",
+        "side": "bicbiomecraft:block/tunglog_side"
     }
 }
