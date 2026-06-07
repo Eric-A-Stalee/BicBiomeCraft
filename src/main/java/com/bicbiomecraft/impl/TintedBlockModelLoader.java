@@ -131,6 +131,25 @@ public class TintedBlockModelLoader {
                 handledSaplingPaths.add(saplingPath);
             }
         }
+
+        // Huge saplings: 6 original V7.0 colors use custom artwork
+        String[] CUSTOM_HUGE_COLORS = { "tung", "nether", "glass", "purple", "white", "yellow" };
+        for (String color : CUSTOM_HUGE_COLORS) {
+            String hugePath = "huge_" + color + "_sapling";
+            String customTex = "bicbiomecraft:block/huge_" + color + "_sapling";
+            if ("yellow".equals(color)) {
+                customTex = "bicbiomecraft:block/hugeyellowsapling";  // V7.0 naming inconsistency
+            }
+            configMap.put(hugePath, new TextureConfig(customTex, null));
+            handledSaplingPaths.add(hugePath);
+        }
+        // Huge saplings: 4 tinted colors use tinted jungle sapling
+        String jungleSaplingTex = "minecraft:block/jungle_sapling";
+        for (String color : OAK_TINTED_COLORS) {
+            String hugePath = "huge_" + color + "_sapling";
+            configMap.put(hugePath, new TextureConfig(jungleSaplingTex, null));
+            handledSaplingPaths.add(hugePath);
+        }
     }
 
     /**
@@ -278,8 +297,15 @@ public class TintedBlockModelLoader {
             ItemCameraTransforms sapXform = saplingTransforms.containsKey(type) ? saplingTransforms.get(type) : ItemCameraTransforms.DEFAULT;
 
             IBakedModel crossModel = buildCrossModel(saplingSprite, sapXform);
-            registry.put(new ModelResourceLocation("bicbiomecraft:" + saplingPath, "stage=0"), crossModel);
-            registry.put(new ModelResourceLocation("bicbiomecraft:" + saplingPath, "stage=1"), crossModel);
+
+            // Huge saplings use "ready=false/true" variants; normal saplings use "stage=0/1"
+            if (saplingPath.startsWith("huge_")) {
+                registry.put(new ModelResourceLocation("bicbiomecraft:" + saplingPath, "ready=false"), crossModel);
+                registry.put(new ModelResourceLocation("bicbiomecraft:" + saplingPath, "ready=true"), crossModel);
+            } else {
+                registry.put(new ModelResourceLocation("bicbiomecraft:" + saplingPath, "stage=0"), crossModel);
+                registry.put(new ModelResourceLocation("bicbiomecraft:" + saplingPath, "stage=1"), crossModel);
+            }
 
             // Inventory model: flat sprite (generated item model style)
             IBakedModel itemModel = buildFlatItemModel(saplingSprite, sapXform);
