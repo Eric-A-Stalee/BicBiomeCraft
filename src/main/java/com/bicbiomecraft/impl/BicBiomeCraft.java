@@ -9,6 +9,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraft.server.level.ServerLevel;
 
 /**
  * Main mod entry point for BicBiomeCraft on Forge 1.18.2.
@@ -18,6 +19,8 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * - SimpleChannel/NetworkRegistry: net.minecraftforge.fml.network -> net.minecraftforge.network
  * - Entity attributes: GlobalEntityTypeAttributes removed -> EntityAttributeCreationEvent
  * - World height: y=0-256 -> y=-64 to 320
+ * - NO terrain coremod: NoiseRouter-based terrain on 1.18+ replaces depth/scale coremod.
+ *   BicTerrainNoise retained for F3 display only.
  *
  * Original reference: com.tung.bicbiomecraft.Bicbiome (PoisenFox-1.7.10)
  */
@@ -43,6 +46,11 @@ public class BicBiomeCraft {
         modBus.addListener(this::clientSetup);
 
         modBus.register(new RegistrationHandler());
+
+        // Register tinted model loader on the mod event bus (client only).
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+            ClientProxy.registerTintedModelLoader(modBus);
+        }
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
@@ -66,7 +74,24 @@ public class BicBiomeCraft {
         MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
         MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
+        // WorldEvent.Load/Unload for ZoneStorage caching
+        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldLoad);
+        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldUnload);
+
         ModWorldGen.register();
+    }
+
+    private static void onWorldLoad(net.minecraftforge.event.world.WorldEvent.Load event) {
+        if (event.getWorld() instanceof ServerLevel) {
+            ServerLevel serverWorld = (ServerLevel) event.getWorld();
+            ZoneStorage.initServerInstance(serverWorld);
+        }
+    }
+
+    private static void onWorldUnload(net.minecraftforge.event.world.WorldEvent.Unload event) {
+        if (event.getWorld() instanceof ServerLevel) {
+            ZoneStorage.clearServerInstance();
+        }
     }
 
     private void clientSetup(FMLClientSetupEvent event) {

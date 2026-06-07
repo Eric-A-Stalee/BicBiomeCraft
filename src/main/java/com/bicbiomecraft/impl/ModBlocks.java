@@ -19,10 +19,18 @@ public class ModBlocks {
     public static Block[] logBlocks;
     public static Block[] leafBlocks;
     public static Block[] saplingBlocks;
+    public static Block[] hugeSaplingBlocks;
+    public static Block[] plantBlocks;
+    public static Block[] mossBlocks;
+    public static Block[] cloudBlocks;
 
     public static void registerAll(IForgeRegistry<Block> registry) {
         registerOreBlocks(registry);
         registerTreeBlocks(registry);
+        registerHugeSaplingBlocks(registry);
+        registerPlantBlocks(registry);
+        registerMossBlocks(registry);
+        registerCloudBlocks(registry);
     }
     private static void registerOreBlocks(IForgeRegistry<Block> registry) {
         MaterialDefinition[] mats = MaterialDefinitions.ALL;
@@ -63,6 +71,84 @@ public class ModBlocks {
             logBlocks[idx] = log; leafBlocks[idx] = leaf; saplingBlocks[idx] = sapling; idx++;
         }
     }
+    private static void registerHugeSaplingBlocks(IForgeRegistry<Block> registry) {
+        java.util.List<Block> hugeList = new java.util.ArrayList<>();
+        java.util.Set<String> registered = new java.util.HashSet<>();
+        for (TreeDefinition normalTree : TreeDefinitions.ALL) {
+            if (normalTree.shape() != TreeShape.NORMAL) continue;
+            String hugeSapId = normalTree.hugeSaplingId();
+            if (hugeSapId == null) continue;
+            if (registered.contains(hugeSapId)) continue;
+            TreeDefinition hugeTree = findHugeTree(normalTree);
+            if (hugeTree == null) continue;
+            ParameterizedHugeSaplingBlock hugeSapling = new ParameterizedHugeSaplingBlock(normalTree, hugeTree);
+            String name = stripNamespace(hugeSapId);
+            hugeSapling.setRegistryName(BicBiomeCraft.MODID, name);
+            registry.register(hugeSapling);
+            REGISTRY.put(hugeSapId, hugeSapling);
+            registered.add(hugeSapId);
+            hugeList.add(hugeSapling);
+        }
+        hugeSaplingBlocks = hugeList.toArray(new Block[0]);
+    }
+
+    private static TreeDefinition findHugeTree(TreeDefinition normalTree) {
+        for (TreeDefinition t : TreeDefinitions.ALL) {
+            if (t.shape() == TreeShape.HUGE
+                    && t.logBlockId().equals(normalTree.logBlockId())
+                    && t.leafBlockId().equals(normalTree.leafBlockId())) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    private static final String[] PLANT_NAMES = {"yamariki", "hamuraika", "sajamila", "reyuki"};
+
+    private static void registerPlantBlocks(IForgeRegistry<Block> registry) {
+        plantBlocks = new Block[PLANT_NAMES.length];
+        for (int i = 0; i < PLANT_NAMES.length; i++) {
+            BicPlantBlock plant = new BicPlantBlock(PLANT_NAMES[i]);
+            plant.setRegistryName(BicBiomeCraft.MODID, PLANT_NAMES[i]);
+            registry.register(plant);
+            REGISTRY.put("bicbiome:" + PLANT_NAMES[i], plant);
+            plantBlocks[i] = plant;
+        }
+    }
+
+    private static void registerMossBlocks(IForgeRegistry<Block> registry) {
+        mossBlocks = new Block[2];
+        BicMossBlock moss1 = new BicMossBlock(false);
+        moss1.setRegistryName(BicBiomeCraft.MODID, "moss");
+        registry.register(moss1);
+        REGISTRY.put("bicbiome:moss", moss1);
+        mossBlocks[0] = moss1;
+        BicMossBlock moss2 = new BicMossBlock(true);
+        moss2.setRegistryName(BicBiomeCraft.MODID, "moss2");
+        registry.register(moss2);
+        REGISTRY.put("bicbiome:moss2", moss2);
+        mossBlocks[1] = moss2;
+    }
+
+    private static void registerCloudBlocks(IForgeRegistry<Block> registry) {
+        cloudBlocks = new Block[3];
+        CloudBlock cloud = new CloudBlock(CloudBlock.CloudType.CLOUD);
+        cloud.setRegistryName(BicBiomeCraft.MODID, "cloud");
+        registry.register(cloud);
+        REGISTRY.put("bicbiome:cloud", cloud);
+        cloudBlocks[0] = cloud;
+        CloudBlock cloudRed = new CloudBlock(CloudBlock.CloudType.RED_CLOUD);
+        cloudRed.setRegistryName(BicBiomeCraft.MODID, "cloud_red");
+        registry.register(cloudRed);
+        REGISTRY.put("bicbiome:cloud_red", cloudRed);
+        cloudBlocks[1] = cloudRed;
+        CloudBlock cloudPendulum = new CloudBlock(CloudBlock.CloudType.PENDULUM_CLOUD);
+        cloudPendulum.setRegistryName(BicBiomeCraft.MODID, "cloud_pendulum");
+        registry.register(cloudPendulum);
+        REGISTRY.put("bicbiome:cloud_pendulum", cloudPendulum);
+        cloudBlocks[2] = cloudPendulum;
+    }
+
     private static String stripNamespace(String id) { int c = id.indexOf(':'); return c >= 0 ? id.substring(c + 1) : id; }
     public static Block get(String id) { Block b = REGISTRY.get(id); if (b == null && id != null) System.err.println("[BicBiomeCraft] WARNING: Block not found: " + id); return b; }
     public static class NamedItemBlock extends BlockItem {

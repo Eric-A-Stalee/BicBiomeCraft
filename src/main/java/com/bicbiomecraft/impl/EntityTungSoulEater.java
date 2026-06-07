@@ -19,7 +19,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 
-public class EntityTungSoulEater extends Monster {
+public class EntityTungSoulEater extends EntityEvilMob {
     public static EntityType<EntityTungSoulEater> TYPE;
     private static final EntityDataAccessor<Byte> DW_CHARGE = SynchedEntityData.defineId(EntityTungSoulEater.class, EntityDataSerializers.BYTE);
     private int attackTimer = 0, attackCooldown = 0;
