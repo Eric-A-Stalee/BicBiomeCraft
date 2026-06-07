@@ -20,7 +20,7 @@ import net.minecraft.world.World;
  * Tung Soul Eater -- flying hostile that shoots ghast-style fireballs.
  * Migrated to 1.13.2: EntityType parameter, registerAttributes.
  */
-public class EntityTungSoulEater extends MonsterEntity {
+public class EntityTungSoulEater extends EntityEvilMob {
 
     public static EntityType<EntityTungSoulEater> TYPE;
 

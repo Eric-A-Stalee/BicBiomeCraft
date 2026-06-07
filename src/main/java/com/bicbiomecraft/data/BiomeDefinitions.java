@@ -76,15 +76,9 @@ public final class BiomeDefinitions {
         new BiomeDefinition.SpawnEntry("minecraft:wolf", 8, 4, 4)
     ));
 
-    /** Jungle creature spawns — V7.0 TungJungle: chicken(10,4,4) */
+    /** Jungle creature spawns — chicken + ocelot (ocelot was in MONSTER list, moved here) */
     private static final List<BiomeDefinition.SpawnEntry> JUNGLE_CREATURES = Collections.unmodifiableList(Arrays.asList(
-        new BiomeDefinition.SpawnEntry("minecraft:chicken", 10, 4, 4)
-    ));
-
-    /** Jungle monster spawns — V7.0 TungJungle: base + ocelot(2,1,1) */
-    /** Jungle monster spawns — ocelot only.
-     *  TungMonster + SoulEater are spawned via zone-gated decoration, not spawn lists. */
-    private static final List<BiomeDefinition.SpawnEntry> JUNGLE_MONSTERS = Collections.unmodifiableList(Arrays.asList(
+        new BiomeDefinition.SpawnEntry("minecraft:chicken", 10, 4, 4),
         new BiomeDefinition.SpawnEntry("minecraft:ocelot", 2, 1, 1)
     ));
 
@@ -695,7 +689,7 @@ public final class BiomeDefinitions {
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
         ALL_7_PROFILES,
-        JUNGLE_MONSTERS,
+        TUNG_MONSTERS,
         JUNGLE_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG,
