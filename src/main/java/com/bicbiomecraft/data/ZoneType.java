@@ -31,7 +31,7 @@ public enum ZoneType {
 
     PURPLE("Purple", "bicbiome:tung_grass", "bicbiome:tung_dirt", "purple", false, false, ColorScheme.PURPLE, 0xAA00FF),
 
-    WHITE("White", "bicbiome:tung_grass", "bicbiome:tung_dirt", "white", false, false, ColorScheme.WHITE, 0xEEEEFF),
+    WHITE("White", "bicbiome:tung_grass", "bicbiome:tung_dirt", "white", false, false, ColorScheme.WHITE, 0xBBCCEE),
 
     YELLOW("Yellow", "bicbiome:tung_grass", "bicbiome:tung_dirt", "yellow", false, false, ColorScheme.YELLOW, 0xFFFF00),
 

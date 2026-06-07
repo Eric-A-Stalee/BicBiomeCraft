@@ -1,6 +1,7 @@
 package com.bicbiomecraft.impl;
 
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
@@ -14,9 +15,10 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Main mod entry point for BicBiomeCraft on Forge 1.19.4.
  *
  * Migrated from 1.18.2:
- * - FMLJavaModLoadingContext.get() deprecated but still works
- *   (1.19.4 MDK passes context as constructor param; both patterns valid)
- * - Version string updated
+ * - FMLJavaModLoadingContext constructor param pattern (1.19.4+)
+ * - WorldEvent.Load/Unload -> LevelEvent.Load/Unload
+ * - NO terrain coremod: NoiseRouter-based terrain on 1.18+ replaces depth/scale coremod.
+ *   BicTerrainNoise retained for F3 display only.
  *
  * Original reference: com.tung.bicbiomecraft.Bicbiome (PoisenFox-1.7.10)
  */
@@ -63,7 +65,24 @@ public class BicBiomeCraft {
         MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
         MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
+        // LevelEvent.Load/Unload for ZoneStorage caching
+        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldLoad);
+        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldUnload);
+
         ModWorldGen.register();
+    }
+
+    private static void onWorldLoad(net.minecraftforge.event.level.LevelEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel) {
+            ServerLevel serverWorld = (ServerLevel) event.getLevel();
+            ZoneStorage.initServerInstance(serverWorld);
+        }
+    }
+
+    private static void onWorldUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel) {
+            ZoneStorage.clearServerInstance();
+        }
     }
 
     private void clientSetup(FMLClientSetupEvent event) {

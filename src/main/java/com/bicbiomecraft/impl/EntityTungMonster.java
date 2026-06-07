@@ -16,7 +16,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 
-public class EntityTungMonster extends Monster {
+public class EntityTungMonster extends EntityEvilMob {
     public static EntityType<EntityTungMonster> TYPE;
     public EntityTungMonster(EntityType<? extends Monster> type, Level world) {
         super(type, world);

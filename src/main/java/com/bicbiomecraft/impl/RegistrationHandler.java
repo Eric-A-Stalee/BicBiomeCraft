@@ -105,10 +105,15 @@ public class RegistrationHandler {
             addBlockArrayToTab(event, ModBlocks.logBlocks);
             addBlockArrayToTab(event, ModBlocks.leafBlocks);
             addBlockArrayToTab(event, ModBlocks.saplingBlocks);
+            addBlockArrayToTab(event, ModBlocks.hugeSaplingBlocks);
+            addBlockArrayToTab(event, ModBlocks.cloudBlocks);
         }
         if (event.getTab() == CreativeModeTabs.NATURAL_BLOCKS) {
             addBlockArrayToTab(event, ModBlocks.oreBlocks);
             addBlockArrayToTab(event, ModBlocks.saplingBlocks);
+            addBlockArrayToTab(event, ModBlocks.hugeSaplingBlocks);
+            addBlockArrayToTab(event, ModBlocks.plantBlocks);
+            addBlockArrayToTab(event, ModBlocks.mossBlocks);
         }
         if (event.getTab() == CreativeModeTabs.COMBAT) {
             addModItemsByType(event, ParameterizedSword.class);

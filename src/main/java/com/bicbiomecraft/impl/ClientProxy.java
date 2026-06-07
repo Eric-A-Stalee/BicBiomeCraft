@@ -39,7 +39,34 @@ public class ClientProxy {
                 if (sap != null) { ItemBlockRenderTypes.setRenderLayer(sap, RenderType.cutout()); sapCount++; }
             }
         }
-        System.out.println("[BicBiomeCraft] Render layers: " + leafCount + " leaves (cutoutMipped), " + sapCount + " saplings (cutout).");
+        int cloudCount = 0;
+        if (ModBlocks.cloudBlocks != null) {
+            for (Block cloud : ModBlocks.cloudBlocks) {
+                if (cloud != null) { ItemBlockRenderTypes.setRenderLayer(cloud, RenderType.translucent()); cloudCount++; }
+            }
+        }
+        int plantCount = 0;
+        if (ModBlocks.plantBlocks != null) {
+            for (Block plant : ModBlocks.plantBlocks) {
+                if (plant != null) { ItemBlockRenderTypes.setRenderLayer(plant, RenderType.cutout()); plantCount++; }
+            }
+        }
+        int mossCount = 0;
+        if (ModBlocks.mossBlocks != null) {
+            for (Block moss : ModBlocks.mossBlocks) {
+                if (moss != null) { ItemBlockRenderTypes.setRenderLayer(moss, RenderType.cutout()); mossCount++; }
+            }
+        }
+        int hugeSapCount = 0;
+        if (ModBlocks.hugeSaplingBlocks != null) {
+            for (Block hugeSap : ModBlocks.hugeSaplingBlocks) {
+                if (hugeSap != null) { ItemBlockRenderTypes.setRenderLayer(hugeSap, RenderType.cutout()); hugeSapCount++; }
+            }
+        }
+        System.out.println("[BicBiomeCraft] Render layers: " + leafCount + " leaves (cutoutMipped), "
+            + sapCount + " saplings (cutout), " + cloudCount + " clouds (translucent), "
+            + plantCount + " plants (cutout), " + mossCount + " moss (cutout), "
+            + hugeSapCount + " huge saplings (cutout).");
     }
 
     @SuppressWarnings({"unchecked","rawtypes"})

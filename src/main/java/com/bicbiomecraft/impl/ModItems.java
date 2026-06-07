@@ -30,7 +30,8 @@ public class ModItems {
         registerStaffs(helper);
     }
     private static void registerBlockItems(RegisterEvent.RegisterHelper<Item> helper) {
-        Block[][] arrays = { ModBlocks.oreBlocks, ModBlocks.logBlocks, ModBlocks.leafBlocks, ModBlocks.saplingBlocks };
+        Block[][] arrays = { ModBlocks.oreBlocks, ModBlocks.logBlocks, ModBlocks.leafBlocks, ModBlocks.saplingBlocks,
+                             ModBlocks.hugeSaplingBlocks, ModBlocks.cloudBlocks };
         for (Block[] blocks : arrays) {
             if (blocks == null) continue;
             for (Block block : blocks) {
