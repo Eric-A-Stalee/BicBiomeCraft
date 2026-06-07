@@ -7,35 +7,41 @@ import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.world.World;
 import net.minecraft.world.storage.WorldSavedData;
 import net.minecraft.world.biome.Biome;
+import net.minecraft.world.biome.provider.BiomeProvider;
 
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedList;
 import java.util.Map;
-import java.util.Queue;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Per-world persistent storage that maps chunk coordinates to ZoneType.
  *
- * Migrated to 1.16.5 official mappings:
+ * THREAD SAFETY (1.14.4+):
+ * In 1.14.4+, buildSurface() and decorate() run on WORKER THREADS.
+ * This class must be safe to call from any thread:
+ * - chunkZones is a ConcurrentHashMap (lock-free reads/writes)
+ * - Zone assignment uses neighbor consensus (pull), not flood-fill (push)
+ * - Each chunk only writes its OWN entry -- never writes other chunks' entries
+ * - markDirty() is deferred: sets a flag that the server tick flushes
+ * - Cached singleton set during WorldEvent.Load, read from worker threads
+ *
+ * 1.16.5 mappings:
  * - read() -> load()
  * - write() -> save()
  * - isRemote -> isClientSide
- * - getSeed() -> getSeed() (unchanged)
  * - getSavedData() -> getDataStorage()
+ * - markDirty() -> setDirty()
+ * - BiomeProvider.getNoiseBiome(x>>2, 0, z>>2) for quarter-resolution
  */
 public class ZoneStorage extends WorldSavedData {
 
     private static final String DATA_NAME = "bicbiomecraft_zones";
 
-    private static final boolean DEBUG_FLOODFILL =
-            Boolean.getBoolean("bicbiome.debug.floodfill");
-
     private final Map<Long, ZoneType> chunkZones = new ConcurrentHashMap<>();
 
-    private static final int MAX_RADIUS = 32;
+    private static final int CONSENSUS_RADIUS = 16;
+
     private static final ZoneType[] ZONE_VALUES = ZoneType.values();
 
     private static final Map<String, ZoneType> ZONE_BY_NAME = new HashMap<>();
@@ -44,6 +50,16 @@ public class ZoneStorage extends WorldSavedData {
             ZONE_BY_NAME.put(z.name(), z);
         }
     }
+
+    private final AtomicBoolean pendingDirty = new AtomicBoolean(false);
+
+    private static volatile ZoneStorage serverInstance;
+    private static volatile BiomeProvider cachedBiomeProvider;
+    private static volatile long cachedWorldSeed;
+
+    public static ZoneStorage getServerInstance() { return serverInstance; }
+    public static BiomeProvider getCachedBiomeProvider() { return cachedBiomeProvider; }
+    public static long getCachedWorldSeed() { return cachedWorldSeed; }
 
     public ZoneStorage() {
         super(DATA_NAME);
@@ -66,91 +82,95 @@ public class ZoneStorage extends WorldSavedData {
 
     public void setZone(int chunkX, int chunkZ, ZoneType zone) {
         chunkZones.put(key(chunkX, chunkZ), zone);
-        setDirty();
+        setDirtyDeferred();
     }
 
-    public ZoneType getOrAssignZone(World world, int chunkX, int chunkZ, BiomeType archetype) {
+    /**
+     * Returns the zone for a chunk, assigning via neighbor consensus if not stored.
+     * Thread-safe: uses seed + BiomeProvider instead of World reference.
+     */
+    public ZoneType getOrAssignZone(long seed, BiomeProvider biomeProvider,
+                                     int chunkX, int chunkZ, BiomeType archetype) {
         ZoneType existing = getZone(chunkX, chunkZ);
         if (existing != null) return existing;
 
-        if (world.isClientSide) {
-            int blockX = chunkX * 16 + 8;
-            int blockZ = chunkZ * 16 + 8;
-            // Client-side: use biome seed from server world if available, else 0
-            long seed = (world instanceof net.minecraft.world.server.ServerWorld)
-                ? ((net.minecraft.world.server.ServerWorld) world).getSeed() : 0L;
-            return ZoneResolver.getZone(seed, blockX, blockZ, archetype);
+        if (biomeProvider != null) {
+            ZoneType neighbor = findNeighborZone(biomeProvider, chunkX, chunkZ, archetype);
+            if (neighbor != null) {
+                ZoneType race = chunkZones.putIfAbsent(key(chunkX, chunkZ), neighbor);
+                setDirtyDeferred();
+                return race != null ? race : neighbor;
+            }
         }
 
         int blockX = chunkX * 16 + 8;
         int blockZ = chunkZ * 16 + 8;
-        long worldSeed = ((net.minecraft.world.server.ServerWorld) world).getSeed();
-        ZoneType zone = ZoneResolver.getZone(worldSeed, blockX, blockZ, archetype);
+        ZoneType zone = ZoneResolver.getZone(seed, blockX, blockZ, archetype);
 
         ZoneType raceWinner = chunkZones.putIfAbsent(key(chunkX, chunkZ), zone);
-        if (raceWinner != null) return raceWinner;
-        setDirty();
-
-        if (DEBUG_FLOODFILL) {
-            long t0 = System.nanoTime();
-            floodFillZone(world, chunkX, chunkZ, zone, archetype);
-            long elapsed = System.nanoTime() - t0;
-            if (elapsed > 500000) {
-                int regionSize = 0;
-                for (Map.Entry<Long, ZoneType> e : chunkZones.entrySet()) {
-                    if (e.getValue() == zone) regionSize++;
-                }
-                System.out.println("[BicBiome] floodFill took " + (elapsed / 1000000.0)
-                    + "ms, zone=" + zone + ", seed=(" + chunkX + "," + chunkZ
-                    + "), thread=" + Thread.currentThread().getName()
-                    + ", approxRegionSize=" + regionSize);
-            }
-        } else {
-            floodFillZone(world, chunkX, chunkZ, zone, archetype);
-        }
-
-        return zone;
+        setDirtyDeferred();
+        return raceWinner != null ? raceWinner : zone;
     }
 
-    private void floodFillZone(World world, int startX, int startZ,
-                               ZoneType zone, BiomeType archetype) {
-        Queue<Long> queue = new LinkedList<>();
-        Set<Long> visited = new HashSet<>();
+    /**
+     * Legacy overload that extracts seed and BiomeProvider from the World.
+     * ONLY safe to call from the server thread.
+     */
+    public ZoneType getOrAssignZone(World world, int chunkX, int chunkZ, BiomeType archetype) {
+        if (world.isClientSide) {
+            ZoneType existing = getZone(chunkX, chunkZ);
+            if (existing != null) return existing;
+            int blockX = chunkX * 16 + 8;
+            int blockZ = chunkZ * 16 + 8;
+            return ZoneResolver.getZone(0L, blockX, blockZ, archetype);
+        }
 
-        long startKey = key(startX, startZ);
-        queue.add(startKey);
-        visited.add(startKey);
+        BiomeProvider bp = null;
+        if (world instanceof net.minecraft.world.server.ServerWorld) {
+            net.minecraft.world.server.ServerWorld sw = (net.minecraft.world.server.ServerWorld) world;
+            bp = sw.getChunkSource().getGenerator().getBiomeSource();
+        }
+        long seed = world instanceof net.minecraft.world.server.ServerWorld
+            ? ((net.minecraft.world.server.ServerWorld) world).getSeed() : 0L;
+        return getOrAssignZone(seed, bp, chunkX, chunkZ, archetype);
+    }
 
-        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    /**
+     * Searches outward in expanding square rings for the nearest same-archetype
+     * chunk that already has a zone assigned.
+     * Uses BiomeProvider.getNoiseBiome() (thread-safe, no chunk loading).
+     */
+    private ZoneType findNeighborZone(BiomeProvider biomeProvider,
+                                       int cx, int cz, BiomeType archetype) {
+        for (int r = 1; r <= CONSENSUS_RADIUS; r++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.abs(dx) != r && Math.abs(dz) != r) continue;
 
-        while (!queue.isEmpty()) {
-            long current = queue.poll();
-            int cx = keyX(current);
-            int cz = keyZ(current);
+                    ZoneType z = chunkZones.get(key(cx + dx, cz + dz));
+                    if (z == null) continue;
 
-            if (Math.abs(cx - startX) > MAX_RADIUS || Math.abs(cz - startZ) > MAX_RADIUS) continue;
-            if (current != startKey && chunkZones.containsKey(current)) continue;
-
-            if (current != startKey) {
-                Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(cx * 16 + 8, 0, cz * 16 + 8));
-                ParameterizedBiome pb = ParameterizedBiome.getByBiome(biome);
-                if (pb == null) continue;
-                if (pb.getDefinition().type() != archetype) continue;
-                chunkZones.putIfAbsent(current, zone);
-            }
-
-            for (int[] dir : directions) {
-                int nx = cx + dir[0];
-                int nz = cz + dir[1];
-                long neighborKey = key(nx, nz);
-                if (!visited.contains(neighborKey) && !chunkZones.containsKey(neighborKey)) {
-                    visited.add(neighborKey);
-                    queue.add(neighborKey);
+                    int blockX = (cx + dx) * 16 + 8;
+                    int blockZ = (cz + dz) * 16 + 8;
+                    Biome biome = biomeProvider.getNoiseBiome(blockX >> 2, 0, blockZ >> 2);
+                    ParameterizedBiome pb = ParameterizedBiome.getByBiome(biome);
+                    if (pb != null && pb.getDefinition().type() == archetype) {
+                        return z;
+                    }
                 }
             }
         }
+        return null;
+    }
 
-        setDirty();
+    private void setDirtyDeferred() {
+        pendingDirty.set(true);
+    }
+
+    public void flushDirty() {
+        if (pendingDirty.compareAndSet(true, false)) {
+            setDirty();
+        }
     }
 
     @Override
@@ -207,11 +227,35 @@ public class ZoneStorage extends WorldSavedData {
     }
 
     public static ZoneStorage get(World world) {
-        if (world instanceof net.minecraft.world.server.ServerWorld) {
-            net.minecraft.world.server.ServerWorld serverWorld = (net.minecraft.world.server.ServerWorld) world;
-            return serverWorld.getDataStorage().computeIfAbsent(ZoneStorage::new, DATA_NAME);
+        if (world != null && !world.isClientSide) {
+            ZoneStorage cached = serverInstance;
+            if (cached != null) return cached;
+            if (world instanceof net.minecraft.world.server.ServerWorld) {
+                net.minecraft.world.server.ServerWorld sw = (net.minecraft.world.server.ServerWorld) world;
+                ZoneStorage loaded = sw.getDataStorage().computeIfAbsent(ZoneStorage::new, DATA_NAME);
+                serverInstance = loaded;
+                if (cachedBiomeProvider == null) {
+                    cachedBiomeProvider = sw.getChunkSource().getGenerator().getBiomeSource();
+                }
+                if (cachedWorldSeed == 0) {
+                    cachedWorldSeed = sw.getSeed();
+                }
+                return loaded;
+            }
         }
         return getClientInstance();
+    }
+
+    public static void initServerInstance(net.minecraft.world.server.ServerWorld serverWorld) {
+        ZoneStorage storage = serverWorld.getDataStorage().computeIfAbsent(ZoneStorage::new, DATA_NAME);
+        serverInstance = storage;
+        cachedBiomeProvider = serverWorld.getChunkSource().getGenerator().getBiomeSource();
+        cachedWorldSeed = serverWorld.getSeed();
+    }
+
+    public static void clearServerInstance() {
+        serverInstance = null;
+        cachedBiomeProvider = null;
     }
 
     private static ZoneStorage clientInstance;

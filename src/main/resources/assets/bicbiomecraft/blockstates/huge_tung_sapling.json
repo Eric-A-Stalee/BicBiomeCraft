@@ -1,0 +1,6 @@
+{
+    "variants": {
+        "ready=false": { "model": "bicbiomecraft:block/huge_tung_sapling" },
+        "ready=true": { "model": "bicbiomecraft:block/huge_tung_sapling" }
+    }
+}

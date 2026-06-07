@@ -1,0 +1,3 @@
+{
+  "terrain_noise_hook": "META-INF/terrain_noise_transformer.js"
+}

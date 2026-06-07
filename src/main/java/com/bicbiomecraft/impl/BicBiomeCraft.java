@@ -71,7 +71,24 @@ public class BicBiomeCraft {
         MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
         MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
+        // WorldEvent.Load/Unload for ZoneStorage caching
+        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldLoad);
+        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldUnload);
+
         ModWorldGen.register();
+    }
+
+    private static void onWorldLoad(net.minecraftforge.event.world.WorldEvent.Load event) {
+        if (event.getWorld() instanceof net.minecraft.world.server.ServerWorld) {
+            net.minecraft.world.server.ServerWorld serverWorld = (net.minecraft.world.server.ServerWorld) event.getWorld();
+            ZoneStorage.initServerInstance(serverWorld);
+        }
+    }
+
+    private static void onWorldUnload(net.minecraftforge.event.world.WorldEvent.Unload event) {
+        if (event.getWorld() instanceof net.minecraft.world.server.ServerWorld) {
+            ZoneStorage.clearServerInstance();
+        }
     }
 
     private void clientSetup(FMLClientSetupEvent event) {

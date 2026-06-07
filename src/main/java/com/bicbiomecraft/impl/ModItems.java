@@ -63,6 +63,24 @@ public class ModItems {
                 }
             }
         }
+        if (ModBlocks.hugeSaplingBlocks != null) {
+            for (Block block : ModBlocks.hugeSaplingBlocks) {
+                if (block != null) {
+                    BlockItem itemBlock = new BlockItem(block, new Item.Properties());
+                    itemBlock.setRegistryName(block.getRegistryName());
+                    registry.register(itemBlock);
+                }
+            }
+        }
+        if (ModBlocks.cloudBlocks != null) {
+            for (Block block : ModBlocks.cloudBlocks) {
+                if (block != null) {
+                    BlockItem itemBlock = new BlockItem(block, new Item.Properties());
+                    itemBlock.setRegistryName(block.getRegistryName());
+                    registry.register(itemBlock);
+                }
+            }
+        }
     }
 
     private static void registerMaterialItems(IForgeRegistry<Item> registry) {

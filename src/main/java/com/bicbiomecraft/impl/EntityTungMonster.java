@@ -24,7 +24,7 @@ import net.minecraft.world.World;
  * - setItemStackToSlot() -> setItemSlot()
  * - canBlockSeeSky() -> canSeeSky()
  */
-public class EntityTungMonster extends MonsterEntity {
+public class EntityTungMonster extends EntityEvilMob {
 
     public static EntityType<EntityTungMonster> TYPE;
 
