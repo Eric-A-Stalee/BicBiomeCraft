@@ -5,6 +5,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -33,6 +35,8 @@ public class EntityTungBoss extends Monster {
 
     public EntityTungBoss(EntityType<? extends Monster> type, Level world) {
         super(type, world);
+        this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 64.0F));
+        this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
     @Override protected void defineSynchedData() { super.defineSynchedData(); this.entityData.define(DW_CHARGE, (byte) 0); }
