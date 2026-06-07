@@ -47,25 +47,39 @@ public final class BiomeDefinitions {
     // Shared spawn lists
     // =====================================================================================
 
-    /** Standard Tung biome monster spawns — used by most overworld biomes */
-    private static final List<BiomeDefinition.SpawnEntry> TUNG_MONSTERS = Collections.unmodifiableList(Arrays.asList(
-        new BiomeDefinition.SpawnEntry("bicbiome:tung_soul_eater", 2, 4, 4),
-        new BiomeDefinition.SpawnEntry("bicbiome:tung_monster", 2, 4, 4)
-    ));
+    /** Standard Tung biome monster spawns — empty. Custom mobs are spawned during
+     *  decoration via zone-gated per-chunk probability rolls, not via spawn lists. */
+    private static final List<BiomeDefinition.SpawnEntry> TUNG_MONSTERS = Collections.<BiomeDefinition.SpawnEntry>emptyList();
 
-    /** Nether/Death biome monster spawns */
+    /** Nether/Death biome monster spawns — V7.0 BiomeGenTungDeath: pp=30, pt=30, pr=5, pj=30, TM=1, SE=1 */
+    /** Nether/Death biome monster spawns — vanilla nether mobs only.
+     *  TungMonster + SoulEater are spawned via zone-gated decoration, not spawn lists. */
     private static final List<BiomeDefinition.SpawnEntry> DEATH_MONSTERS = Collections.unmodifiableList(Arrays.asList(
-        new BiomeDefinition.SpawnEntry("minecraft:zombie_pigman", 5, 4, 4),
-        new BiomeDefinition.SpawnEntry("minecraft:ghast", 5, 4, 4),
-        new BiomeDefinition.SpawnEntry("minecraft:magma_cube", 2, 4, 4),
-        new BiomeDefinition.SpawnEntry("bicbiome:tung_soul_eater", 2, 4, 4),
-        new BiomeDefinition.SpawnEntry("bicbiome:tung_monster", 2, 4, 4)
+        new BiomeDefinition.SpawnEntry("minecraft:zombie_pigman", 30, 4, 4),
+        new BiomeDefinition.SpawnEntry("minecraft:ghast", 30, 4, 4),
+        new BiomeDefinition.SpawnEntry("minecraft:magma_cube", 5, 4, 4),
+        new BiomeDefinition.SpawnEntry("minecraft:blaze", 30, 4, 4)
     ));
 
-    /** Standard creature spawns — Wonderer (disguised hostile) and Ninja (friendly) */
-    private static final List<BiomeDefinition.SpawnEntry> TUNG_CREATURES = Collections.unmodifiableList(Arrays.asList(
-        new BiomeDefinition.SpawnEntry("bicbiome:wonderer", 8, 1, 3),
-        new BiomeDefinition.SpawnEntry("bicbiome:ninja", 6, 1, 2)
+    /** Standard creature spawns — empty. V7.0 BiomeGenTung clears K entirely.
+     *  Wonderer(1,4,4) and Ninja(1,4,4) are GLOBAL monster spawns registered
+     *  via ModLoader.addSpawn() in mod_tung.java line 458-459, not per-biome. */
+    private static final List<BiomeDefinition.SpawnEntry> TUNG_CREATURES = Collections.<BiomeDefinition.SpawnEntry>emptyList();
+
+    /** Forest creature spawns — V7.0 BTForest/SForest: wolf(5,4,4) */
+    private static final List<BiomeDefinition.SpawnEntry> FOREST_CREATURES = Collections.unmodifiableList(Arrays.asList(
+        new BiomeDefinition.SpawnEntry("minecraft:wolf", 5, 4, 4)
+    ));
+
+    /** Mountain creature spawns — V7.0 TMountain: wolf(8,4,4) */
+    private static final List<BiomeDefinition.SpawnEntry> MOUNTAIN_CREATURES = Collections.unmodifiableList(Arrays.asList(
+        new BiomeDefinition.SpawnEntry("minecraft:wolf", 8, 4, 4)
+    ));
+
+    /** Jungle creature spawns — chicken + ocelot (ocelot was in MONSTER list, moved here) */
+    private static final List<BiomeDefinition.SpawnEntry> JUNGLE_CREATURES = Collections.unmodifiableList(Arrays.asList(
+        new BiomeDefinition.SpawnEntry("minecraft:chicken", 10, 4, 4),
+        new BiomeDefinition.SpawnEntry("minecraft:ocelot", 2, 1, 1)
     ));
 
     /** Empty spawn lists — used when biome clears a category */
@@ -95,13 +109,15 @@ public final class BiomeDefinitions {
         false,              // disableRain
         0,                  // treesPerChunk (default)
         2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
-        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
+        3,                  // grassPerChunk (V7.0 was 1; bumped for visible tallgrass in open grasslands)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",  // surfaceBlockA
         "bicbiome:tung_dirt",   // surfaceBlockB
         null,                   // treeGeneratorId (default/vanilla)
@@ -135,6 +151,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
@@ -171,6 +189,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
@@ -204,6 +224,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
@@ -237,6 +259,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
@@ -275,12 +299,14 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:white_tree",  // treeGeneratorId — always white trees
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        TUNG_CREATURES,
+        FOREST_CREATURES,
         NO_SPAWNS,
         ColorScheme.WHITE,
         0x0033FF
@@ -288,7 +314,9 @@ public final class BiomeDefinitions {
 
     // --- TUNG_BTFOREST ---
     // Consolidated from: BiomeGenTungBTForest (IDs 44 × 7 tiers)
-    // Dense purple-sky forest.
+    // Dense purple-sky forest. V7.0 always generated birch trees:
+    //   nextInt(1)==0 -> Q (birch) always, nextInt(9001)==0 -> P (big oak rare), fallback O (oak)
+    // Since nextInt(1) always returns 0, this biome is effectively 100% birch.
     public static final BiomeDefinition TUNG_BTFOREST = new BiomeDefinition(
         "bicbiome:tung_btforest",
         "Tung BT Forest",
@@ -308,15 +336,18 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId (default)
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        TUNG_CREATURES,
+        FOREST_CREATURES,
         NO_SPAWNS,
         ColorScheme.PURPLE,
-        0x9900FF
+        0x9900FF,
+        new TreeTypeWeight[] { new TreeTypeWeight("birch", 1.0) }
     );
 
     // --- TUNG_ATWOODS ---
@@ -341,6 +372,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
@@ -378,6 +411,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
@@ -411,6 +446,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "minecraft:glass",      // surfaceBlockA
         "minecraft:ice",  // surfaceBlockB
         "bicbiome:glass_tree",  // treeGeneratorId
@@ -444,6 +481,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk (original BiomeGenSYellowForest)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId (default)
@@ -480,6 +519,8 @@ public final class BiomeDefinitions {
         2,                  // clayPerChunk (original BiomeGenSWinter)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:white_tree",  // treeGeneratorId
@@ -498,7 +539,9 @@ public final class BiomeDefinitions {
 
     // --- TUNG_TMOUNTAIN ---
     // Consolidated from: BiomeGenTungTMountain (IDs 42 × 7 tiers)
-    // Tung mountain with magenta sky — original had 10 trees/chunk with vanilla oak/birch generators.
+    // Tung mountain with magenta sky — original had 10 trees/chunk.
+    // V7.0 generated 100% spruce: nextInt(3)==0 -> aba (small spruce), else abg (tall spruce).
+    // Override from MOUNTAIN archetype's [spruce 0.67, oak 0.33] to pure spruce.
     public static final BiomeDefinition TUNG_TMOUNTAIN = new BiomeDefinition(
         "bicbiome:tung_tmountain",
         "Tung Mountain",
@@ -518,15 +561,18 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        TUNG_CREATURES,
+        MOUNTAIN_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG,
-        0xFF00FF
+        0xFF00FF,
+        new TreeTypeWeight[] { new TreeTypeWeight("spruce", 1.0) }
     );
 
     // --- TUNG_DMOUNTAIN ---
@@ -554,6 +600,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         10,                 // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "minecraft:sand",           // surfaceBlockA (V7.0: alf.H = sand, ID 12)
         "minecraft:sand",           // surfaceBlockB
         "bicbiome:yellow_tree",     // treeGeneratorId (yellow trees match desert/sandstone)
@@ -561,7 +609,7 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.CHROMATIC,
+        ColorScheme.YELLOW,
         0x00FFFF
     );
 
@@ -592,6 +640,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk
         4,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
@@ -611,6 +661,9 @@ public final class BiomeDefinitions {
     // --- TUNG_JUNGLE ---
     // Consolidated from: BiomeGenTungJungle (IDs 46 × 7 tiers)
     // Dense vanilla-style jungle with heavy vegetation. Cyan-blue sky.
+    // V7.0 tree mix: 50% swamp tree (this.R), 50% big oak (this.P), fallback small oak (this.O).
+    // Since nextInt(1)==0 always returns 0, the fallback oak never triggers — effectively
+    // a 50/50 split between swamp trees and big oaks.
     public static final BiomeDefinition TUNG_JUNGLE = new BiomeDefinition(
         "bicbiome:tung_jungle",
         "Tung Jungle",
@@ -630,15 +683,18 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         15,                 // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
         ALL_7_PROFILES,
         TUNG_MONSTERS,
-        TUNG_CREATURES,
+        JUNGLE_CREATURES,
         NO_SPAWNS,
         ColorScheme.TUNG,
-        0x24ADDC
+        0x24ADDC,
+        new TreeTypeWeight[] { new TreeTypeWeight("swamp", 0.50), new TreeTypeWeight("big_oak", 0.50) }
     );
 
     // --- TUNG_MEGA_JUNGLE ---
@@ -663,6 +719,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk (original BiomeGenTTungJungle)
         15,                 // waterLilyPerChunk (original BiomeGenTTungJungle)
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:tung_huge_tree",  // treeGeneratorId
@@ -696,6 +754,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "minecraft:netherrack",     // surfaceBlockA
         "minecraft:soul_sand",      // surfaceBlockB
         "bicbiome:nether_huge_tree", // treeGeneratorId
@@ -729,6 +789,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "minecraft:glass",          // surfaceBlockA
         "minecraft:ice",      // surfaceBlockB
         "bicbiome:glass_huge_tree", // treeGeneratorId
@@ -762,6 +824,8 @@ public final class BiomeDefinitions {
         10,                 // clayPerChunk (original BiomeGenTPurpleJungle)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:purple_huge_tree", // treeGeneratorId
@@ -795,6 +859,8 @@ public final class BiomeDefinitions {
         10,                 // clayPerChunk (original BiomeGenTWhiteJungle)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:white_huge_tree",  // treeGeneratorId
@@ -828,6 +894,8 @@ public final class BiomeDefinitions {
         10,                 // clayPerChunk (original BiomeGenTYellowJungle)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:yellow_huge_tree", // treeGeneratorId
@@ -842,6 +910,7 @@ public final class BiomeDefinitions {
     // --- SBIG_JUNGLE ---
     // Consolidated from: BiomeGenSBigJungle (IDs 146 × 2 tiers)
     // Vanilla-style big jungle with standard huge trees. Cyan-blue sky.
+    // V7.0: nextInt(1)==0 -> huge jungle, fallback -> huge jungle = 100% huge trees.
     // ColorScheme: GREEN (not TUNG) — avoids key collision with TUNG_MEGA_JUNGLE
     // on the (MEGA_JUNGLE, TUNG) forZone() slot. GREEN fits the vanilla-style
     // jungle feel, and its skyColor (0x24B01C) is already green.
@@ -864,20 +933,24 @@ public final class BiomeDefinitions {
         10,                 // clayPerChunk (original BiomeGenSBigJungle)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
-        null,               // treeGeneratorId (vanilla huge jungle trees)
+        null,               // treeGeneratorId (zone-determined color)
         FIRST_2_PROFILES,
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.GREEN,
-        -1
+        -1,
+        new TreeTypeWeight[] { new TreeTypeWeight("big_oak", 1.0) }
     );
 
     // --- SSNOW_BIG_JUNGLE ---
     // Consolidated from: BiomeGenSSnowBigJungle (IDs 147 × 2 tiers)
     // Snow-covered big jungle. Blue sky, enableSnow=true.
+    // V7.0: nextInt(1)==0 -> huge jungle, fallback -> huge jungle = 100% huge trees.
     public static final BiomeDefinition SSNOW_BIG_JUNGLE = new BiomeDefinition(
         "bicbiome:ssnow_big_jungle",
         "Snow Big Jungle",
@@ -897,15 +970,18 @@ public final class BiomeDefinitions {
         10,                 // clayPerChunk (original BiomeGenSSnowBigJungle)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
-        null,               // treeGeneratorId (vanilla huge jungle trees)
+        null,               // treeGeneratorId (zone-determined color)
         FIRST_2_PROFILES,
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.WHITE,
-        -1
+        -1,
+        new TreeTypeWeight[] { new TreeTypeWeight("big_oak", 1.0) }
     );
 
     // --- SALL_TREES ---
@@ -930,6 +1006,8 @@ public final class BiomeDefinitions {
         10,                 // clayPerChunk (original BiomeGenSAllTrees)
         20,                 // waterLilyPerChunk (original BiomeGenSAllTrees)
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId (uses all 8 tree types via decorator)
@@ -968,6 +1046,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
@@ -1003,6 +1083,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         null,               // treeGeneratorId
@@ -1041,6 +1123,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "minecraft:sandstone",      // surfaceBlockA (V7.0: alf.T = sandstone, ID 24)
         "minecraft:sandstone",      // surfaceBlockB
         "bicbiome:yellow_tree",     // treeGeneratorId
@@ -1084,6 +1168,8 @@ public final class BiomeDefinitions {
         0,                  // clayPerChunk (none — netherrack surface)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "minecraft:netherrack",     // surfaceBlockA
         "minecraft:soul_sand",      // surfaceBlockB
         "bicbiome:nether_tree",     // treeGeneratorId (alternates with fire generation)
@@ -1127,6 +1213,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:tung_pillar_tree",    // treeGeneratorId
@@ -1158,6 +1246,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "minecraft:netherrack",
         "minecraft:soul_sand",
         "bicbiome:nether_pillar_tree",  // treeGeneratorId
@@ -1189,6 +1279,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "minecraft:glass",
         "minecraft:ice",
         "bicbiome:glass_pillar_tree",   // treeGeneratorId
@@ -1220,6 +1312,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:purple_pillar_tree",  // treeGeneratorId
@@ -1251,6 +1345,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:white_pillar_tree",   // treeGeneratorId
@@ -1282,6 +1378,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:yellow_pillar_tree",  // treeGeneratorId
@@ -1321,6 +1419,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:tung_triangle_tree",  // treeGeneratorId
@@ -1352,6 +1452,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "minecraft:netherrack",
         "minecraft:soul_sand",
         "bicbiome:nether_triangle_tree", // treeGeneratorId
@@ -1383,6 +1485,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "minecraft:glass",
         "minecraft:ice",
         "bicbiome:glass_triangle_tree", // treeGeneratorId
@@ -1414,6 +1518,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:purple_triangle_tree", // treeGeneratorId
@@ -1445,6 +1551,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:white_triangle_tree", // treeGeneratorId
@@ -1476,6 +1584,8 @@ public final class BiomeDefinitions {
         4,                  // clayPerChunk
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",
         "bicbiome:tung_dirt",
         "bicbiome:yellow_triangle_tree", // treeGeneratorId
@@ -1518,6 +1628,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced blue_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:white_tree",      // treeGeneratorId
@@ -1549,6 +1661,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced green_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:yellow_tree",     // treeGeneratorId
@@ -1580,6 +1694,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced orange_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:nether_tree",     // treeGeneratorId
@@ -1611,6 +1727,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced purple_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:purple_tree",     // treeGeneratorId
@@ -1642,6 +1760,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced red_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:nether_tree",     // treeGeneratorId
@@ -1673,6 +1793,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",      // surfaceBlockA (V7.0 referenced yellow_grass — unregistered custom block)
         "bicbiome:tung_dirt",       // surfaceBlockB
         "bicbiome:yellow_tree",     // treeGeneratorId
@@ -1704,6 +1826,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced blue_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:white_huge_tree",     // treeGeneratorId
@@ -1735,6 +1859,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced green_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:yellow_huge_tree",    // treeGeneratorId
@@ -1766,6 +1892,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced orange_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:nether_huge_tree",    // treeGeneratorId
@@ -1797,6 +1925,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced purple_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:purple_huge_tree",    // treeGeneratorId
@@ -1828,6 +1958,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced red_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:nether_huge_tree",    // treeGeneratorId
@@ -1859,6 +1991,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (BiomeDecoratorBicBiome default)
         0,                  // waterLilyPerChunk
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        true,               // hasVines (50 vine iterations at y=64)
         "bicbiome:tung_grass",          // surfaceBlockA (V7.0 referenced yellow_grass — unregistered custom block)
         "bicbiome:tung_dirt",           // surfaceBlockB
         "bicbiome:yellow_huge_tree",    // treeGeneratorId
@@ -1891,6 +2025,8 @@ public final class BiomeDefinitions {
         1,                  // clayPerChunk (original BiomeGenSwamp)
         4,                  // waterLilyPerChunk (original BiomeGenSwamp)
         0,                  // cactiPerChunk
+        0,                  // bigMushroomsPerChunk
+        false,              // hasVines
         "bicbiome:tung_grass",      // surfaceBlockA
         "bicbiome:tung_dirt",       // surfaceBlockB
         null,                       // treeGeneratorId (vanilla swamp tree)

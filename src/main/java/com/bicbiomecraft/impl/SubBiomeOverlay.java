@@ -68,7 +68,9 @@ public class SubBiomeOverlay {
 
                 StringBuilder overlay = new StringBuilder();
                 overlay.append("Sub-biome: ").append(subBiomeName);
-                overlay.append(" [").append(effectiveZone.displayName()).append("]");
+                // if (effectiveZone != ZoneType.TUNG) {
+                //     overlay.append(" [").append(effectiveZone.displayName()).append("]");
+                // }
 
                 if (effectiveZone.generatesFire()) {
                     overlay.append(" [FIRE]");

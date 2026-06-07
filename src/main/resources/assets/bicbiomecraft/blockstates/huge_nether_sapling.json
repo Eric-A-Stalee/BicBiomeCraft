@@ -1,0 +1,6 @@
+{
+    "variants": {
+        "ready=false": { "model": "bicbiomecraft:block/huge_nether_sapling" },
+        "ready=true": { "model": "bicbiomecraft:block/huge_nether_sapling" }
+    }
+}

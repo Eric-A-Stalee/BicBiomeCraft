@@ -14,7 +14,7 @@ import net.minecraft.world.World;
  * Tung Monster -- ground hostile mob.
  * Migrated to 1.13.2: EntityType parameter, registerAttributes, loot tables.
  */
-public class EntityTungMonster extends MonsterEntity {
+public class EntityTungMonster extends EntityEvilMob {
 
     public static EntityType<EntityTungMonster> TYPE;
 

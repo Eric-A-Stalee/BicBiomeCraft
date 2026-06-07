@@ -95,7 +95,16 @@ public class ClientProxy {
                 }
             }
         }
-        System.out.println("[BicBiomeCraft] Render layers: " + leafCount + " leaves (cutoutMipped), " + sapCount + " saplings (cutout).");
+        int cloudCount = 0;
+        if (ModBlocks.cloudBlocks != null) {
+            for (Block cloud : ModBlocks.cloudBlocks) {
+                if (cloud != null) {
+                    RenderTypeLookup.setRenderLayer(cloud, RenderType.getTranslucent());
+                    cloudCount++;
+                }
+            }
+        }
+        System.out.println("[BicBiomeCraft] Render layers: " + leafCount + " leaves (cutoutMipped), " + sapCount + " saplings (cutout), " + cloudCount + " clouds (translucent).");
     }
 
     // -------------------------------------------------------------------------

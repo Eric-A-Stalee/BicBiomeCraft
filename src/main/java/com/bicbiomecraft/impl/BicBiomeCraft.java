@@ -84,8 +84,31 @@ public class BicBiomeCraft {
         // Register zone sync handler -- pushes server zone data to clients
         MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
+        // Register world load/unload handlers for ZoneStorage caching
+        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldLoad);
+        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldUnload);
+
         // World gen registration
         ModWorldGen.register();
+    }
+
+    /**
+     * Cache ZoneStorage singleton and BiomeProvider on world load.
+     * Must fire before chunk generation starts.
+     */
+    private static void onWorldLoad(net.minecraftforge.event.world.WorldEvent.Load event) {
+        if (event.getWorld() instanceof net.minecraft.world.server.ServerWorld) {
+            ParameterizedBiome.setCachedWorld((net.minecraft.world.World) event.getWorld());
+        }
+    }
+
+    /**
+     * Clear cached world references on unload to prevent stale data.
+     */
+    private static void onWorldUnload(net.minecraftforge.event.world.WorldEvent.Unload event) {
+        if (event.getWorld() instanceof net.minecraft.world.server.ServerWorld) {
+            ParameterizedBiome.clearCachedWorld();
+        }
     }
 
     private void clientSetup(FMLClientSetupEvent event) {

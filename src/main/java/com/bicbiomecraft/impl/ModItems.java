@@ -82,6 +82,16 @@ public class ModItems {
                 }
             }
         }
+        // Cloud blocks
+        if (ModBlocks.cloudBlocks != null) {
+            for (Block block : ModBlocks.cloudBlocks) {
+                if (block != null) {
+                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
+                    itemBlock.setRegistryName(block.getRegistryName());
+                    registry.register(itemBlock);
+                }
+            }
+        }
     }
 
     // -------------------------------------------------------------------------
