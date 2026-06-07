@@ -77,6 +77,8 @@ public final class TerrainNoiseHook {
      * @param biome the biome being sampled (may or may not be ParameterizedBiome)
      * @return depth value: BicTerrainNoise rootHeight for our biomes, static getDepth() for others
      */
+    // private static int hookCallCount = 0;
+
     public static float hookGetDepth(Biome biome) {
         if (biome instanceof ParameterizedBiome) {
             float[] buf = TERRAIN_BUFFER.get();
@@ -84,6 +86,9 @@ public final class TerrainNoiseHook {
             int blockZ = COLUMN_NOISE_Z.get() * 4;
             float intensity = ((ParameterizedBiome) biome).getDefinition().type().terrainIntensity();
             BicTerrainNoise.getTerrainValues(COLUMN_SEED.get(), blockX, blockZ, buf, intensity);
+            // if (hookCallCount++ % 10000 == 0) {
+            //     System.out.println("[BIC-TERRAIN] hookGetDepth called " + hookCallCount + " times, depth=" + buf[0] + " intensity=" + intensity + " seed=" + COLUMN_SEED.get() + " pos=" + blockX + "," + blockZ);
+            // }
             return buf[0];
         }
         return biome.getDepth();

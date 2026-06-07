@@ -21,7 +21,6 @@ import net.minecraft.world.IBlockReader;
 import net.minecraftforge.fml.client.registry.IRenderFactory;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.renderer.entity.model.BipedModel;
-import net.minecraft.client.renderer.entity.model.ZombieModel;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererManager;
 import net.minecraft.util.ResourceLocation;
@@ -78,6 +77,15 @@ public class ClientProxy {
      * Called from FMLClientSetupEvent.
      */
     public static void registerRenderLayers() {
+        // Glass logs are translucent (crystalline tree trunks)
+        if (ModBlocks.logBlocks != null) {
+            for (Block log : ModBlocks.logBlocks) {
+                if (log instanceof ParameterizedLogBlock
+                        && ((ParameterizedLogBlock) log).getTree().id().contains("glass")) {
+                    RenderTypeLookup.setRenderLayer(log, RenderType.getTranslucent());
+                }
+            }
+        }
         int leafCount = 0, sapCount = 0;
         if (ModBlocks.leafBlocks != null) {
             for (Block leaf : ModBlocks.leafBlocks) {
@@ -104,34 +112,80 @@ public class ClientProxy {
                 }
             }
         }
-        System.out.println("[BicBiomeCraft] Render layers: " + leafCount + " leaves (cutoutMipped), " + sapCount + " saplings (cutout), " + cloudCount + " clouds (translucent).");
+        int plantCount = 0;
+        if (ModBlocks.plantBlocks != null) {
+            for (Block plant : ModBlocks.plantBlocks) {
+                if (plant != null) {
+                    RenderTypeLookup.setRenderLayer(plant, RenderType.getCutout());
+                    plantCount++;
+                }
+            }
+        }
+        int mossCount = 0;
+        if (ModBlocks.mossBlocks != null) {
+            for (Block moss : ModBlocks.mossBlocks) {
+                if (moss != null) {
+                    RenderTypeLookup.setRenderLayer(moss, RenderType.getCutout());
+                    mossCount++;
+                }
+            }
+        }
+        int hugeSapCount = 0;
+        if (ModBlocks.hugeSaplingBlocks != null) {
+            for (Block hugeSap : ModBlocks.hugeSaplingBlocks) {
+                if (hugeSap != null) {
+                    RenderTypeLookup.setRenderLayer(hugeSap, RenderType.getCutout());
+                    hugeSapCount++;
+                }
+            }
+        }
+        System.out.println("[BicBiomeCraft] Render layers: " + leafCount + " leaves, " + sapCount + " saplings, " + cloudCount + " clouds, " + plantCount + " plants, " + mossCount + " moss, " + hugeSapCount + " huge saplings.");
     }
 
     // -------------------------------------------------------------------------
     // Entity renderers
     // -------------------------------------------------------------------------
 
+    /**
+     * Creates a BipedModel that suppresses leg/arm swing animation for flying mobs.
+     * Without this, flying entities animate as if walking.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static BipedModel createFlyingBipedModel() {
+        return new BipedModel(0.0F) {
+            @Override
+            public void setRotationAngles(net.minecraft.entity.LivingEntity entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+                super.setRotationAngles(entityIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+                // Zero out leg and arm rotation for flying mobs
+                this.bipedRightLeg.rotateAngleX = 0.0F;
+                this.bipedLeftLeg.rotateAngleX = 0.0F;
+                this.bipedRightArm.rotateAngleX = 0.0F;
+                this.bipedLeftArm.rotateAngleX = 0.0F;
+            }
+        };
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void registerRenderers() {
         // In 1.15.2, registerEntityRenderingHandler takes EntityType<T> instead of Class<T>.
-        // All mob textures are 64x32 (1.7.10 legacy format).
-        // ZombieModel(0.0F, true) = 64x32; BipedModel(0.0F) = default size.
+        // BipedModel used instead of ZombieModel to avoid ClassCastException --
+        // ZombieModel.isAggressive() casts to ZombieEntity which crashes for our MonsterEntity subclasses.
 
-        // ---- Humanoid hostile mobs (zombie model, 64x32 textures) ----
+        // ---- Humanoid hostile mobs (biped model to avoid ZombieEntity cast) ----
         RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_MONSTER,
-            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new BipedModel(0.0F), 0.5F,
                 new ResourceLocation("bicbiomecraft", "textures/entity/tung_monster.png")));
 
+        // ---- Flying mobs (biped model with suppressed leg animation) ----
         RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_SOUL_EATER,
-            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, createFlyingBipedModel(), 0.5F,
                 new ResourceLocation("bicbiomecraft", "textures/entity/tung_soul_eater.png")));
 
         RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_BOSS,
-            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, createFlyingBipedModel(), 0.5F,
                 new ResourceLocation("bicbiomecraft", "textures/entity/tung_evil_fire.png")));
 
-        // ---- Humanoid mobs (biped model, 64x32 textures) ----
-        // BipedModel constructor changed in 1.15.2: BipedModel(float) only
+        // ---- Humanoid passive mobs (biped model) ----
         RenderingRegistry.registerEntityRenderingHandler(ModEntities.WONDERER,
             (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new BipedModel(0.0F), 0.5F,
                 new ResourceLocation("bicbiomecraft", "textures/entity/wonderer.png")));
@@ -146,6 +200,8 @@ public class ClientProxy {
 
         // ---- Projectiles ----
         RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_FIREBALL,
+            (IRenderFactory) manager -> new RenderProjectile(manager));
+        RenderingRegistry.registerEntityRenderingHandler(ModEntities.PARAMETERIZED_PROJECTILE,
             (IRenderFactory) manager -> new RenderProjectile(manager));
 
         // ---- F3 Debug Overlay ----

@@ -590,11 +590,16 @@ public class ParameterizedBiome extends Biome {
      * Returns foliage color derived from the zone type at this position.
      * Slightly darker than grass color for visual depth.
      *
-     * 1.15.2: getFoliageColor() has no per-position overload.
-     * This is kept as a utility for callers that need zone-based foliage color.
+     * 1.15.2: getFoliageColor() takes no args. We override it and get position
+     * from the client player. Falls back to zone-based color at player position.
      */
+    @Override
     @OnlyIn(Dist.CLIENT)
-    public int getZoneFoliageColor(double posX, double posZ) {
+    public int getFoliageColor() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null) return 0x88DDDD;
+        double posX = mc.player.getPosX();
+        double posZ = mc.player.getPosZ();
         int x = (int) Math.floor(posX);
         int z = (int) Math.floor(posZ);
         World world = net.minecraft.client.Minecraft.getInstance().world;
@@ -1328,8 +1333,8 @@ public class ParameterizedBiome extends Biome {
         if (flowers != -999 && flowers > 0) {
             for (int i = 0; i < flowers; i++) {
                 int x = chunkX + random.nextInt(16) + 8;
-                int y = random.nextInt(128);
                 int z = chunkZ + random.nextInt(16) + 8;
+                int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
                 // Yellow flower (dandelion)
                 BlockPos flowerPos = new BlockPos(x, y, z);
                 BlockState flowerState = Blocks.DANDELION.getDefaultState();
@@ -1345,8 +1350,8 @@ public class ParameterizedBiome extends Biome {
                 // Red flower (poppy) — 25% chance per flower attempt, matching V7.0
                 if (random.nextInt(4) == 0) {
                     x = chunkX + random.nextInt(16) + 8;
-                    y = random.nextInt(128);
                     z = chunkZ + random.nextInt(16) + 8;
+                    y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
                     flowerPos = new BlockPos(x, y, z);
                     flowerState = Blocks.POPPY.getDefaultState();
                     if (iworld.getBlockState(flowerPos).isAir(iworld, flowerPos)) {
@@ -1389,8 +1394,8 @@ public class ParameterizedBiome extends Biome {
             BlockState deadBushState = Blocks.DEAD_BUSH.getDefaultState();
             for (int i = 0; i < deadBush; i++) {
                 int x = chunkX + random.nextInt(16) + 8;
-                int y = random.nextInt(128);
                 int z = chunkZ + random.nextInt(16) + 8;
+                int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
                 BlockPos bushPos = new BlockPos(x, y, z);
                 if (iworld.getBlockState(bushPos).isAir(iworld, bushPos)) {
                     BlockPos below = bushPos.down();
@@ -1481,7 +1486,7 @@ public class ParameterizedBiome extends Biome {
             for (int i = 0; i < reeds; i++) {
                 int x = chunkX + random.nextInt(16) + 8;
                 int z = chunkZ + random.nextInt(16) + 8;
-                int y = random.nextInt(128);
+                int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
                 BlockPos reedPos = new BlockPos(x, y, z);
                 if (iworld.getBlockState(reedPos).isAir(iworld, reedPos)) {
                     BlockPos below = reedPos.down();
@@ -1502,8 +1507,8 @@ public class ParameterizedBiome extends Biome {
             BlockState reedState = Blocks.SUGAR_CANE.getDefaultState();
             for (int i = 0; i < 10; i++) {
                 int x = chunkX + random.nextInt(16) + 8;
-                int y = random.nextInt(128);
                 int z = chunkZ + random.nextInt(16) + 8;
+                int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
                 BlockPos reedPos = new BlockPos(x, y, z);
                 if (iworld.getBlockState(reedPos).isAir(iworld, reedPos)) {
                     BlockPos below = reedPos.down();
@@ -1539,8 +1544,8 @@ public class ParameterizedBiome extends Biome {
             BlockState cactusState = Blocks.CACTUS.getDefaultState();
             for (int i = 0; i < cacti; i++) {
                 int x = chunkX + random.nextInt(16) + 8;
-                int y = random.nextInt(128);
                 int z = chunkZ + random.nextInt(16) + 8;
+                int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
                 BlockPos cactusPos = new BlockPos(x, y, z);
                 if (iworld.getBlockState(cactusPos).isAir(iworld, cactusPos)) {
                     BlockPos below = cactusPos.down();
@@ -2051,15 +2056,10 @@ public class ParameterizedBiome extends Biome {
         // Resolve the chunk's zone type
         ZoneType chunkZone = resolveZoneThreadSafe(worldSeed, chunkX + 8, chunkZ + 8, archetype, storage, biomeProvider);
 
-        // Determine which cloud generators to run based on zone
-        // TCL: wide/flat CL clouds
-        int tclAttempts = getCloudTCLAttempts(chunkZone);
-        // PTCL: narrow column PCL clouds
-        int ptclAttempts = getCloudPTCLAttempts(chunkZone);
-        // TTPCL: wide/upward PCL clouds
-        int ttpclAttempts = getCloudTTPCLAttempts(chunkZone);
-        // TRCL: wide/flat/down RCL clouds
-        int trclAttempts = getCloudTRCLAttempts(chunkZone);
+        int tclAttempts = chunkZone.tclAttempts();
+        int ptclAttempts = chunkZone.ptclAttempts();
+        int ttpclAttempts = chunkZone.ttpclAttempts();
+        int trclAttempts = chunkZone.trclAttempts();
 
         if (tclAttempts == 0 && ptclAttempts == 0 && ttpclAttempts == 0 && trclAttempts == 0) {
             return;
@@ -2167,60 +2167,7 @@ public class ParameterizedBiome extends Biome {
         }
     }
 
-    /**
-     * Returns TCL (wide/flat CL Cloud) attempts per chunk for a zone type.
-     * V7.0 mapping: mountain/winter/meadow/plains/tung/swamp/wasteland/taiga = 1
-     */
-    private static int getCloudTCLAttempts(ZoneType zone) {
-        switch (zone) {
-            case TUNG:
-                return 1;
-            default:
-                return 0;
-        }
-    }
-
-    /**
-     * Returns PTCL (narrow column PCL) attempts per chunk for a zone type.
-     * V7.0 mapping: glass biomes = 2
-     */
-    private static int getCloudPTCLAttempts(ZoneType zone) {
-        switch (zone) {
-            case GLASS:
-            case GLASS_HYBRID:
-                return 1;
-            default:
-                return 0;
-        }
-    }
-
-    /**
-     * Returns TTPCL (wide/upward PCL) attempts per chunk for a zone type.
-     * V7.0 mapping: tung biomes = 6 (heaviest cloud density)
-     */
-    private static int getCloudTTPCLAttempts(ZoneType zone) {
-        switch (zone) {
-            case TUNG:
-                return 1;
-            default:
-                return 0;
-        }
-    }
-
-    /**
-     * Returns TRCL (wide/flat/down RCL Red Cloud) attempts per chunk for a zone type.
-     * V7.0 mapping: death/nether biomes = 2
-     */
-    private static int getCloudTRCLAttempts(ZoneType zone) {
-        switch (zone) {
-            case NETHER:
-            case NETHER_HYBRID:
-                return 1;
-            default:
-                return 0;
-        }
-    }
-
+    // Cloud attempts are now data-driven via ZoneType fields.
     // Huge tree chance is now a field on BiomeType — accessed via archetype.hugeTreeChance()
 
     /**

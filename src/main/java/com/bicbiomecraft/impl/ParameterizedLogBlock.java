@@ -24,9 +24,9 @@ public class ParameterizedLogBlock extends LogBlock {
     private final TreeDefinition tree;
 
     public ParameterizedLogBlock(TreeDefinition tree) {
-        super(MaterialColor.WOOD, Block.Properties.create(Material.WOOD)
-            .hardnessAndResistance(2.0F)
-            .sound(SoundType.WOOD));
+        super(MaterialColor.WOOD, tree.id().contains("glass")
+            ? Block.Properties.create(Material.WOOD).hardnessAndResistance(2.0F).sound(SoundType.WOOD).notSolid()
+            : Block.Properties.create(Material.WOOD).hardnessAndResistance(2.0F).sound(SoundType.WOOD));
         this.tree = tree;
     }
 

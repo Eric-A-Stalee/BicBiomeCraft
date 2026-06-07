@@ -50,7 +50,8 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
         super(Block.Properties.create(Material.LEAVES)
             .hardnessAndResistance(0.2F)
             .sound(SoundType.PLANT)
-            .tickRandomly());
+            .tickRandomly()
+            .notSolid());
         this.tree = tree;
     }
 

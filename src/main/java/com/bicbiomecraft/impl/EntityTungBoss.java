@@ -41,6 +41,8 @@ public class EntityTungBoss extends MonsterEntity {
     public EntityTungBoss(EntityType<? extends MonsterEntity> type, World world) {
         super(type, world);
         // isImmuneToFire is now set in EntityType.Builder
+        this.goalSelector.addGoal(7, new LookAtGoal(this, PlayerEntity.class, 64.0F));
+        this.goalSelector.addGoal(8, new LookRandomlyGoal(this));
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal(this, PlayerEntity.class, true));
     }
 
@@ -155,6 +157,28 @@ public class EntityTungBoss extends MonsterEntity {
 
     @Override
     public boolean canDespawn(double distanceToClosestPlayer) { return false; }
+
+    @Override
+    public boolean attackEntityFrom(net.minecraft.util.DamageSource source, float amount) {
+        if (source.isFireDamage() || source.getImmediateSource() instanceof EntityTungFireball) {
+            return false;
+        }
+        return super.attackEntityFrom(source, amount);
+    }
+
+    @Override
+    protected void dropSpecialItems(net.minecraft.util.DamageSource source, int looting, boolean recentlyHit) {
+        super.dropSpecialItems(source, looting, recentlyHit);
+        this.entityDropItem(ModItems.get("tung_chops"));
+        this.entityDropItem(Items.ARROW);
+        if (this.rand.nextInt(3) == 0) {
+            switch (this.rand.nextInt(3)) {
+                case 0: this.entityDropItem(ModItems.get("tung_sword")); break;
+                case 1: this.entityDropItem(ModItems.get("tung_ingot")); break;
+                case 2: this.entityDropItem(Items.DIAMOND); break;
+            }
+        }
+    }
 
     @Override
     public void writeAdditional(CompoundNBT tag) {

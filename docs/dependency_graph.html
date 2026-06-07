@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>BicBiomeCraft Dependency Graph</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: #1a1a2e;
+    color: #e0e0e0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+}
+#toolbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    background: #16213e;
+    border-bottom: 1px solid #0f3460;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+#toolbar .group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+#toolbar label {
+    font-size: 11px;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+#search {
+    background: #0f3460;
+    border: 1px solid #1a4080;
+    color: #e0e0e0;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 13px;
+    width: 200px;
+}
+#search:focus { outline: none; border-color: #4a9eff; }
+.toggle-btn {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    border: 1px solid #333;
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+}
+.toggle-btn.active { border-color: currentColor; opacity: 1; }
+.toggle-btn:not(.active) { opacity: 0.4; }
+.toggle-btn:hover { opacity: 0.8; }
+/* Type colors */
+.t-code { background: #1a3a5c; color: #4fc3f7; }
+.t-data { background: #2a3a1c; color: #aed581; }
+.t-asset { background: #3a2a1c; color: #ffb74d; }
+.t-registry { background: #3a1c3a; color: #ce93d8; }
+.t-texture { background: #1c3a3a; color: #80cbc4; }
+/* System colors */
+.s-Trees { background: #1c2a1c; color: #66bb6a; }
+.s-Zones { background: #2a1c2a; color: #ab47bc; }
+.s-Clouds { background: #1c2a3a; color: #42a5f5; }
+.s-Entities { background: #3a1c1c; color: #ef5350; }
+.s-Materials { background: #3a3a1c; color: #ffee58; }
+.s-Blocks { background: #2a2a1c; color: #ffa726; }
+.s-Items { background: #1c3a2a; color: #26a69a; }
+.s-Biomes { background: #1c1c3a; color: #7e57c2; }
+
+#canvas { display: block; }
+
+#tooltip {
+    position: fixed;
+    background: #16213e;
+    border: 1px solid #0f3460;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 12px;
+    max-width: 350px;
+    pointer-events: none;
+    display: none;
+    z-index: 200;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+}
+#tooltip .tt-label { font-weight: bold; font-size: 14px; margin-bottom: 4px; }
+#tooltip .tt-type { font-size: 11px; color: #888; margin-bottom: 4px; }
+#tooltip .tt-desc { color: #ccc; line-height: 1.4; }
+#tooltip .tt-path { font-size: 10px; color: #666; margin-top: 4px; font-family: monospace; }
+
+#legend {
+    position: fixed;
+    bottom: 12px;
+    left: 12px;
+    background: #16213ecc;
+    border: 1px solid #0f3460;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 11px;
+    z-index: 100;
+}
+#legend h4 { margin-bottom: 6px; color: #888; font-size: 10px; text-transform: uppercase; }
+#legend .row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+#legend .dot { width: 10px; height: 10px; border-radius: 50%; }
+#legend .line { width: 20px; height: 2px; }
+
+#stats {
+    position: fixed;
+    bottom: 12px;
+    right: 12px;
+    background: #16213ecc;
+    border: 1px solid #0f3460;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 11px;
+    z-index: 100;
+    text-align: right;
+}
+#stats .stat-val { color: #4fc3f7; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+    <div class="group">
+        <input type="text" id="search" placeholder="Search nodes..." autocomplete="off">
+    </div>
+    <div class="group">
+        <label>Type:</label>
+        <span class="toggle-btn t-code active" data-filter="type" data-value="code">Code</span>
+        <span class="toggle-btn t-data active" data-filter="type" data-value="data">Data</span>
+        <span class="toggle-btn t-asset active" data-filter="type" data-value="asset">Asset</span>
+        <span class="toggle-btn t-registry active" data-filter="type" data-value="registry">Registry</span>
+        <span class="toggle-btn t-texture active" data-filter="type" data-value="texture">Texture</span>
+    </div>
+    <div class="group">
+        <label>System:</label>
+        <span class="toggle-btn s-Trees active" data-filter="system" data-value="Trees">Trees</span>
+        <span class="toggle-btn s-Zones active" data-filter="system" data-value="Zones">Zones</span>
+        <span class="toggle-btn s-Clouds active" data-filter="system" data-value="Clouds">Clouds</span>
+        <span class="toggle-btn s-Entities active" data-filter="system" data-value="Entities">Entities</span>
+        <span class="toggle-btn s-Materials active" data-filter="system" data-value="Materials">Materials</span>
+        <span class="toggle-btn s-Blocks active" data-filter="system" data-value="Blocks">Blocks</span>
+        <span class="toggle-btn s-Items active" data-filter="system" data-value="Items">Items</span>
+        <span class="toggle-btn s-Biomes active" data-filter="system" data-value="Biomes">Biomes</span>
+    </div>
+</div>
+
+<canvas id="canvas"></canvas>
+<div id="tooltip"></div>
+
+<div id="legend">
+    <h4>Node Types</h4>
+    <div class="row"><span class="dot" style="background:#4fc3f7"></span> Code (Java class)</div>
+    <div class="row"><span class="dot" style="background:#aed581"></span> Data (constant)</div>
+    <div class="row"><span class="dot" style="background:#ffb74d"></span> Asset (JSON)</div>
+    <div class="row"><span class="dot" style="background:#ce93d8"></span> Registry (block/item)</div>
+    <div class="row"><span class="dot" style="background:#80cbc4"></span> Texture (image)</div>
+    <h4 style="margin-top:8px">Edge Types</h4>
+    <div class="row"><span class="line" style="background:#4488aa"></span> imports</div>
+    <div class="row"><span class="line" style="background:#88aa44"></span> extends</div>
+    <div class="row"><span class="line" style="background:#aa8844"></span> creates</div>
+    <div class="row"><span class="line" style="background:#aa44aa"></span> registers</div>
+    <div class="row"><span class="line" style="background:#44aaaa"></span> references</div>
+    <div class="row"><span class="line" style="background:#aa6644"></span> asset_link</div>
+    <h4 style="margin-top:8px">Indicators</h4>
+    <div class="row"><span class="dot" style="background:transparent;border:2px solid #ff4444"></span> Broken chain</div>
+</div>
+
+<div id="stats">
+    <div>Nodes: <span class="stat-val" id="stat-nodes">-</span></div>
+    <div>Edges: <span class="stat-val" id="stat-edges">-</span></div>
+    <div>Broken: <span class="stat-val" id="stat-broken" style="color:#ff4444">-</span></div>
+    <div style="margin-top:6px;color:#666;font-size:10px">Generated: <span id="stat-time">-</span></div>
+</div>
+
+<script src="dependency_data.js"></script>
+<script src="dependency_descriptions.js"></script>
+<script>
+(function() {
+    'use strict';
+
+    // --- Data ---
+    const data = window.GRAPH_DATA || { nodes: [], edges: [], broken: [], generated: '' };
+    const descriptions = window.GRAPH_DESCRIPTIONS || {};
+
+    // Merge descriptions into nodes
+    data.nodes.forEach(n => {
+        n.description = descriptions[n.key] || null;
+    });
+
+    // Mark broken registry keys
+    const brokenKeys = new Set();
+    (data.broken || []).forEach(b => {
+        brokenKeys.add('r:' + b.registry);
+        brokenKeys.add('r:' + b.registry.replace('bicbiome:', ''));
+    });
+    data.nodes.forEach(n => {
+        n.broken = brokenKeys.has(n.key);
+    });
+
+    // Stats
+    document.getElementById('stat-nodes').textContent = data.nodes.length;
+    document.getElementById('stat-edges').textContent = data.edges.length;
+    document.getElementById('stat-broken').textContent = (data.broken || []).length;
+    document.getElementById('stat-time').textContent = data.generated || 'unknown';
+
+    // --- Canvas setup ---
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let W, H;
+    function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * devicePixelRatio;
+        canvas.height = H * devicePixelRatio;
+        canvas.style.width = W + 'px';
+        canvas.style.height = H + 'px';
+        ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // --- Color maps ---
+    const typeColors = {
+        code: '#4fc3f7',
+        data: '#aed581',
+        asset: '#ffb74d',
+        registry: '#ce93d8',
+        texture: '#80cbc4'
+    };
+    const edgeColors = {
+        imports: '#4488aa',
+        extends: '#88aa44',
+        creates: '#aa8844',
+        registers: '#aa44aa',
+        references: '#44aaaa',
+        asset_link: '#aa6644'
+    };
+
+    // --- Node sizing by connection count ---
+    const connectionCount = new Array(data.nodes.length).fill(0);
+    data.edges.forEach(e => {
+        connectionCount[e.source] = (connectionCount[e.source] || 0) + 1;
+        connectionCount[e.target] = (connectionCount[e.target] || 0) + 1;
+    });
+    const maxConn = Math.max(1, ...connectionCount);
+    data.nodes.forEach((n, i) => {
+        n.radius = 4 + 12 * (connectionCount[i] / maxConn);
+        n.connections = connectionCount[i];
+    });
+
+    // --- Force simulation ---
+    const nodes = data.nodes;
+    const edges = data.edges;
+
+    // Initialize positions
+    const cx = W / 2, cy = H / 2;
+    nodes.forEach((n, i) => {
+        const angle = (i / nodes.length) * Math.PI * 2;
+        const r = 200 + Math.random() * 300;
+        n.x = cx + Math.cos(angle) * r;
+        n.y = cy + Math.sin(angle) * r;
+        n.vx = 0;
+        n.vy = 0;
+    });
+
+    // Build adjacency for quick lookup
+    const adjOut = new Array(nodes.length).fill(null).map(() => []);
+    const adjIn = new Array(nodes.length).fill(null).map(() => []);
+    edges.forEach(e => {
+        adjOut[e.source].push(e.target);
+        adjIn[e.target].push(e.source);
+    });
+
+    // --- Filters ---
+    const activeTypes = new Set(['code', 'data', 'asset', 'registry', 'texture']);
+    const activeSystems = new Set(['Trees', 'Zones', 'Clouds', 'Entities', 'Materials', 'Blocks', 'Items', 'Biomes']);
+    let searchTerm = '';
+
+    function isNodeVisible(n) {
+        if (!activeTypes.has(n.type)) return false;
+        if (!activeSystems.has(n.system)) return false;
+        if (searchTerm && !n.label.toLowerCase().includes(searchTerm) && !n.key.toLowerCase().includes(searchTerm)) return false;
+        return true;
+    }
+
+    // Toggle buttons
+    document.querySelectorAll('.toggle-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            btn.classList.toggle('active');
+            const filter = btn.dataset.filter;
+            const value = btn.dataset.value;
+            const set = filter === 'type' ? activeTypes : activeSystems;
+            if (btn.classList.contains('active')) set.add(value);
+            else set.delete(value);
+        });
+    });
+    document.getElementById('search').addEventListener('input', e => {
+        searchTerm = e.target.value.toLowerCase().trim();
+    });
+
+    // --- Camera ---
+    let camX = 0, camY = 0, zoom = 1;
+    let dragging = false, dragNode = null;
+    let lastMouse = { x: 0, y: 0 };
+    let selectedNode = null;
+
+    function screenToWorld(sx, sy) {
+        return {
+            x: (sx - W / 2) / zoom + camX,
+            y: (sy - H / 2) / zoom + camY
+        };
+    }
+    function worldToScreen(wx, wy) {
+        return {
+            x: (wx - camX) * zoom + W / 2,
+            y: (wy - camY) * zoom + H / 2
+        };
+    }
+
+    function nodeAtScreen(sx, sy) {
+        const wp = screenToWorld(sx, sy);
+        for (let i = nodes.length - 1; i >= 0; i--) {
+            const n = nodes[i];
+            if (!isNodeVisible(n)) continue;
+            const dx = n.x - wp.x, dy = n.y - wp.y;
+            if (dx * dx + dy * dy < (n.radius / zoom + 4) * (n.radius / zoom + 4)) return n;
+        }
+        return null;
+    }
+
+    canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 0.9 : 1.1;
+        zoom = Math.max(0.05, Math.min(10, zoom * factor));
+    }, { passive: false });
+
+    canvas.addEventListener('mousedown', e => {
+        const n = nodeAtScreen(e.clientX, e.clientY);
+        if (n) {
+            dragNode = n;
+            selectedNode = n;
+        } else {
+            dragging = true;
+            selectedNode = null;
+        }
+        lastMouse = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener('mousemove', e => {
+        const dx = e.clientX - lastMouse.x;
+        const dy = e.clientY - lastMouse.y;
+        if (dragging) {
+            camX -= dx / zoom;
+            camY -= dy / zoom;
+        }
+        if (dragNode) {
+            dragNode.x += dx / zoom;
+            dragNode.y += dy / zoom;
+            dragNode.vx = 0;
+            dragNode.vy = 0;
+        }
+        lastMouse = { x: e.clientX, y: e.clientY };
+
+        // Tooltip
+        const hovered = nodeAtScreen(e.clientX, e.clientY);
+        const tt = document.getElementById('tooltip');
+        if (hovered) {
+            tt.style.display = 'block';
+            tt.style.left = (e.clientX + 14) + 'px';
+            tt.style.top = (e.clientY + 14) + 'px';
+            // Clamp to viewport
+            const rect = tt.getBoundingClientRect();
+            if (rect.right > W) tt.style.left = (e.clientX - rect.width - 10) + 'px';
+            if (rect.bottom > H) tt.style.top = (e.clientY - rect.height - 10) + 'px';
+
+            tt.innerHTML = `
+                <div class="tt-label">${hovered.label}</div>
+                <div class="tt-type">${hovered.type} | ${hovered.system} | ${hovered.connections} connections</div>
+                <div class="tt-desc">${hovered.description || 'No description available'}</div>
+                ${hovered.path ? '<div class="tt-path">' + hovered.path + '</div>' : ''}
+                ${hovered.broken ? '<div style="color:#ff4444;margin-top:4px;font-weight:bold">BROKEN CHAIN: missing blockstate</div>' : ''}
+            `;
+        } else {
+            tt.style.display = 'none';
+        }
+    });
+    canvas.addEventListener('mouseup', () => {
+        dragging = false;
+        dragNode = null;
+    });
+    canvas.addEventListener('mouseleave', () => {
+        dragging = false;
+        dragNode = null;
+        document.getElementById('tooltip').style.display = 'none';
+    });
+
+    // --- Highlight chain ---
+    function getChain(node) {
+        if (!node) return new Set();
+        const visited = new Set();
+        visited.add(node.id);
+        // Upstream (who points to me)
+        const qUp = [node.id];
+        while (qUp.length) {
+            const cur = qUp.pop();
+            for (const src of adjIn[cur]) {
+                if (!visited.has(src)) {
+                    visited.add(src);
+                    qUp.push(src);
+                }
+            }
+        }
+        // Downstream (who I point to)
+        const qDown = [node.id];
+        while (qDown.length) {
+            const cur = qDown.pop();
+            for (const tgt of adjOut[cur]) {
+                if (!visited.has(tgt)) {
+                    visited.add(tgt);
+                    qDown.push(tgt);
+                }
+            }
+        }
+        return visited;
+    }
+
+    // --- Physics tick ---
+    let simRunning = true;
+    let tickCount = 0;
+
+    function tick() {
+        const alpha = Math.max(0.001, 0.3 * Math.exp(-tickCount * 0.002));
+        tickCount++;
+
+        // Repulsion (only between visible nodes, sampled for performance)
+        const visibleNodes = nodes.filter(isNodeVisible);
+        const N = visibleNodes.length;
+
+        for (let i = 0; i < N; i++) {
+            const ni = visibleNodes[i];
+            for (let j = i + 1; j < N; j++) {
+                const nj = visibleNodes[j];
+                let dx = ni.x - nj.x;
+                let dy = ni.y - nj.y;
+                let d2 = dx * dx + dy * dy;
+                if (d2 < 1) d2 = 1;
+                const d = Math.sqrt(d2);
+                const force = 800 / d2;
+                const fx = (dx / d) * force * alpha;
+                const fy = (dy / d) * force * alpha;
+                ni.vx += fx;
+                ni.vy += fy;
+                nj.vx -= fx;
+                nj.vy -= fy;
+            }
+        }
+
+        // Attraction along edges
+        edges.forEach(e => {
+            const src = nodes[e.source];
+            const tgt = nodes[e.target];
+            if (!isNodeVisible(src) || !isNodeVisible(tgt)) return;
+            let dx = tgt.x - src.x;
+            let dy = tgt.y - src.y;
+            const d = Math.sqrt(dx * dx + dy * dy) || 1;
+            const idealDist = 80;
+            const force = (d - idealDist) * 0.005 * alpha;
+            const fx = (dx / d) * force;
+            const fy = (dy / d) * force;
+            src.vx += fx;
+            src.vy += fy;
+            tgt.vx -= fx;
+            tgt.vy -= fy;
+        });
+
+        // Center gravity
+        visibleNodes.forEach(n => {
+            n.vx += (cx - n.x) * 0.0001 * alpha;
+            n.vy += (cy - n.y) * 0.0001 * alpha;
+        });
+
+        // Integrate
+        const damping = 0.85;
+        nodes.forEach(n => {
+            if (n === dragNode) return;
+            n.vx *= damping;
+            n.vy *= damping;
+            n.x += n.vx;
+            n.y += n.vy;
+        });
+    }
+
+    // --- Render ---
+    function render() {
+        ctx.clearRect(0, 0, W, H);
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-camX, -camY);
+
+        const chain = getChain(selectedNode);
+        const hasSelection = selectedNode !== null;
+
+        // Draw edges
+        edges.forEach(e => {
+            const src = nodes[e.source];
+            const tgt = nodes[e.target];
+            if (!isNodeVisible(src) || !isNodeVisible(tgt)) return;
+
+            const inChain = !hasSelection || (chain.has(e.source) && chain.has(e.target));
+            ctx.beginPath();
+            ctx.moveTo(src.x, src.y);
+            ctx.lineTo(tgt.x, tgt.y);
+            ctx.strokeStyle = edgeColors[e.type] || '#444';
+            ctx.globalAlpha = inChain ? 0.6 : 0.08;
+            ctx.lineWidth = inChain ? 1.5 / zoom : 0.5 / zoom;
+            ctx.stroke();
+        });
+
+        ctx.globalAlpha = 1;
+
+        // Draw nodes
+        nodes.forEach(n => {
+            if (!isNodeVisible(n)) return;
+
+            const inChain = !hasSelection || chain.has(n.id);
+            const alpha = inChain ? 1 : 0.15;
+
+            ctx.globalAlpha = alpha;
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, n.radius / zoom, 0, Math.PI * 2);
+            ctx.fillStyle = typeColors[n.type] || '#888';
+            ctx.fill();
+
+            // Broken chain indicator
+            if (n.broken) {
+                ctx.strokeStyle = '#ff4444';
+                ctx.lineWidth = 3 / zoom;
+                ctx.stroke();
+            }
+
+            // Selected node highlight
+            if (n === selectedNode) {
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2 / zoom;
+                ctx.stroke();
+            }
+
+            // Label (only at higher zoom or for connected nodes)
+            if (zoom > 0.4 || n.connections > maxConn * 0.3) {
+                ctx.fillStyle = '#ffffff';
+                ctx.globalAlpha = alpha * (zoom > 0.6 ? 1 : 0.5);
+                ctx.font = `${Math.max(8, 11 / zoom)}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText(n.label, n.x, n.y - n.radius / zoom - 4 / zoom);
+            }
+        });
+
+        ctx.globalAlpha = 1;
+        ctx.restore();
+    }
+
+    function loop() {
+        if (simRunning && tickCount < 3000) tick();
+        render();
+        requestAnimationFrame(loop);
+    }
+    loop();
+
+    // Pause simulation after stabilization but allow resume on interaction
+    canvas.addEventListener('mousedown', () => {
+        if (tickCount >= 3000) { tickCount = 2500; simRunning = true; }
+    });
+
+})();
+</script>
+</body>
+</html>

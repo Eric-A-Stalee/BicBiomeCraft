@@ -10,9 +10,7 @@ package com.bicbiomecraft.data;
  * Three categories of zone:
  *
  * Cosmetic zones (TUNG through RED) share tung grass surface but have distinct
- * grass/foliage colors and may use different tree color families. The original V7.0
- * had 6 active colors (tung/nether/glass/purple/white/yellow) and 4 dead-code colors
- * (blue/green/orange/red). All 10 are represented here.
+ * grass/foliage colors and may use different tree color families.
  *
  * Exotic surface zones (NETHER, GLASS, CRYSTAL, MUSHROOM) replace the ground with
  * non-standard blocks (netherrack, glass, quartz, mycelium).
@@ -20,48 +18,49 @@ package com.bicbiomecraft.data;
  * Hybrid zones mix tung grass with an exotic surface at a configurable rate,
  * creating transition regions with mixed aesthetics.
  *
- * The zone at any position is determined by {@link ZoneResolver} using large-scale
- * smooth noise that produces ~2000-block organic blob regions.
+ * Cloud generation attempts per chunk are data-driven via the 4 cloud fields
+ * (tclAttempts, ptclAttempts, ttpclAttempts, trclAttempts), matching V7.0's
+ * per-biome cloud mapping. See docs/CLOUD_SYSTEM_INVESTIGATION.md.
  */
 public enum ZoneType {
 
     // --- Cosmetic zones: tung grass surface, color via grass/foliage rendering ---
+    //                                                                                               tcl ptcl ttpcl trcl
+    TUNG("Tung", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, false, ColorScheme.TUNG, 0x99FFFF, 1, 0, 1, 0),
 
-    TUNG("Tung", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, false, ColorScheme.TUNG, 0x99FFFF),
+    PURPLE("Purple", "bicbiome:tung_grass", "bicbiome:tung_dirt", "purple", false, false, ColorScheme.PURPLE, 0xAA00FF, 0, 0, 0, 0),
 
-    PURPLE("Purple", "bicbiome:tung_grass", "bicbiome:tung_dirt", "purple", false, false, ColorScheme.PURPLE, 0xAA00FF),
+    WHITE("White", "bicbiome:tung_grass", "bicbiome:tung_dirt", "white", false, false, ColorScheme.WHITE, 0xBBCCEE, 0, 0, 0, 0),
 
-    WHITE("White", "bicbiome:tung_grass", "bicbiome:tung_dirt", "white", false, false, ColorScheme.WHITE, 0xBBCCEE),
+    YELLOW("Yellow", "bicbiome:tung_grass", "bicbiome:tung_dirt", "yellow", false, false, ColorScheme.YELLOW, 0xFFFF00, 0, 0, 0, 0),
 
-    YELLOW("Yellow", "bicbiome:tung_grass", "bicbiome:tung_dirt", "yellow", false, false, ColorScheme.YELLOW, 0xFFFF00),
+    BLUE("Blue", "bicbiome:tung_grass", "bicbiome:tung_dirt", "blue", false, false, ColorScheme.BLUE, 0x0000FF, 0, 0, 0, 0),
 
-    BLUE("Blue", "bicbiome:tung_grass", "bicbiome:tung_dirt", "blue", false, false, ColorScheme.BLUE, 0x0000FF),
+    GREEN("Green", "bicbiome:tung_grass", "bicbiome:tung_dirt", "green", false, false, ColorScheme.GREEN, 0x66CC00, 0, 0, 0, 0),
 
-    GREEN("Green", "bicbiome:tung_grass", "bicbiome:tung_dirt", "green", false, false, ColorScheme.GREEN, 0x66CC00),
+    ORANGE("Orange", "bicbiome:tung_grass", "bicbiome:tung_dirt", "orange", false, false, ColorScheme.ORANGE, 0xFF6600, 0, 0, 0, 0),
 
-    ORANGE("Orange", "bicbiome:tung_grass", "bicbiome:tung_dirt", "orange", false, false, ColorScheme.ORANGE, 0xFF6600),
-
-    RED("Red", "bicbiome:tung_grass", "bicbiome:tung_dirt", "red", false, false, ColorScheme.RED, 0x993300),
+    RED("Red", "bicbiome:tung_grass", "bicbiome:tung_dirt", "red", false, false, ColorScheme.RED, 0x993300, 0, 0, 0, 0),
 
     // --- Exotic surface zones: non-tung ground blocks ---
 
-    NETHER("Nether", "minecraft:netherrack", "minecraft:soul_sand", "nether", true, false, ColorScheme.NETHER, 0xFF4400),
+    NETHER("Nether", "minecraft:netherrack", "minecraft:soul_sand", "nether", true, false, ColorScheme.NETHER, 0xFF4400, 0, 0, 0, 1),
 
-    GLASS("Glass", "minecraft:glass", "minecraft:ice", "glass", false, false, ColorScheme.GLASS, 0xCCFFFF),
+    GLASS("Glass", "minecraft:glass", "minecraft:ice", "glass", false, false, ColorScheme.GLASS, 0xCCFFFF, 0, 1, 0, 0),
 
-    CRYSTAL("Crystal", "minecraft:quartz_block", "minecraft:quartz_block", "glass", false, false, null, 0xDDFFFF),
+    CRYSTAL("Crystal", "minecraft:quartz_block", "minecraft:quartz_block", "glass", false, false, null, 0xDDFFFF, 0, 0, 0, 0),
 
-    MUSHROOM("Mushroom", "minecraft:mycelium", "minecraft:dirt", "purple", false, false, null, 0x8844AA),
+    MUSHROOM("Mushroom", "minecraft:mycelium", "minecraft:dirt", "purple", false, false, null, 0x8844AA, 0, 0, 0, 0),
 
     // --- Hybrid zones: mixed tung + exotic surface ---
 
-    NETHER_HYBRID("Hybrid Nether", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, ColorScheme.NETHER, 0xFF4400),
+    NETHER_HYBRID("Hybrid Nether", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, ColorScheme.NETHER, 0xFF4400, 0, 0, 0, 0),
 
-    GLASS_HYBRID("Hybrid Glass", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, ColorScheme.GLASS, 0xCCFFFF),
+    GLASS_HYBRID("Hybrid Glass", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, ColorScheme.GLASS, 0xCCFFFF, 0, 0, 0, 0),
 
-    CRYSTAL_HYBRID("Hybrid Crystal", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, null, 0xDDFFFF),
+    CRYSTAL_HYBRID("Hybrid Crystal", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, null, 0xDDFFFF, 0, 0, 0, 0),
 
-    MUSHROOM_HYBRID("Hybrid Mushroom", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, null, 0x8844AA);
+    MUSHROOM_HYBRID("Hybrid Mushroom", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, true, null, 0x8844AA, 0, 0, 0, 0);
 
     private final String displayNameStr;
     private final String surfaceBlock;
@@ -71,10 +70,15 @@ public enum ZoneType {
     private final boolean hybrid;
     private final ColorScheme colorScheme;
     private final int grassColor;
+    private final int tclAttempts;
+    private final int ptclAttempts;
+    private final int ttpclAttempts;
+    private final int trclAttempts;
 
     ZoneType(String displayNameStr, String surfaceBlock, String fillerBlock,
              String treeFamily, boolean pureFireGen, boolean hybrid,
-             ColorScheme colorScheme, int grassColor) {
+             ColorScheme colorScheme, int grassColor,
+             int tclAttempts, int ptclAttempts, int ttpclAttempts, int trclAttempts) {
         this.displayNameStr = displayNameStr;
         this.surfaceBlock = surfaceBlock;
         this.fillerBlock = fillerBlock;
@@ -83,6 +87,10 @@ public enum ZoneType {
         this.hybrid = hybrid;
         this.colorScheme = colorScheme;
         this.grassColor = grassColor;
+        this.tclAttempts = tclAttempts;
+        this.ptclAttempts = ptclAttempts;
+        this.ttpclAttempts = ttpclAttempts;
+        this.trclAttempts = trclAttempts;
     }
 
     public String surfaceBlock() { return surfaceBlock; }
@@ -92,6 +100,18 @@ public enum ZoneType {
     public String treeFamily() { return treeFamily; }
 
     public boolean isHybrid() { return hybrid; }
+
+    /** TCL: wide/flat Cloud block attempts per chunk. */
+    public int tclAttempts() { return tclAttempts; }
+
+    /** PTCL: narrow column Pendulum Cloud attempts per chunk. */
+    public int ptclAttempts() { return ptclAttempts; }
+
+    /** TTPCL: wide/upward Pendulum Cloud attempts per chunk. */
+    public int ttpclAttempts() { return ttpclAttempts; }
+
+    /** TRCL: wide/flat/down Red Cloud attempts per chunk. */
+    public int trclAttempts() { return trclAttempts; }
 
     public String secondarySurface() {
         switch (this) {
@@ -165,22 +185,12 @@ public enum ZoneType {
         }
     }
 
-    /**
-     * Determines whether this zone type is compatible with another for blend transitions.
-     * TUNG is the universal base and blends with anything. Otherwise, only zones in
-     * the same thematic family may blend at boundaries.
-     */
     public boolean isBlendCompatibleWith(ZoneType other) {
         if (this == other) return true;
         if (this == TUNG || other == TUNG) return true;
         return blendFamily() == other.blendFamily();
     }
 
-    /**
-     * 0 = Neutral/Natural (TUNG, PURPLE, GREEN, MUSHROOM, MUSHROOM_HYBRID)
-     * 1 = Cold/Crystal (GLASS, GLASS_HYBRID, CRYSTAL, CRYSTAL_HYBRID, WHITE, BLUE)
-     * 2 = Warm/Fire (NETHER, NETHER_HYBRID, YELLOW, ORANGE, RED)
-     */
     private int blendFamily() {
         switch (this) {
             case GLASS:
@@ -205,10 +215,8 @@ public enum ZoneType {
 
     public ColorScheme colorScheme() { return colorScheme; }
 
-    /** Grass rendering color for this zone. Distinct from ColorScheme.baseColor(). */
     public int grassColor() { return grassColor; }
 
-    /** Returns the characteristic color for a tree family name, for sapling tinting. */
     public static int colorForFamily(String treeId) {
         for (ZoneType z : values()) {
             if (treeId.contains(z.treeFamily())) return z.grassColor();
@@ -216,15 +224,6 @@ public enum ZoneType {
         return 0xFFFFFF;
     }
 
-    /**
-     * Whether this is a tinted zone — one that uses vanilla textures with a color
-     * tint applied at runtime, rather than custom textures. These zones need the
-     * TintedBlockModelLoader to generate models with tintindex:0 and vanilla
-     * texture references.
-     *
-     * BLUE, GREEN, ORANGE, RED are tinted zones. All others use custom textures
-     * (TUNG, PURPLE, WHITE, YELLOW) or exotic surfaces (NETHER, GLASS, etc.).
-     */
     public boolean isTintedZone() {
         return this == BLUE || this == GREEN || this == ORANGE || this == RED;
     }

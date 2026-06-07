@@ -159,6 +159,7 @@ public class ParameterizedTreeGenerator {
             baseY--;
         }
         if (baseY < 1) return false;
+        if (!isSoilBlock(world, new BlockPos(x, baseY, z))) return false;
 
         for (int ty = baseY + 1; ty < y + height; ty++) {
             this.setBlockState(world, new BlockPos(x, ty, z), log.getDefaultState());
@@ -558,7 +559,7 @@ public class ParameterizedTreeGenerator {
             int y = pos.getY();
             int z = pos.getZ();
 
-            int height = rand.nextInt(3) + this.baseHeight;
+            int height = this.baseHeight + rand.nextInt(this.baseHeight * 9);
 
             int[][] footprint = {{x, z}, {x + 1, z}, {x, z + 1}, {x + 1, z + 1}};
 

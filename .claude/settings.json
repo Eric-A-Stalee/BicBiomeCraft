@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(rsync *)",
+      "Bash(./build-dev.sh *)",
+      "Bash(cd ~/BicBiomeCraft-* && *)",
+      "Bash(cd /home/eas/BicBiomeCraft-* && *)",
+      "Bash(git checkout *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git stash *)",
+      "Bash(jar tf *)",
+      "Bash(javap *)",
+      "Bash(unzip -p *)",
+      "Bash(chmod *)",
+      "Bash(cp *)",
+      "Bash(JAVA_HOME=*)",
+      "Bash(xdg-open *)",
+      "Bash(rm /run/media/eas/DATA/Games/NXT/BicBiomeCraft/src/*)"
+    ]
+  }
+}
