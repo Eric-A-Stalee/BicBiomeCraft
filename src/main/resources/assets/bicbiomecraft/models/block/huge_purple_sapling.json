@@ -1,6 +1,0 @@
-{
-    "parent": "block/cross",
-    "textures": {
-        "cross": "bicbiomecraft:blocks/huge_purple_sapling"
-    }
-}

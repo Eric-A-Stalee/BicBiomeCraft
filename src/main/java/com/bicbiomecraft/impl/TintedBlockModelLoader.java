@@ -131,9 +131,20 @@ public class TintedBlockModelLoader {
             }
         }
 
-        // Huge tinted saplings: use jungle sapling texture with tint
+        // Huge saplings: 6 original colors use their V7.0 custom textures,
+        // 4 tinted colors (blue/green/orange/red) use tinted jungle sapling.
         String jungleSaplingTex = "minecraft:block/jungle_sapling";
-        for (String color : TINTED_COLORS) {
+        String[] CUSTOM_HUGE_COLORS = { "tung", "nether", "glass", "purple", "white", "yellow" };
+        for (String color : CUSTOM_HUGE_COLORS) {
+            String hugePath = "huge_" + color + "_sapling";
+            String customTex = "bicbiomecraft:blocks/huge_" + color + "_sapling";
+            if ("yellow".equals(color)) {
+                customTex = "bicbiomecraft:blocks/hugeyellowsapling";
+            }
+            configMap.put(hugePath, new TextureConfig(customTex, null));
+            handledSaplingPaths.add(hugePath);
+        }
+        for (String color : OAK_TINTED_COLORS) {
             String hugePath = "huge_" + color + "_sapling";
             configMap.put(hugePath, new TextureConfig(jungleSaplingTex, null));
             handledSaplingPaths.add(hugePath);

@@ -137,6 +137,8 @@ public class ClientProxy {
                     return new RenderProjectile(manager);
                 }
             });
+        RenderingRegistry.registerEntityRenderingHandler(ParameterizedProjectile.class,
+            (IRenderFactory) manager -> new RenderProjectile(manager));
 
         // ---- F3 Debug Overlay ----
         MinecraftForge.EVENT_BUS.register(new SubBiomeOverlay());

@@ -164,6 +164,28 @@ public class EntityTungBoss extends MonsterEntity {
     public boolean canDespawn(double distanceToClosestPlayer) { return false; }
 
     @Override
+    public boolean attackEntityFrom(net.minecraft.util.DamageSource source, float amount) {
+        if (source.isFireDamage() || source.getImmediateSource() instanceof EntityTungFireball) {
+            return false;
+        }
+        return super.attackEntityFrom(source, amount);
+    }
+
+    @Override
+    protected void dropSpecialItems(net.minecraft.util.DamageSource source, int looting, boolean recentlyHit) {
+        super.dropSpecialItems(source, looting, recentlyHit);
+        this.entityDropItem(ModItems.get("tung_chops"));
+        this.entityDropItem(Items.ARROW);
+        if (this.rand.nextInt(3) == 0) {
+            switch (this.rand.nextInt(3)) {
+                case 0: this.entityDropItem(ModItems.get("tung_sword")); break;
+                case 1: this.entityDropItem(ModItems.get("tung_ingot")); break;
+                case 2: this.entityDropItem(Items.DIAMOND); break;
+            }
+        }
+    }
+
+    @Override
     public void writeAdditional(CompoundNBT tag) {
         super.writeAdditional(tag);
         tag.putInt("AttackTimer", this.attackTimer);
