@@ -18,7 +18,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockReader;
-import net.minecraftforge.client.model.ModelLoaderRegistry;
+import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.client.registry.IRenderFactory;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.renderer.entity.model.BipedModel;
@@ -35,32 +35,38 @@ import net.minecraftforge.common.MinecraftForge;
  * - StateMapperBase removed -- blockstate JSON files drive model selection
  * - setCustomModelResourceLocation removed -- item models from registry name
  * - setCustomStateMapper removed
- * - Model/item registration now relies on JSON blockstate files + ICustomModelLoader
+ * - ICustomModelLoader does NOT work in 1.14.4 -- accepts() never called for
+ *   models referenced from blockstate JSONs. Uses ModelBakeEvent instead.
  * - GlStateManager methods renamed (translate->translatef, etc.)
  */
 public class ClientProxy {
 
     /**
-     * Register the TintedBlockModelLoader so it can intercept model requests
-     * for tinted vanilla tree blocks.
+     * Register the TintedBlockModelLoader on the mod event bus for ModelBakeEvent.
+     * In 1.14.4, ICustomModelLoader.accepts() is never called for models referenced
+     * from blockstate JSONs. ModelBakeEvent fires after textures are stitched,
+     * allowing us to generate and inject baked models directly.
+     *
+     * Must be called from the mod constructor where FMLJavaModLoadingContext is valid.
      */
-    public static void registerTintedModelLoader() {
-        ModelLoaderRegistry.registerLoader(new TintedBlockModelLoader());
+    public static void registerTintedModelLoader(IEventBus modBus) {
+        TintedBlockModelLoader loader = new TintedBlockModelLoader();
+        modBus.register(loader);
+        loader.register();
     }
 
     /**
      * Register model resource locations for blocks and items.
-     * In 1.13.2, block models are driven by blockstate JSON files and
-     * ICustomModelLoader. Item models use the registry name convention.
-     * Explicit setCustomModelResourceLocation is no longer available.
+     * Block models are driven by blockstate JSON files.
+     * Tinted block models are generated programmatically via ModelBakeEvent.
+     * Item models use the registry name convention.
      */
     public static void registerModels() {
-        // In 1.13.2, models are loaded based on registry names:
-        //   blockstates/<registryname>.json -> block models
+        // In 1.14.4, models are loaded based on registry names:
+        //   blockstates/<registryname>.json -> block models (point to model paths)
         //   models/item/<registryname>.json -> item models
-        // TintedBlockModelLoader intercepts tinted block requests via accepts().
-        // No explicit registration calls needed.
-        System.out.println("[BicBiomeCraft] Model registration: using JSON blockstates + TintedBlockModelLoader.");
+        // TintedBlockModelLoader generates and injects baked models via ModelBakeEvent.
+        System.out.println("[BicBiomeCraft] Model registration: using JSON blockstates + ModelBakeEvent.");
     }
 
     // -------------------------------------------------------------------------
@@ -69,21 +75,24 @@ public class ClientProxy {
 
     public static void registerRenderers() {
         // All mob textures are 64x32 (1.7.10 legacy format).
-        // ZombieModel(0.0F, true) = 64x32; BipedModel(0.0F, 0.0F, 64, 32) = 64x32.
+        // BipedModel(0.0F, 0.0F, 64, 32) = 64x32 texture layout.
+        // ZombieModel is NOT used because its isAggressive() casts to ZombieEntity,
+        // which ClassCastExceptions on our MonsterEntity subclasses.
 
-        // ---- Humanoid hostile mobs (zombie model, 64x32 textures) ----
+        // ---- TungMonster: ground-based, uses BipedModel (leg animation is fine) ----
         RenderingRegistry.registerEntityRenderingHandler(EntityTungMonster.class,
             new net.minecraftforge.fml.client.registry.IRenderFactory<EntityTungMonster>() {
                 public net.minecraft.client.renderer.entity.EntityRenderer<? super EntityTungMonster> createRenderFor(EntityRendererManager manager) {
-                    return new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+                    return new RenderBicBiomeMob(manager, new BipedModel(0.0F, 0.0F, 64, 32), 0.5F,
                         new ResourceLocation("bicbiomecraft", "textures/entity/tung_monster.png"));
                 }
             });
 
+        // ---- Soul Eater and Boss: flying entities, suppress leg animation ----
         RenderingRegistry.registerEntityRenderingHandler(EntityTungSoulEater.class,
             new net.minecraftforge.fml.client.registry.IRenderFactory<EntityTungSoulEater>() {
                 public net.minecraft.client.renderer.entity.EntityRenderer<? super EntityTungSoulEater> createRenderFor(EntityRendererManager manager) {
-                    return new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+                    return new RenderBicBiomeMob(manager, createFlyingBipedModel(), 0.5F,
                         new ResourceLocation("bicbiomecraft", "textures/entity/tung_soul_eater.png"));
                 }
             });
@@ -91,7 +100,7 @@ public class ClientProxy {
         RenderingRegistry.registerEntityRenderingHandler(EntityTungBoss.class,
             new net.minecraftforge.fml.client.registry.IRenderFactory<EntityTungBoss>() {
                 public net.minecraft.client.renderer.entity.EntityRenderer<? super EntityTungBoss> createRenderFor(EntityRendererManager manager) {
-                    return new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+                    return new RenderBicBiomeMob(manager, createFlyingBipedModel(), 0.5F,
                         new ResourceLocation("bicbiomecraft", "textures/entity/tung_evil_fire.png"));
                 }
             });
@@ -200,12 +209,29 @@ public class ClientProxy {
             if (sapling != null) tintedSaplings.add(sapling);
         }
 
+        // Also collect tinted huge saplings
+        if (ModBlocks.hugeSaplingBlocks != null) {
+            for (Block hugeSap : ModBlocks.hugeSaplingBlocks) {
+                if (hugeSap instanceof ParameterizedHugeSaplingBlock) {
+                    ParameterizedHugeSaplingBlock hsb = (ParameterizedHugeSaplingBlock) hugeSap;
+                    if (hsb.getNormalTree().tintColor() != 0) {
+                        tintedSaplings.add(hugeSap);
+                    }
+                }
+            }
+        }
+
         if (!tintedSaplings.isEmpty()) {
             blockColors.register(
                 new IBlockColor() {
                     public int getColor(BlockState state, net.minecraft.world.IEnviromentBlockReader worldIn, BlockPos pos, int tintIndex) {
-                        if (tintIndex == 0 && state.getBlock() instanceof ParameterizedSaplingBlock) {
-                            return ((ParameterizedSaplingBlock) state.getBlock()).getTintColor();
+                        if (tintIndex == 0) {
+                            if (state.getBlock() instanceof ParameterizedSaplingBlock) {
+                                return ((ParameterizedSaplingBlock) state.getBlock()).getTintColor();
+                            }
+                            if (state.getBlock() instanceof ParameterizedHugeSaplingBlock) {
+                                return ((ParameterizedHugeSaplingBlock) state.getBlock()).getNormalTree().tintColor();
+                            }
                         }
                         return 0xFFFFFF;
                     }
@@ -278,12 +304,30 @@ public class ClientProxy {
             if (sapling != null) tintedSaplings.add(sapling);
         }
 
+        // Also collect tinted huge saplings for item color
+        if (ModBlocks.hugeSaplingBlocks != null) {
+            for (Block hugeSap : ModBlocks.hugeSaplingBlocks) {
+                if (hugeSap instanceof ParameterizedHugeSaplingBlock) {
+                    ParameterizedHugeSaplingBlock hsb = (ParameterizedHugeSaplingBlock) hugeSap;
+                    if (hsb.getNormalTree().tintColor() != 0) {
+                        tintedSaplings.add(hugeSap);
+                    }
+                }
+            }
+        }
+
         if (!tintedSaplings.isEmpty()) {
             itemColors.register(
                 new IItemColor() {
                     public int getColor(ItemStack stack, int tintIndex) {
-                        if (tintIndex == 0 && Block.getBlockFromItem(stack.getItem()) instanceof ParameterizedSaplingBlock) {
-                            return ((ParameterizedSaplingBlock) Block.getBlockFromItem(stack.getItem())).getTintColor();
+                        if (tintIndex == 0) {
+                            Block block = Block.getBlockFromItem(stack.getItem());
+                            if (block instanceof ParameterizedSaplingBlock) {
+                                return ((ParameterizedSaplingBlock) block).getTintColor();
+                            }
+                            if (block instanceof ParameterizedHugeSaplingBlock) {
+                                return ((ParameterizedHugeSaplingBlock) block).getNormalTree().tintColor();
+                            }
                         }
                         return 0xFFFFFF;
                     }
@@ -296,6 +340,23 @@ public class ClientProxy {
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * Creates a BipedModel for flying entities that suppresses leg/arm swing animation.
+     * Calls super.setRotationAngles() with limbSwingAmount=0 so legs stay in the default pose,
+     * giving a floating/hovering appearance instead of running-in-the-air.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static BipedModel createFlyingBipedModel() {
+        return new BipedModel(0.0F, 0.0F, 64, 32) {
+            @Override
+            public void setRotationAngles(net.minecraft.entity.Entity entity, float limbSwing,
+                                           float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, float scale) {
+                // Zero out limbSwingAmount to suppress walking animation
+                super.setRotationAngles(entity, 0.0F, 0.0F, ageInTicks, netHeadYaw, headPitch, scale);
+            }
+        };
+    }
 
     private static String stripNamespace(String id) {
         int colon = id.indexOf(':');

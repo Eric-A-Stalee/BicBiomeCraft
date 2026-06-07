@@ -39,6 +39,18 @@ public class ModBlocks {
     /** One sapling block per unique tree colour (NORMAL shape only). */
     public static Block[] saplingBlocks;
 
+    /** One huge sapling block per tree family that has a HUGE shape. */
+    public static Block[] hugeSaplingBlocks;
+
+    /** Decorative plant blocks: yamariki, hamuraika, sajamila, reyuki. */
+    public static Block[] plantBlocks;
+
+    /** Moss blocks: moss (Z-strip) and moss2 (X-strip). */
+    public static Block[] mossBlocks;
+
+    /** Cloud blocks: cloud (CL), cloud_red (RCL), cloud_pendulum (PCL). */
+    public static Block[] cloudBlocks;
+
     // -------------------------------------------------------------------------
 
     /**
@@ -47,6 +59,10 @@ public class ModBlocks {
     public static void registerAll(IForgeRegistry<Block> registry) {
         registerOreBlocks(registry);
         registerTreeBlocks(registry);
+        registerHugeSaplingBlocks(registry);
+        registerPlantBlocks(registry);
+        registerMossBlocks(registry);
+        registerCloudBlocks(registry);
     }
 
     // -------------------------------------------------------------------------
@@ -121,6 +137,116 @@ public class ModBlocks {
             saplingBlocks[idx] = sapling;
             idx++;
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Huge sapling blocks -- one per tree family that has a HUGE shape variant
+    // -------------------------------------------------------------------------
+
+    private static void registerHugeSaplingBlocks(IForgeRegistry<Block> registry) {
+        // Find all NORMAL trees that reference a hugeSaplingId, then pair with their HUGE variant
+        java.util.List<Block> hugeList = new java.util.ArrayList<Block>();
+        java.util.Set<String> registered = new java.util.HashSet<String>();
+
+        for (TreeDefinition normalTree : TreeDefinitions.ALL) {
+            if (normalTree.shape() != TreeShape.NORMAL) continue;
+            String hugeSapId = normalTree.hugeSaplingId();
+            if (hugeSapId == null) continue;
+            if (registered.contains(hugeSapId)) continue;
+
+            // Find the matching HUGE tree definition for this family
+            TreeDefinition hugeTree = findHugeTree(normalTree);
+            if (hugeTree == null) continue;
+
+            ParameterizedHugeSaplingBlock hugeSapling = new ParameterizedHugeSaplingBlock(normalTree, hugeTree);
+            String name = stripNamespace(hugeSapId);
+            hugeSapling.setRegistryName(BicBiomeCraft.MODID, name);
+            registry.register(hugeSapling);
+            REGISTRY.put(hugeSapId, hugeSapling);
+            registered.add(hugeSapId);
+            hugeList.add(hugeSapling);
+        }
+
+        hugeSaplingBlocks = hugeList.toArray(new Block[0]);
+    }
+
+    /**
+     * Find the HUGE shape TreeDefinition that shares the same log/leaf blocks
+     * as the given NORMAL tree.
+     */
+    private static TreeDefinition findHugeTree(TreeDefinition normalTree) {
+        for (TreeDefinition t : TreeDefinitions.ALL) {
+            if (t.shape() == TreeShape.HUGE
+                    && t.logBlockId().equals(normalTree.logBlockId())
+                    && t.leafBlockId().equals(normalTree.leafBlockId())) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    // -------------------------------------------------------------------------
+    // Plant blocks -- yamariki, hamuraika, sajamila, reyuki
+    // -------------------------------------------------------------------------
+
+    /** Plant names matching V7.0 registration order and original texture names. */
+    private static final String[] PLANT_NAMES = {"yamariki", "hamuraika", "sajamila", "reyuki"};
+
+    private static void registerPlantBlocks(IForgeRegistry<Block> registry) {
+        plantBlocks = new Block[PLANT_NAMES.length];
+        for (int i = 0; i < PLANT_NAMES.length; i++) {
+            BicPlantBlock plant = new BicPlantBlock(PLANT_NAMES[i]);
+            plant.setRegistryName(BicBiomeCraft.MODID, PLANT_NAMES[i]);
+            registry.register(plant);
+            REGISTRY.put("bicbiome:" + PLANT_NAMES[i], plant);
+            plantBlocks[i] = plant;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Moss blocks -- shade-seeking, two rotational variants
+    // -------------------------------------------------------------------------
+
+    private static void registerMossBlocks(IForgeRegistry<Block> registry) {
+        mossBlocks = new Block[2];
+
+        BicMossBlock moss1 = new BicMossBlock(false);
+        moss1.setRegistryName(BicBiomeCraft.MODID, "moss");
+        registry.register(moss1);
+        REGISTRY.put("bicbiome:moss", moss1);
+        mossBlocks[0] = moss1;
+
+        BicMossBlock moss2 = new BicMossBlock(true);
+        moss2.setRegistryName(BicBiomeCraft.MODID, "moss2");
+        registry.register(moss2);
+        REGISTRY.put("bicbiome:moss2", moss2);
+        mossBlocks[1] = moss2;
+    }
+
+    // -------------------------------------------------------------------------
+    // Cloud blocks -- cloud, cloud_red, cloud_pendulum
+    // -------------------------------------------------------------------------
+
+    private static void registerCloudBlocks(IForgeRegistry<Block> registry) {
+        cloudBlocks = new Block[3];
+
+        CloudBlock cloud = new CloudBlock(CloudBlock.CloudType.CLOUD);
+        cloud.setRegistryName(BicBiomeCraft.MODID, "cloud");
+        registry.register(cloud);
+        REGISTRY.put("bicbiome:cloud", cloud);
+        cloudBlocks[0] = cloud;
+
+        CloudBlock cloudRed = new CloudBlock(CloudBlock.CloudType.RED_CLOUD);
+        cloudRed.setRegistryName(BicBiomeCraft.MODID, "cloud_red");
+        registry.register(cloudRed);
+        REGISTRY.put("bicbiome:cloud_red", cloudRed);
+        cloudBlocks[1] = cloudRed;
+
+        CloudBlock cloudPendulum = new CloudBlock(CloudBlock.CloudType.PENDULUM_CLOUD);
+        cloudPendulum.setRegistryName(BicBiomeCraft.MODID, "cloud_pendulum");
+        registry.register(cloudPendulum);
+        REGISTRY.put("bicbiome:cloud_pendulum", cloudPendulum);
+        cloudBlocks[2] = cloudPendulum;
     }
 
     // -------------------------------------------------------------------------

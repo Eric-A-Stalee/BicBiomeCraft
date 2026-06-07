@@ -116,4 +116,5 @@ public class ModEntities {
 
         System.out.println("[BicBiomeCraft] Entity registration complete: 8 entity types.");
     }
+
 }

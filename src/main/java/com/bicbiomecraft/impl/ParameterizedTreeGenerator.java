@@ -562,7 +562,8 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
             int y = pos.getY();
             int z = pos.getZ();
 
-            int height = rand.nextInt(3) + this.baseHeight;
+            // V7.0: 10 + random.nextInt(90) = 10-99 blocks tall
+            int height = this.baseHeight + rand.nextInt(Math.max(1, this.baseHeight * 9));
 
             int[][] footprint = {{x, z}, {x + 1, z}, {x, z + 1}, {x + 1, z + 1}};
 

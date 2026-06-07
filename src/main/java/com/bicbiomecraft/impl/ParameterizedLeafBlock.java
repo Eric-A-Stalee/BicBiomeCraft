@@ -184,9 +184,48 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
     }
 
     // -------------------------------------------------------------------------
-    // Drop behaviour -- in 1.14.4, drops are handled by loot tables.
-    // TODO: Create loot table JSON for leaf drops (sapling + rare apple).
+    // Drop behaviour
+    //
+    // Original V7.0 logic (from BlockTungLeaf.java decompile):
+    //   - 20% chance to drop anything (random.nextInt(5) == 0)
+    //   - Of those drops: 10% chance it's a huge sapling (random.nextInt(10) == 0)
+    //   - Otherwise: drops the normal sapling
+    //
+    // In 1.14.4, getDrops() is the correct hook for block drops.
     // -------------------------------------------------------------------------
+
+    @Override
+    public java.util.List<ItemStack> getDrops(BlockState state,
+            net.minecraft.world.storage.loot.LootContext.Builder builder) {
+        java.util.List<ItemStack> drops = new java.util.ArrayList<ItemStack>();
+
+        // Use the loot context's random source
+        Random rand = builder.getWorld().getRandom();
+
+        // Original V7.0: 20% chance to drop a sapling
+        if (rand.nextInt(5) == 0) {
+            // Find the normal sapling for this tree family
+            Block sapling = null;
+            if (tree.saplingId() != null) {
+                sapling = ModBlocks.get(tree.saplingId());
+            }
+
+            // 10% of sapling drops are huge variant (matches V7.0 exactly)
+            if (tree.hugeSaplingId() != null && rand.nextInt(10) == 0) {
+                Block hugeSapling = ModBlocks.get(tree.hugeSaplingId());
+                if (hugeSapling != null) {
+                    drops.add(new ItemStack(hugeSapling));
+                    return drops;
+                }
+            }
+
+            if (sapling != null) {
+                drops.add(new ItemStack(sapling));
+            }
+        }
+
+        return drops;
+    }
 
     // -------------------------------------------------------------------------
     // Visual -- drip particles (1.13.2: animateTick replaces randomDisplayTick)

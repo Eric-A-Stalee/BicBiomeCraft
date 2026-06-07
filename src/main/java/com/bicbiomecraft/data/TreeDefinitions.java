@@ -230,6 +230,35 @@ public final class TreeDefinitions {
         5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xCC3300, "oak"
     );
 
+    // === Tinted huge tree variants (blue/green/orange/red) ===
+    public static final TreeDefinition BLUE_HUGE = new TreeDefinition(
+        "bicbiome:blue_huge_tree", "Huge Blue Tree",
+        new String[]{"Tinted huge -- zone-added variant"},
+        "bicbiome:blue_log", "bicbiome:blue_leaf", "bicbiome:blue_sapling", "bicbiome:huge_blue_sapling",
+        10, 20, 3, TreeShape.HUGE, true, 0.4f, 0x4488FF, "oak"
+    );
+
+    public static final TreeDefinition GREEN_HUGE = new TreeDefinition(
+        "bicbiome:green_huge_tree", "Huge Green Tree",
+        new String[]{"Tinted huge -- zone-added variant"},
+        "bicbiome:green_log", "bicbiome:green_leaf", "bicbiome:green_sapling", "bicbiome:huge_green_sapling",
+        10, 20, 3, TreeShape.HUGE, true, 0.4f, 0x66CC00, "oak"
+    );
+
+    public static final TreeDefinition ORANGE_HUGE = new TreeDefinition(
+        "bicbiome:orange_huge_tree", "Huge Orange Tree",
+        new String[]{"Tinted huge -- zone-added variant"},
+        "bicbiome:orange_log", "bicbiome:orange_leaf", "bicbiome:orange_sapling", "bicbiome:huge_orange_sapling",
+        10, 20, 3, TreeShape.HUGE, true, 0.4f, 0xFF8800, "oak"
+    );
+
+    public static final TreeDefinition RED_HUGE = new TreeDefinition(
+        "bicbiome:red_huge_tree", "Huge Red Tree",
+        new String[]{"Tinted huge -- zone-added variant"},
+        "bicbiome:red_log", "bicbiome:red_leaf", "bicbiome:red_sapling", "bicbiome:huge_red_sapling",
+        10, 20, 3, TreeShape.HUGE, true, 0.4f, 0xCC3300, "oak"
+    );
+
     // === Archetype-specific shape variants ===
     public static final TreeDefinition TUNG_SWAMP = new TreeDefinition(
         "bicbiome:tung_swamp_tree", "Tung Swamp Tree",
@@ -364,6 +393,10 @@ public final class TreeDefinitions {
         all.add(GREEN_OAK);
         all.add(ORANGE_OAK);
         all.add(RED_OAK);
+        all.add(BLUE_HUGE);
+        all.add(GREEN_HUGE);
+        all.add(ORANGE_HUGE);
+        all.add(RED_HUGE);
 
         // Programmatically generated tinted vanilla entries (21 entries)
         for (TreeDefinition tinted : TINTED_VANILLA) {

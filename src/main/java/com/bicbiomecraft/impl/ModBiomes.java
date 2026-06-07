@@ -184,6 +184,15 @@ public class ModBiomes {
             }
         }
 
+        // Populate spawn lists AFTER all registries are frozen.
+        // This runs during FMLCommonSetupEvent (via BicBiomeCraft.commonSetup),
+        // not during RegistryEvent.Register<Biome>, so EntityType lookups work.
+        for (Biome biome : ALL_BIOMES) {
+            if (biome instanceof ParameterizedBiome) {
+                ((ParameterizedBiome) biome).populateSpawnLists();
+            }
+        }
+
         System.out.println("[BicBiomeCraft] Added " + ALL_BIOMES.size()
             + " biomes to BiomeManager (IDs " + FIRST_BIOME_ID + "-" + (nextId - 1) + ")");
 

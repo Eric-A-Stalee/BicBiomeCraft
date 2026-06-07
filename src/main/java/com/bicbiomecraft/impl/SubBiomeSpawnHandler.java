@@ -37,24 +37,27 @@ public class SubBiomeSpawnHandler {
         }
 
         net.minecraft.world.IWorld iworld = event.getWorld();
-        if (!(iworld instanceof World)) return;
-        World world = (World) iworld;
         int x = MathHelper.floor(event.getX());
         int z = MathHelper.floor(event.getZ());
 
-        // Only apply zone filtering within our biomes
-        Biome biome = world.getBiome(new net.minecraft.util.math.BlockPos(x, 0, z));
+        // Use BiomeProvider to query biome WITHOUT triggering chunk loading.
+        // world.getBiome() calls getChunkAt() which deadlocks from worker threads.
+        net.minecraft.world.biome.provider.BiomeProvider biomeProvider = ZoneStorage.getCachedBiomeProvider();
+        if (biomeProvider == null) return;
+
+        Biome biome = biomeProvider.getBiome(x, z);
         if (!(biome instanceof ParameterizedBiome)) {
             return;
         }
 
-        // Use ZoneStorage for zone resolution (flood-fill coherent).
-        // getOrAssignZone will flood-fill if not yet stored, guaranteeing coherence.
+        // Use cached seed + BiomeProvider for zone resolution -- thread-safe.
         ParameterizedBiome pb = (ParameterizedBiome) biome;
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
-        ZoneStorage storage = ZoneStorage.get(world);
-        ZoneType zone = storage.getOrAssignZone(world, chunkX, chunkZ, pb.getDefinition().type());
+        ZoneStorage storage = ZoneStorage.get(null);
+        if (storage == null) return;
+        long worldSeed = ZoneStorage.getCachedWorldSeed();
+        ZoneType zone = storage.getOrAssignZone(worldSeed, biomeProvider, chunkX, chunkZ, pb.getDefinition().type());
 
         // Pure CRYSTAL and MUSHROOM zones: deny ALL hostile mob spawns (peaceful)
         if (zone.suppressesHostileMobs() && isHostileMob(event.getEntity())) {
@@ -133,7 +136,11 @@ public class SubBiomeSpawnHandler {
         int x = MathHelper.floor(event.getEntity().posX);
         int z = MathHelper.floor(event.getEntity().posZ);
 
-        Biome biome = event.getWorld().getBiome(new net.minecraft.util.math.BlockPos(x, 0, z));
+        // Use BiomeProvider to query biome WITHOUT triggering chunk loading.
+        net.minecraft.world.biome.provider.BiomeProvider biomeProvider = ZoneStorage.getCachedBiomeProvider();
+        if (biomeProvider == null) return;
+
+        Biome biome = biomeProvider.getBiome(x, z);
         if (!(biome instanceof ParameterizedBiome)) {
             return;
         }
@@ -145,8 +152,10 @@ public class SubBiomeSpawnHandler {
 
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
-        ZoneStorage storage = ZoneStorage.get(event.getWorld());
-        ZoneType zone = storage.getOrAssignZone(event.getWorld(), chunkX, chunkZ, pb.getDefinition().type());
+        ZoneStorage storage = ZoneStorage.get(null);
+        if (storage == null) return;
+        long worldSeed = ZoneStorage.getCachedWorldSeed();
+        ZoneType zone = storage.getOrAssignZone(worldSeed, biomeProvider, chunkX, chunkZ, pb.getDefinition().type());
 
         if (!zone.spawnsMooshrooms()) {
             event.setCanceled(true);

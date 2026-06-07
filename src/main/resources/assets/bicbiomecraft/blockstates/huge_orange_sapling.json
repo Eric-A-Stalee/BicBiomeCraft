@@ -1,0 +1,6 @@
+{
+    "variants": {
+        "ready=false": { "model": "bicbiomecraft:huge_orange_sapling" },
+        "ready=true": { "model": "bicbiomecraft:huge_orange_sapling" }
+    }
+}

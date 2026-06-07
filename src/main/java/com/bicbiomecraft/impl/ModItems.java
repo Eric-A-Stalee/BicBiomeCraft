@@ -82,6 +82,46 @@ public class ModItems {
                 }
             }
         }
+        // Huge sapling blocks
+        if (ModBlocks.hugeSaplingBlocks != null) {
+            for (Block block : ModBlocks.hugeSaplingBlocks) {
+                if (block != null) {
+                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
+                    itemBlock.setRegistryName(block.getRegistryName());
+                    registry.register(itemBlock);
+                }
+            }
+        }
+        // Plant blocks (yamariki, hamuraika, sajamila, reyuki)
+        if (ModBlocks.plantBlocks != null) {
+            for (Block block : ModBlocks.plantBlocks) {
+                if (block != null) {
+                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
+                    itemBlock.setRegistryName(block.getRegistryName());
+                    registry.register(itemBlock);
+                }
+            }
+        }
+        // Moss blocks
+        if (ModBlocks.mossBlocks != null) {
+            for (Block block : ModBlocks.mossBlocks) {
+                if (block != null) {
+                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
+                    itemBlock.setRegistryName(block.getRegistryName());
+                    registry.register(itemBlock);
+                }
+            }
+        }
+        // Cloud blocks
+        if (ModBlocks.cloudBlocks != null) {
+            for (Block block : ModBlocks.cloudBlocks) {
+                if (block != null) {
+                    BlockItem itemBlock = new BlockItem(block, new net.minecraft.item.Item.Properties());
+                    itemBlock.setRegistryName(block.getRegistryName());
+                    registry.register(itemBlock);
+                }
+            }
+        }
     }
 
     // -------------------------------------------------------------------------

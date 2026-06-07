@@ -57,10 +57,12 @@ public enum BiomeType {
                     new TreeTypeWeight[] { new TreeTypeWeight("oak", 1.0) }),
     ALL_TREES      ("warm",   3,  5, "bicbiome:tung_jungle_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_JUNGLE,   ZoneWeightTables.ALL_TREES,
                     new TreeTypeWeight[] {
-                        new TreeTypeWeight("oak", 0.25),
-                        new TreeTypeWeight("birch", 0.25),
-                        new TreeTypeWeight("spruce", 0.25),
-                        new TreeTypeWeight("acacia", 0.25)
+                        new TreeTypeWeight("big_oak", 0.14),
+                        new TreeTypeWeight("swamp", 0.14),
+                        new TreeTypeWeight("oak", 0.18),
+                        new TreeTypeWeight("birch", 0.18),
+                        new TreeTypeWeight("spruce", 0.18),
+                        new TreeTypeWeight("acacia", 0.18)
                     }),
     WINTER         ("icy",    8,  0, "bicbiome:tung_tree",          TerrainProfile.SURFACE, TerrainProfile.HILLS_MODERATE, ZoneWeightTables.WINTER,
                     new TreeTypeWeight[] { new TreeTypeWeight("spruce", 0.67), new TreeTypeWeight("oak", 0.33) });

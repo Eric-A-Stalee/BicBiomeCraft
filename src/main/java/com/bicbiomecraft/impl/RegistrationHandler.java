@@ -55,7 +55,8 @@ public class RegistrationHandler {
     @SubscribeEvent
     public void registerModels(ModelRegistryEvent event) {
         if (FMLEnvironment.dist.isClient()) {
-            ClientProxy.registerTintedModelLoader();
+            // TintedBlockModelLoader is registered early from the mod constructor
+            // (needs modBus access which is only available there).
             ClientProxy.registerModels();
             System.out.println("[BicBiomeCraft] Model registration complete via ModelRegistryEvent.");
         }

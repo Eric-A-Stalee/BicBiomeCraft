@@ -41,6 +41,8 @@ public class EntityTungBoss extends MonsterEntity {
     public EntityTungBoss(EntityType<? extends MonsterEntity> type, World world) {
         super(type, world);
         // isImmuneToFire is now set in EntityType.Builder
+        this.goalSelector.addGoal(7, new LookAtGoal(this, PlayerEntity.class, 64.0F));
+        this.goalSelector.addGoal(8, new LookRandomlyGoal(this));
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal(this, PlayerEntity.class, true));
     }
 
@@ -84,6 +86,11 @@ public class EntityTungBoss extends MonsterEntity {
 
         LivingEntity target = this.getAttackTarget();
         if (target == null) target = this.world.getClosestPlayer(this.posX, this.posY, this.posZ, 64.0D, null);
+
+        // Face the target so the head/body rotates toward the player
+        if (target != null) {
+            this.getLookController().setLookPositionWithEntity(target, 30.0F, 30.0F);
+        }
 
         if (attackCooldown > 0) { attackCooldown--; setChargeState(false); return; }
 

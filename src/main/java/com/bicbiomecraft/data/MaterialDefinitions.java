@@ -28,7 +28,8 @@ public final class MaterialDefinitions {
         5,      // enchantability (tool)
         new MaterialDefinition.ArmorStats(200, 2, 3, 3, 2, 9),
         0xCC9900,  // color (golden brown)
-        new MaterialDefinition.OreGeneration(true, false, false, 0, 64, 8, 30),
+        // V7.0: 30 veins, veinSize 5, maxY 58 (most common ore, largest veins)
+        new MaterialDefinition.OreGeneration(true, false, false, 0, 58, 5, 30),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );
@@ -46,7 +47,8 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(300, 3, 5, 4, 2, 5),
         0x33CCFF,  // color (cyan crystal)
-        new MaterialDefinition.OreGeneration(true, false, false, 0, 64, 8, 30),
+        // V7.0: 30 veins, veinSize 4, maxY 50
+        new MaterialDefinition.OreGeneration(true, false, false, 0, 50, 4, 30),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );
@@ -64,7 +66,8 @@ public final class MaterialDefinitions {
         7,      // enchantability
         new MaterialDefinition.ArmorStats(800, 6, 10, 4, 4, 4),
         0xFF6600,  // color (fiery orange)
-        new MaterialDefinition.OreGeneration(true, false, false, 0, 64, 8, 30),
+        // V7.0: 30 veins, veinSize 3, maxY 40
+        new MaterialDefinition.OreGeneration(true, false, false, 0, 40, 3, 30),
         SpecialEffect.FIRE,
         SpecialEffect.NONE
     );
@@ -82,7 +85,8 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(400, 3, 7, 6, 2, 5),
         0x9933FF,  // color (purple)
-        new MaterialDefinition.OreGeneration(true, false, false, 0, 64, 8, 30),
+        // V7.0: 30 veins, veinSize 3, maxY 45
+        new MaterialDefinition.OreGeneration(true, false, false, 0, 45, 3, 30),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );
@@ -100,7 +104,8 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(700, 4, 9, 9, 4, 8),
         0x00CC66,  // color (green)
-        new MaterialDefinition.OreGeneration(true, false, true, 0, 64, 8, 30),
+        // V7.0: 15 veins, veinSize 3, maxY 30, biome-gated (Death/Nether zones only)
+        new MaterialDefinition.OreGeneration(true, false, true, 0, 30, 3, 15),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );
@@ -118,7 +123,8 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(750, 4, 9, 8, 4, 6),
         0x660000,  // color (dark red)
-        new MaterialDefinition.OreGeneration(true, false, true, 0, 64, 8, 30),
+        // V7.0: 20 veins, veinSize 4, maxY 100, biome-gated (Death/Nether zones only)
+        new MaterialDefinition.OreGeneration(true, false, true, 0, 100, 4, 20),
         SpecialEffect.WITHER,
         SpecialEffect.NONE
     );
@@ -136,7 +142,8 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(700, 6, 9, 7, 4, 6),
         0xFFCC00,  // color (gold)
-        new MaterialDefinition.OreGeneration(true, false, true, 0, 64, 8, 30),
+        // V7.0: 25 veins, veinSize 4, maxY 150, biome-gated (Death/Nether zones only)
+        new MaterialDefinition.OreGeneration(true, false, true, 0, 150, 4, 25),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );
@@ -156,7 +163,8 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(1000, 4, 7, 5, 4, 7),
         0x00FFFF,  // color (cyan/tung blue)
-        new MaterialDefinition.OreGeneration(true, false, false, 0, 64, 8, 30),
+        // V7.0: 30 veins, veinSize 3, maxY 35 (rarest depth, smallest veins)
+        new MaterialDefinition.OreGeneration(true, false, false, 0, 35, 3, 30),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );

@@ -47,6 +47,13 @@ public class BicBiomeCraft {
 
         // Register the event-driven registration handler for blocks, items, biomes
         modBus.register(new RegistrationHandler());
+
+        // Must register tinted model loader early so it receives ModelBakeEvent
+        // during initial resource loading. FMLJavaModLoadingContext is only available
+        // in the mod constructor, not during event handling on other threads.
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+            ClientProxy.registerTintedModelLoader(modBus);
+        }
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
@@ -67,7 +74,6 @@ public class BicBiomeCraft {
         // BiomeManager.addBiome and BiomeDictionary.addTypes happen here
         // after biomes are registered.
         ModBiomes.registerAll();
-        // ModEntities registration is now event-driven via RegistrationHandler
         ModRecipes.registerAll();
         ModDictionaries.registerOreDictionary();
 

@@ -17,17 +17,30 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.entity.EntityClassification;
 import net.minecraft.entity.EntityType;
 import net.minecraft.block.Blocks;
+import net.minecraft.world.IWorld;
 import net.minecraft.world.World;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.SharedSeedRandom;
 import net.minecraft.world.biome.Biome;
+import net.minecraft.world.chunk.IChunk;
+import net.minecraft.world.gen.ChunkGenerator;
+import net.minecraft.world.gen.GenerationSettings;
+import net.minecraft.world.gen.GenerationStage;
+import net.minecraft.world.gen.Heightmap;
 import net.minecraft.world.gen.feature.BigBrownMushroomFeature;
+import net.minecraft.world.gen.feature.BigMushroomFeatureConfig;
+import net.minecraft.world.gen.feature.BigRedMushroomFeature;
 import net.minecraft.world.gen.feature.Feature;
 import net.minecraft.world.gen.feature.IFeatureConfig;
 import net.minecraft.world.gen.feature.NoFeatureConfig;
+import net.minecraft.world.gen.feature.SphereReplaceConfig;
 import net.minecraft.world.gen.feature.structure.VillageConfig;
+import net.minecraft.world.gen.surfacebuilders.SurfaceBuilder;
+import net.minecraft.world.gen.surfacebuilders.SurfaceBuilderConfig;
 
 import java.util.HashMap;
 import java.util.List;
@@ -76,6 +89,11 @@ public class ParameterizedBiome extends Biome {
     private static final ChromaticColorProvider CHROMATIC_PROVIDER = new ChromaticColorProvider(0.007);
     private static int grassDebugCounter = 0;
 
+    // NOTE: cachedServerWorld was removed in the 1.14.4 deadlock fix.
+    // buildSurface() and decorate() now use ZoneStorage.getCachedBiomeProvider()
+    // and ZoneStorage.getCachedWorldSeed() which are set during WorldEvent.Load
+    // and are safe to read from worker threads.
+
     // =========================================================================
     // Cached zone block references (resolved lazily on first use)
     // =========================================================================
@@ -93,6 +111,17 @@ public class ParameterizedBiome extends Biome {
     private static Block cachedPackedIce;
     private static Block cachedGlowstone;
     private static boolean zoneBlocksCached = false;
+
+    // Cached SurfaceBuilderConfig objects for each zone surface type (resolved lazily)
+    private static SurfaceBuilderConfig netherSurfaceConfig;
+    private static SurfaceBuilderConfig glassSurfaceConfig;
+    private static SurfaceBuilderConfig crystalSurfaceConfig;
+    private static SurfaceBuilderConfig mushroomSurfaceConfig;
+    private static SurfaceBuilderConfig tungSurfaceConfig;
+    /** Per-biome native surface config — cached per-instance for biomes with custom surfaces
+     *  (wasteland, desert mountain) that should keep identity in tung zones. */
+    private SurfaceBuilderConfig nativeSurfaceConfig;
+    private boolean nativeSurfaceConfigResolved = false;
 
     /**
      * Build a BiomeBuilder for the 1.13.2 Biome constructor.
@@ -177,22 +206,13 @@ public class ParameterizedBiome extends Biome {
             // if (filler != null) this.fillerBlock = filler.getDefaultState();
         }
 
-        // Decoration from definition
-        // TODO 1.13.2: this.decorator.treesPerChunk      = definition.treesPerChunk();
-        // TODO 1.13.2: this.decorator.flowersPerChunk     = definition.flowersPerChunk();
-        // TODO 1.13.2: this.decorator.grassPerChunk       = definition.grassPerChunk();
-        // TODO 1.13.2: this.decorator.deadBushPerChunk    = definition.deadBushPerChunk();
-        // TODO 1.13.2: this.decorator.mushroomsPerChunk   = definition.mushroomsPerChunk();
-        // TODO 1.13.2: this.decorator.reedsPerChunk       = definition.reedsPerChunk();
-        // TODO 1.13.2: this.decorator.clayPerChunk        = definition.clayPerChunk();
-        // TODO 1.13.2: this.decorator.waterlilyPerChunk   = definition.waterLilyPerChunk();
-        // TODO 1.13.2: this.decorator.cactiPerChunk       = definition.cactiPerChunk();
+        // Vegetation rates are now applied in decorate() via generateVegetation(),
+        // which reads directly from BiomeDefinition fields. No decorator fields needed.
 
-        // Spawn list registration from BiomeDefinition data.
-        // In 1.14.4, SpawnListEntry uses EntityType<?> and addSpawn(EntityClassification, SpawnListEntry).
-        addSpawnEntries(definition.monsterSpawns(), EntityClassification.MONSTER);
-        addSpawnEntries(definition.creatureSpawns(), EntityClassification.CREATURE);
-        addSpawnEntries(definition.waterCreatureSpawns(), EntityClassification.WATER_CREATURE);
+        // Spawn list population is DEFERRED to populateSpawnLists(), called from
+        // ModBiomes.registerAll() during FMLCommonSetupEvent — after ALL registries
+        // are frozen and entity types are available. Vanilla defaults are preserved;
+        // our entries are added on top.
 
         // -----------------------------------------------------------------
         // Structure registration (1.14.4 per-biome approach)
@@ -253,85 +273,149 @@ public class ParameterizedBiome extends Biome {
     }
 
     // =========================================================================
-    // Zone-driven terrain generation
+    // Zone-driven terrain generation (surface replacement)
     // =========================================================================
 
     /**
-     * Override genTerrainBlocks to provide per-position surface blocks based on zone type.
+     * Override buildSurface to provide per-position surface blocks based on zone type.
+     *
+     * In 1.14.4, buildSurface() replaces the 1.12.2 genTerrainBlocks() method.
+     * Instead of swapping topBlock/fillerBlock fields, we pass a zone-appropriate
+     * SurfaceBuilderConfig to the DefaultSurfaceBuilder.
      *
      * For pure zones: uniform surface — netherrack, glass, quartz, mycelium, or tung grass.
      * For hybrid zones: fine per-position noise mixes tung grass with the exotic surface
      * at the zone's secondaryMixRate() (~30-40%).
+     *
+     * buildSurface() does not receive a World reference directly. We use a cached
+     * static World reference (set by decorate()) for ZoneStorage-backed flood-fill
+     * zone resolution, falling back to Voronoi only if the world is not yet available
+     * (first few chunks before decoration fires).
      */
-    // TODO: In 1.13.2, genTerrainBlocks() is replaced by buildSurface().
-    // The zone-driven surface block replacement needs to be reimplemented
-    // using the new buildSurface API that takes IChunk instead of ChunkPrimer
-    // and has different parameters. For now, zone surface replacement is disabled.
-    // @Override
-    public void genTerrainBlocks_DISABLED(World world, Random random, net.minecraft.world.chunk.IChunk chunk,
-                                  int x, int z, double noise) {
+    @Override
+    public void buildSurface(Random random, IChunk chunk, int x, int z, int startHeight,
+                             double noise, BlockState defaultBlock, BlockState defaultFluid,
+                             int seaLevel, long seed) {
         if (!zoneVariationEnabled) {
+            // Non-zone biomes: use default surface builder with definition's surface blocks.
+            // For DEATH/NETHER-scheme biomes, buildProperties() already configured the
+            // surface builder, but we need to apply any definition-specified blocks.
+            Block top = resolveBlock(definition.surfaceBlockA());
+            Block filler = resolveBlock(definition.surfaceBlockB());
+            if (top != null && filler != null) {
+                SurfaceBuilderConfig fixedConfig = new SurfaceBuilderConfig(
+                    top.getDefaultState(), filler.getDefaultState(), Blocks.GRAVEL.getDefaultState());
+                SurfaceBuilder.DEFAULT.buildSurface(random, chunk, this, x, z, startHeight,
+                    noise, defaultBlock, defaultFluid, seaLevel, seed, fixedConfig);
+            } else {
+                super.buildSurface(random, chunk, x, z, startHeight, noise, defaultBlock,
+                    defaultFluid, seaLevel, seed);
+            }
             return;
         }
 
         ensureZoneBlocksCached();
 
-        // Determine which zone this chunk belongs to via flood-fill storage.
-        // Convert block coordinates to chunk coordinates for the storage lookup.
         BiomeType archetype = definition.type();
-        long seed = world.getSeed();
+
+        // Resolve zone using ZoneStorage (flood-fill) with the cached singleton
+        // and BiomeProvider. Both are set during WorldEvent.Load and are safe to
+        // read from worker threads (no synchronization, no chunk loading).
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
-        ZoneStorage storage = ZoneStorage.get(world);
-        ZoneType chunkZone = storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
-        if (chunkZone == null) {
-            System.err.println("[BicBiomeCraft] WARNING: null zone at chunk " + chunkX + "," + chunkZ);
-        }
+        ZoneType effectiveZone;
 
-        // Blend: use Voronoi to detect transition strips, but validate the
-        // secondary zone against ZoneStorage so we never bleed in a zone that
-        // flood-fill says doesn't exist nearby.
-        ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(seed, x, z, archetype);
+        ZoneStorage storage = ZoneStorage.getServerInstance();
+        net.minecraft.world.biome.provider.BiomeProvider biomeProvider = ZoneStorage.getCachedBiomeProvider();
+        long worldSeed = (seed != 0) ? seed : ZoneStorage.getCachedWorldSeed();
 
-        // TODO 1.13.2: topBlock/fillerBlock removed. Surface replacement disabled.
-        // Save original surface blocks
-        // net.minecraft.block.BlockState originalTop = this.topBlock;
-        // net.minecraft.block.BlockState originalFiller = this.fillerBlock;
+        if (storage != null && biomeProvider != null) {
+            // Full flood-fill resolution with blend support.
+            // Uses seed + BiomeProvider -- NO World reference, NO chunk loading.
+            ZoneType chunkZone = storage.getOrAssignZone(worldSeed, biomeProvider, chunkX, chunkZ, archetype);
 
-        // Determine surface blocks using the flood-fill stored zone as primary.
-        // Only apply blend if the Voronoi-detected secondary zone actually exists
-        // in a neighboring chunk's ZoneStorage (otherwise flood-fill unified the
-        // region and the Voronoi boundary is a phantom).
-        if (blend.isBlending() && blend.secondary() != null && blend.secondary() != chunkZone
-                && neighborHasZone(storage, chunkX, chunkZ, blend.secondary())
-                && chunkZone.isBlendCompatibleWith(blend.secondary())) {
-            double roll = ZoneResolver.sampleBlendNoise(seed, x, z);
-            if (roll < blend.blendRatio()) {
-                fillBlocksForPosition(blockBuffer, blend.secondary(), seed, x, z);
+            ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, x, z, archetype);
+            if (blend.isBlending() && blend.secondary() != null && blend.secondary() != chunkZone
+                    && neighborHasZone(storage, chunkX, chunkZ, blend.secondary())
+                    && chunkZone.isBlendCompatibleWith(blend.secondary())) {
+                double roll = ZoneResolver.sampleBlendNoise(worldSeed, x, z);
+                effectiveZone = (roll < blend.blendRatio()) ? blend.secondary() : chunkZone;
             } else {
-                fillBlocksForPosition(blockBuffer, chunkZone, seed, x, z);
+                effectiveZone = chunkZone;
             }
         } else {
-            fillBlocksForPosition(blockBuffer, chunkZone, seed, x, z);
-        }
-        // Substitute the biome's native surface when the zone uses tung_grass.
-        // This preserves biome identity — wasteland keeps wland_block, desert
-        // mountain keeps desert_block — while exotic zones still override.
-        ensureNativeSurface();
-        if (blockBuffer[0] == cachedTungGrass && nativeSurfaceTop != null) {
-            blockBuffer[0] = nativeSurfaceTop;
-        }
-        if (blockBuffer[1] == cachedTungDirt && nativeSurfaceFiller != null) {
-            blockBuffer[1] = nativeSurfaceFiller;
+            // Fallback: Voronoi-only resolution (before WorldEvent.Load has fired)
+            ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, x, z, archetype);
+            ZoneType primaryZone = blend.primary();
+            if (blend.isBlending() && blend.secondary() != null
+                    && primaryZone.isBlendCompatibleWith(blend.secondary())) {
+                double roll = ZoneResolver.sampleBlendNoise(worldSeed, x, z);
+                effectiveZone = (roll < blend.blendRatio()) ? blend.secondary() : primaryZone;
+            } else {
+                effectiveZone = primaryZone;
+            }
         }
 
-        // TODO 1.13.2: topBlock/fillerBlock removed. Zone surface replacement needs
-        // to be reimplemented via custom ISurfaceBuilder that reads zone data.
-        // this.topBlock = blockBuffer[0].getDefaultState();
-        // this.fillerBlock = blockBuffer[1].getDefaultState();
-        // this.generateBiomeTerrain(world, random, chunk, x, z, noise);
-        // this.topBlock = originalTop;
-        // this.fillerBlock = originalFiller;
+        // For hybrid zones, fine-scale mix noise chooses primary or secondary surface
+        // per column, creating a patchy mix of exotic and tung blocks.
+        SurfaceBuilderConfig config = getSurfaceConfigForZone(effectiveZone, seed, x, z);
+
+        if (config == null) {
+            System.err.println("[BIC-ERR] NULL config for zone " + effectiveZone + " at " + x + "," + z);
+            super.buildSurface(random, chunk, x, z, startHeight, noise, defaultBlock, defaultFluid, seaLevel, seed);
+            return;
+        }
+        SurfaceBuilder.DEFAULT.buildSurface(random, chunk, this, x, z, startHeight,
+            noise, defaultBlock, defaultFluid, seaLevel, seed, config);
+    }
+
+    /**
+     * Returns the SurfaceBuilderConfig appropriate for the given zone at this position.
+     * For hybrid zones, uses fine-scale mix noise to choose between exotic and tung surfaces.
+     * For biomes with native custom surfaces (wasteland, desert mountain), substitutes the
+     * native surface when the zone would use tung_grass.
+     */
+    private SurfaceBuilderConfig getSurfaceConfigForZone(ZoneType zone, long worldSeed, int x, int z) {
+        if (zone.isHybrid()) {
+            double mixValue = ZoneResolver.sampleMixNoise(worldSeed, x, z);
+            if (mixValue < zone.secondaryMixRate()) {
+                // This position gets the exotic surface
+                return getConfigForPureZone(zone.pureVariant());
+            } else {
+                // This position gets tung/native surface
+                return getTungOrNativeConfig();
+            }
+        }
+        // Pure zone or cosmetic zone
+        SurfaceBuilderConfig pureConfig = getConfigForPureZone(zone);
+        // If the pure zone uses tung surface, substitute native blocks if available
+        if (pureConfig == tungSurfaceConfig) {
+            return getTungOrNativeConfig();
+        }
+        return pureConfig;
+    }
+
+    /**
+     * Returns the surface config for a pure (non-hybrid) zone type.
+     */
+    private static SurfaceBuilderConfig getConfigForPureZone(ZoneType zone) {
+        switch (zone) {
+            case NETHER:  return netherSurfaceConfig;
+            case GLASS:   return glassSurfaceConfig;
+            case CRYSTAL: return crystalSurfaceConfig;
+            case MUSHROOM: return mushroomSurfaceConfig;
+            default:      return tungSurfaceConfig;
+        }
+    }
+
+    /**
+     * Returns the tung surface config, or the biome's native surface config if
+     * the definition specifies custom surface blocks (e.g., wasteland_block).
+     * This preserves biome identity in tung zones.
+     */
+    private SurfaceBuilderConfig getTungOrNativeConfig() {
+        SurfaceBuilderConfig nativeConfig = ensureNativeSurfaceConfig();
+        return nativeConfig != null ? nativeConfig : tungSurfaceConfig;
     }
 
     /**
@@ -377,9 +461,15 @@ public class ParameterizedBiome extends Biome {
      */
     private static Block resolveBlock(String id) {
         if (id == null) return null;
-        // Block.getBlockFromName removed in 1.13.2 -- use registry
+        // Try mod registry first (handles bicbiome: → bicbiomecraft: remapping)
+        Block modBlock = ModBlocks.get(id);
+        if (modBlock != null) return modBlock;
+        // Try Forge registry for vanilla blocks
         net.minecraft.util.ResourceLocation rl = new net.minecraft.util.ResourceLocation(id);
-        return net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(rl);
+        Block block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(rl);
+        // ForgeRegistries returns AIR for unknown IDs — treat as not found
+        if (block == null || block == Blocks.AIR) return null;
+        return block;
     }
 
     private static void ensureZoneBlocksCached() {
@@ -402,6 +492,21 @@ public class ParameterizedBiome extends Biome {
         cachedTungGrass = tungGrass != null ? tungGrass : Blocks.GRASS_BLOCK;
         cachedTungDirt = tungDirt != null ? tungDirt : Blocks.DIRT;
 
+        // Build SurfaceBuilderConfig objects for each zone surface type.
+        // SurfaceBuilderConfig(top, under, underwater) — underwater uses gravel
+        // to match vanilla behavior for riverbeds/ocean floors.
+        BlockState gravelState = Blocks.GRAVEL.getDefaultState();
+        netherSurfaceConfig = new SurfaceBuilderConfig(
+            cachedNetherrack.getDefaultState(), cachedSoulSand.getDefaultState(), gravelState);
+        glassSurfaceConfig = new SurfaceBuilderConfig(
+            cachedGlass.getDefaultState(), cachedIce.getDefaultState(), gravelState);
+        crystalSurfaceConfig = new SurfaceBuilderConfig(
+            cachedQuartzBlock.getDefaultState(), cachedQuartzFiller.getDefaultState(), gravelState);
+        mushroomSurfaceConfig = new SurfaceBuilderConfig(
+            cachedMycelium.getDefaultState(), cachedDirt.getDefaultState(), gravelState);
+        tungSurfaceConfig = new SurfaceBuilderConfig(
+            cachedTungGrass.getDefaultState(), cachedTungDirt.getDefaultState(), gravelState);
+
         zoneBlocksCached = true;
     }
 
@@ -411,13 +516,34 @@ public class ParameterizedBiome extends Biome {
         ensureZoneBlocksCached();
         Block top = resolveBlock(definition.surfaceBlockA());
         Block filler = resolveBlock(definition.surfaceBlockB());
-        // Only store if different from the generic tung_grass/tung_dirt defaults
-        if (top != null && top != cachedTungGrass) {
+        // Only store if it's a real block (not null, not air) different from tung defaults.
+        // ForgeRegistries returns air for unknown IDs instead of null.
+        if (top != null && top != Blocks.AIR && top != cachedTungGrass) {
             nativeSurfaceTop = top;
         }
-        if (filler != null && filler != cachedTungDirt) {
+        if (filler != null && filler != Blocks.AIR && filler != cachedTungDirt) {
             nativeSurfaceFiller = filler;
         }
+    }
+
+    /**
+     * Resolves the native surface config for this biome. If the biome definition
+     * specifies custom surface blocks (e.g., wasteland_block, desert_block), builds
+     * a SurfaceBuilderConfig using those blocks. Returns null if the biome uses
+     * standard tung_grass/tung_dirt (so the generic tungSurfaceConfig can be used).
+     */
+    private SurfaceBuilderConfig ensureNativeSurfaceConfig() {
+        if (nativeSurfaceConfigResolved) return nativeSurfaceConfig;
+        nativeSurfaceConfigResolved = true;
+        ensureNativeSurface();
+        if (nativeSurfaceTop != null || nativeSurfaceFiller != null) {
+            BlockState top = nativeSurfaceTop != null
+                ? nativeSurfaceTop.getDefaultState() : cachedTungGrass.getDefaultState();
+            BlockState under = nativeSurfaceFiller != null
+                ? nativeSurfaceFiller.getDefaultState() : cachedTungDirt.getDefaultState();
+            nativeSurfaceConfig = new SurfaceBuilderConfig(top, under, Blocks.GRAVEL.getDefaultState());
+        }
+        return nativeSurfaceConfig;
     }
 
     // =========================================================================
@@ -604,28 +730,6 @@ public class ParameterizedBiome extends Biome {
     }
 
     /**
-     * Extracts the color family from the definition's treeGeneratorId.
-     * Returns null if treeGeneratorId is not set, or the family name
-     * ("nether", "glass", "purple", "white", "yellow", "tung").
-     */
-    private String getDefinitionTreeFamily() {
-        String treeGenId = definition.treeGeneratorId();
-        if (treeGenId == null) return null;
-        String stripped = treeGenId.replace("bicbiome:", "");
-        if (stripped.startsWith("nether_")) return "nether";
-        if (stripped.startsWith("glass_"))  return "glass";
-        if (stripped.startsWith("purple_")) return "purple";
-        if (stripped.startsWith("white_"))  return "white";
-        if (stripped.startsWith("yellow_")) return "yellow";
-        if (stripped.startsWith("blue_"))   return "blue";
-        if (stripped.startsWith("green_"))  return "green";
-        if (stripped.startsWith("orange_")) return "orange";
-        if (stripped.startsWith("red_"))    return "red";
-        if (stripped.startsWith("tung_"))   return "tung";
-        return null;
-    }
-
-    /**
      * Returns the base tree definition appropriate for this biome's archetype.
      * This controls tree SHAPE and SIZE independent of color.
      */
@@ -645,21 +749,33 @@ public class ParameterizedBiome extends Biome {
     /**
      * Returns the shape template definition for a vanilla tree type.
      * "acacia" -> TUNG_ACACIA (ACACIA shape), "spruce" -> TUNG_SPRUCE (SPRUCE shape),
-     * "birch" -> TUNG_BIRCH (taller NORMAL), "oak" -> null (use archetype base).
+     * "birch" -> TUNG_BIRCH (taller NORMAL), "swamp" -> TUNG_SWAMP (short with vines),
+     * "big_oak" -> TUNG_HUGE (large canopy), "oak" -> null (use archetype base).
      */
     private static TreeDefinition getShapeForVanillaType(String vanillaType) {
         if ("acacia".equals(vanillaType)) return TreeDefinitions.TUNG_ACACIA;
         if ("spruce".equals(vanillaType)) return TreeDefinitions.TUNG_SPRUCE;
         if ("birch".equals(vanillaType))  return TreeDefinitions.TUNG_BIRCH;
+        if ("swamp".equals(vanillaType))  return TreeDefinitions.TUNG_SWAMP;
+        if ("big_oak".equals(vanillaType)) return TreeDefinitions.TUNG_HUGE;
         return null; // "oak" or unknown: use archetype base shape
     }
 
     /**
-     * Rolls a vanilla tree type from the archetype's treeTypeWeights.
+     * Rolls a vanilla tree type from the definition's or archetype's treeTypeWeights.
+     * Per-definition overrides (when non-null) take precedence over archetype defaults,
+     * allowing individual biomes like BTForest to specify 100% birch while sharing
+     * the FOREST archetype with other definitions.
+     *
      * Returns null if no weights are defined (GEOMETRIC, DEATH).
      */
-    private static String rollVanillaTreeType(BiomeType archetype, Random random) {
-        TreeTypeWeight[] weights = archetype.treeTypeWeights();
+    private String rollVanillaTreeType(BiomeType archetype, Random random) {
+        // Check for per-definition override first
+        TreeTypeWeight[] weights = definition.treeTypeWeights();
+        // Fall back to archetype default
+        if (weights == null) {
+            weights = archetype.treeTypeWeights();
+        }
         if (weights == null || weights.length == 0) return null;
         if (weights.length == 1) return weights[0].type();
 
@@ -692,6 +808,33 @@ public class ParameterizedBiome extends Biome {
     private TreeDefinition getTreeDefinitionForPosition(World world, long worldSeed, int x, int z, Random random) {
         BiomeType archetype = definition.type();
         ZoneType zone = resolveZone(world, worldSeed, x, z, archetype);
+        return getTreeDefinitionForZone(zone, worldSeed, x, z, random);
+    }
+
+    /**
+     * Variant of getTreeDefinitionForPosition that takes a pre-resolved zone.
+     * Used during worldgen decoration to avoid repeated ZoneStorage flood-fill
+     * lookups that can deadlock 1.14.4's multi-threaded chunk generation.
+     */
+    private TreeDefinition getTreeDefinitionForChunkZone(ZoneType zone, long worldSeed, int x, int z, Random random) {
+        return getTreeDefinitionForZone(zone, worldSeed, x, z, random);
+    }
+
+    /**
+     * Core tree definition selection: given a zone, selects the appropriate tree
+     * based on biome archetype, zone type, and position for chromatic color.
+     *
+     * ZONE IS THE AUTHORITY for tree color. Each tree's color family comes from
+     * the zone at its XZ position. The biome definition's treeGeneratorId does NOT
+     * override zone color -- zones exist precisely to create color variation within
+     * a biome. A TUNG_SFOREST biome in a PURPLE zone gets purple trees, not white.
+     *
+     * Only exotic zones (NETHER, GLASS, CRYSTAL, MUSHROOM) use their own fixed tree
+     * family. Cosmetic zones (PURPLE, WHITE, YELLOW, BLUE, GREEN, ORANGE, RED, TUNG)
+     * drive tree color through the zone's treeFamily.
+     */
+    private TreeDefinition getTreeDefinitionForZone(ZoneType zone, long worldSeed, int x, int z, Random random) {
+        BiomeType archetype = definition.type();
 
         // Hybrid zones: 70% archetype-shaped trees, 30% exotic trees
         if (zone.isHybrid()) {
@@ -699,20 +842,22 @@ public class ParameterizedBiome extends Biome {
             if (exoticFamily != null && random.nextInt(10) < 3) {
                 return getTreeDefForFamily(exoticFamily);
             }
-            // Fall through to normal type rolling for the 70% case
+            // Fall through to normal type rolling for the 70% case.
+            // Hybrid zones have treeFamily="tung", so the zone drives the color.
             return getTreeWithTypeRoll(archetype, zone, random, worldSeed, x, z);
         }
 
         String family = zone.treeFamily();
 
         // Pure exotic zones (NETHER, GLASS, CRYSTAL, MUSHROOM):
-        // use the zone's tree family directly
+        // use the zone's tree family directly -- exotic zones always override
         if (zone == ZoneType.NETHER || zone == ZoneType.GLASS
                 || zone == ZoneType.CRYSTAL || zone == ZoneType.MUSHROOM) {
             return getTreeDefForFamily(family);
         }
 
-        // All other zones: roll tree type from archetype weights
+        // All other zones (cosmetic + TUNG): roll tree type from archetype weights,
+        // with the zone driving tree color through its treeFamily.
         return getTreeWithTypeRoll(archetype, zone, random, worldSeed, x, z);
     }
 
@@ -740,18 +885,17 @@ public class ParameterizedBiome extends Biome {
             shapeBase = getArchetypeBaseTree();
         }
 
-        // Determine COLOR blocks based on zone + rolled type
+        // Determine COLOR blocks based on zone + rolled type.
+        // Zone is the authority for tree color -- the biome definition's
+        // treeGeneratorId does NOT override zone color.
         TreeDefinition colorSource;
         if (zone.isTintedZone()) {
             // Tinted zone (BLUE, GREEN, ORANGE, RED): look up tinted variant
             // matching zone color + vanilla type
             colorSource = getTintedTreeDef(family, rolledType);
         } else if ("tung".equals(family)) {
-            // TUNG zone: use definition's tree color preference or chromatic
-            String defFamily = getDefinitionTreeFamily();
-            if (defFamily != null && !"tung".equals(defFamily)) {
-                colorSource = getOakTypeForFamily(defFamily, rolledType);
-            } else if (definition.colorScheme() == ColorScheme.CHROMATIC) {
+            // TUNG zone: use tung tree blocks, or chromatic per-position color
+            if (definition.colorScheme() == ColorScheme.CHROMATIC) {
                 String chromaticFamily = getChromaticTreeFamily(worldSeed, x, z);
                 if (chromaticFamily != null && !"tung".equals(chromaticFamily)) {
                     colorSource = getOakTypeForFamily(chromaticFamily, rolledType);
@@ -805,14 +949,14 @@ public class ParameterizedBiome extends Biome {
     }
 
     /**
-     * Handles tree selection for pure TUNG zones: uses the definition's tree color
-     * preference if set, or chromatic gradient color.
+     * Handles tree selection for pure TUNG zones: uses tung tree blocks,
+     * or chromatic gradient color if the biome has CHROMATIC color scheme.
+     *
+     * The zone (TUNG) is the authority for tree color, not the biome definition's
+     * treeGeneratorId. Chromatic is a special case because it provides per-position
+     * color variation WITHIN the TUNG zone, which is complementary to zones.
      */
     private TreeDefinition handleTungZone(long worldSeed, int x, int z) {
-        String defFamily = getDefinitionTreeFamily();
-        if (defFamily != null && !"tung".equals(defFamily)) {
-            return combineShapeAndColor(getArchetypeBaseTree(), getTreeDefForFamily(defFamily));
-        }
         if (definition.colorScheme() == ColorScheme.CHROMATIC) {
             String chromaticFamily = getChromaticTreeFamily(worldSeed, x, z);
             if (chromaticFamily != null && !"tung".equals(chromaticFamily)) {
@@ -853,73 +997,95 @@ public class ParameterizedBiome extends Biome {
     }
 
     /**
-     * Override decorate to handle tree placement with zone-aware selection,
-     * plus zone-specific fire, crystal, and mushroom decoration.
+     * Override decorate to add zone-specific fire, crystal, and mushroom decoration
+     * during the VEGETAL_DECORATION stage.
      *
-     * After tree placement, zones get their special decoration:
+     * In 1.14.4, decorate() is called once per GenerationStage.Decoration stage.
+     * We hook into VEGETAL_DECORATION to add our zone features after vanilla
+     * vegetation (trees, flowers, etc.) has been placed.
+     *
+     * Also caches the IWorld reference for use by buildSurface(), which needs
+     * ZoneStorage access but doesn't receive a world parameter.
+     *
+     * Zone decoration:
      * - NETHER: 24 fire attempts, NETHER_HYBRID: 4 fire attempts
      * - CRYSTAL: 48 crystal scatter attempts, CRYSTAL_HYBRID: 12 attempts
      * - MUSHROOM: 3 giant mushrooms + 32 scatter, MUSHROOM_HYBRID: 1 giant + 10 scatter
      */
-    // TODO 1.13.2: Biome.decorate() now takes (GenerationStage.Decoration, IChunkGenerator, IWorld, long, SharedSeedRandom, BlockPos).
-    // This zone-aware decoration needs to be reimplemented using the new Feature/Placement system.
-    // For now, stub this as a non-override method called from elsewhere if needed.
-    public void decorateZoneAware(World world, Random random, BlockPos pos) {
+    @Override
+    public void decorate(GenerationStage.Decoration stage,
+                         ChunkGenerator<? extends GenerationSettings> chunkGen,
+                         IWorld iworld, long seed, SharedSeedRandom random, BlockPos pos) {
+        // Let vanilla/Forge features run first
+        super.decorate(stage, chunkGen, iworld, seed, random, pos);
+
+        // --- Ore generation during UNDERGROUND_ORES stage ---
+        // All 8 custom ores placed here, matching V7.0 mod_tungGeneration.
+        // Biome-gated ores (Whlopmore, Crevbura, Penoium) only spawn in
+        // nether-themed zones/biomes, matching the original BiomeGenTungDeath/
+        // BiomeGenTNetherJungle/BiomeGenNetherPillar/BiomeGenNetherTriangle check.
+        if (stage == GenerationStage.Decoration.UNDERGROUND_ORES) {
+            int chunkXOre = pos.getX();
+            int chunkZOre = pos.getZ();
+
+            // Determine if this chunk is in a nether-themed zone for biome-gating.
+            // Non-zone biomes: check if biome IS a death/nether archetype.
+            // Zone biomes: check if the chunk's zone is NETHER or NETHER_HYBRID.
+            boolean isNetherZone = false;
+            if (!zoneVariationEnabled) {
+                // Fixed death/nether biomes always qualify for biome-gated ores
+                isNetherZone = (definition.colorScheme() == ColorScheme.NETHER
+                             || definition.colorScheme() == ColorScheme.DEAD);
+            } else {
+                long oreSeed = ZoneStorage.getCachedWorldSeed();
+                if (oreSeed == 0) oreSeed = seed;
+                net.minecraft.world.biome.provider.BiomeProvider oreBP = ZoneStorage.getCachedBiomeProvider();
+                ZoneStorage oreStorage = ZoneStorage.getServerInstance();
+                if (oreStorage != null && oreBP != null) {
+                    ZoneType chunkZone = oreStorage.getOrAssignZone(oreSeed, oreBP,
+                        (chunkXOre + 8) >> 4, (chunkZOre + 8) >> 4, definition.type());
+                    isNetherZone = (chunkZone == ZoneType.NETHER || chunkZone == ZoneType.NETHER_HYBRID);
+                }
+            }
+
+            ModWorldGen.generateOres(iworld, chunkGen, random, chunkXOre, chunkZOre, isNetherZone);
+            return;
+        }
+
+        // Only add zone decoration during VEGETAL_DECORATION stage
+        if (stage != GenerationStage.Decoration.VEGETAL_DECORATION) {
+            return;
+        }
+
         int chunkX = pos.getX();
         int chunkZ = pos.getZ();
-        long worldSeed = world.getSeed();
+
+        // Use cached seed + BiomeProvider for zone resolution -- NEVER call
+        // iworld.getWorld() which returns the ServerWorld and causes deadlocks
+        // when used for getHeight/getBlockState/setBlockState from worker threads.
+        // All block access goes through iworld (the WorldGenRegion), which is
+        // limited to the current chunk + 1-chunk border and is thread-safe.
+        long worldSeed = ZoneStorage.getCachedWorldSeed();
+        if (worldSeed == 0) worldSeed = seed;
+        net.minecraft.world.biome.provider.BiomeProvider biomeProvider = ZoneStorage.getCachedBiomeProvider();
+        ZoneStorage storage = ZoneStorage.getServerInstance();
+
         BiomeType archetype = definition.type();
 
-        // --- Zone-specific decoration rates ---
-        // Look up the zone at the chunk center to find zone-specific vegetation density.
-        // The original V7.0 had different rates per color variant (e.g., Nether Jungle was
-        // sparse, Tung Jungle was lush). Save the archetype's rates, override with the
-        // zone-specific values, let vanilla/Forge decorate, then restore.
-        // TODO 1.13.2: decorator fields removed -- use per-biome Features instead
-        int savedTrees     = definition.treesPerChunk();
-        int savedGrass     = definition.grassPerChunk();
-        int savedFlowers   = definition.flowersPerChunk();
-        int savedDeadBush  = definition.deadBushPerChunk();
-        int savedMushrooms = definition.mushroomsPerChunk();
-        int savedReeds     = definition.reedsPerChunk();
-        int savedClay      = definition.clayPerChunk();
-        int savedWaterLily = definition.waterLilyPerChunk();
-        int savedCacti     = definition.cactiPerChunk();
-
-        int zoneTrees = savedTrees;
-        if (zoneVariationEnabled) {
-            ZoneType chunkZone = resolveZone(world, worldSeed, chunkX + 8, chunkZ + 8, archetype);
+        // --- Tree generation with zone-aware variant selection ---
+        // Look up zone-specific tree density: the original V7.0 had different
+        // treesPerChunk per color variant (e.g., Nether variants were sparser).
+        int zoneTrees = definition.treesPerChunk();
+        if (zoneVariationEnabled && storage != null && biomeProvider != null) {
+            ZoneType chunkZone = storage.getOrAssignZone(worldSeed, biomeProvider,
+                (chunkX + 8) >> 4, (chunkZ + 8) >> 4, archetype);
             BiomeDefinition zoneDef = BiomeDefinitions.forZone(archetype, chunkZone);
             if (zoneDef != null && zoneDef != definition) {
                 zoneTrees = zoneDef.treesPerChunk();
-                // TODO 1.13.2: this.decorator.grassPerChunk     = zoneDef.grassPerChunk();
-                // TODO 1.13.2: this.decorator.flowersPerChunk   = zoneDef.flowersPerChunk();
-                // TODO 1.13.2: this.decorator.deadBushPerChunk  = zoneDef.deadBushPerChunk();
-                // TODO 1.13.2: this.decorator.mushroomsPerChunk = zoneDef.mushroomsPerChunk();
-                // TODO 1.13.2: this.decorator.reedsPerChunk     = zoneDef.reedsPerChunk();
-                // TODO 1.13.2: this.decorator.clayPerChunk      = zoneDef.clayPerChunk();
-                // TODO 1.13.2: this.decorator.waterlilyPerChunk = zoneDef.waterLilyPerChunk();
-                // TODO 1.13.2: this.decorator.cactiPerChunk     = zoneDef.cactiPerChunk();
             }
         }
 
-        // Suppress vanilla tree generation — we handle it ourselves below
-        // TODO 1.13.2: this.decorator.treesPerChunk = -1;
-        // super.decorate not available in 1.13.2 -- decoration is now Feature-based
-
-        // Restore all decorator fields
-        // TODO 1.13.2: this.decorator.treesPerChunk     = savedTrees;
-        // TODO 1.13.2: this.decorator.grassPerChunk     = savedGrass;
-        // TODO 1.13.2: this.decorator.flowersPerChunk   = savedFlowers;
-        // TODO 1.13.2: this.decorator.deadBushPerChunk  = savedDeadBush;
-        // TODO 1.13.2: this.decorator.mushroomsPerChunk = savedMushrooms;
-        // TODO 1.13.2: this.decorator.reedsPerChunk     = savedReeds;
-        // TODO 1.13.2: this.decorator.clayPerChunk      = savedClay;
-        // TODO 1.13.2: this.decorator.waterlilyPerChunk = savedWaterLily;
-        // TODO 1.13.2: this.decorator.cactiPerChunk     = savedCacti;
-
-        // --- Tree generation with zone-aware variant selection ---
-        // Per-chunk density jitter: ±25% of base count (min ±2) so vegetation
+        // Per-chunk density jitter: +-25% of base count (min +-2) so vegetation
         // varies naturally across the landscape instead of uniform density.
         int treeCount = zoneTrees;
         if (zoneTrees > 0) {
@@ -927,75 +1093,598 @@ public class ParameterizedBiome extends Biome {
             treeCount = zoneTrees - jitter + random.nextInt(jitter * 2 + 1);
             if (treeCount < 0) treeCount = 0;
         }
+
         if (treeCount > 0) {
-            // TerrainGen.decorate() removed in 1.13.2 -- tree generation always proceeds
-            {
-                for (int i = 0; i < treeCount; i++) {
-                    int x = chunkX + random.nextInt(16) + 8;
-                    int z = chunkZ + random.nextInt(16) + 8;
-                    int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
+            for (int i = 0; i < treeCount; i++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int z = chunkZ + random.nextInt(16) + 8;
+                // Use iworld (WorldGenRegion), NOT world, for height queries
+                int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
 
-                    // Select tree based on the zone at this position + archetype shape
-                    TreeDefinition treeDef = getTreeDefinitionForPosition(world, worldSeed, x, z, random);
+                // Resolve zone at THIS tree's XZ position so each tree matches
+                // its local zone's color. Uses seed + BiomeProvider (thread-safe,
+                // no chunk loading). This is the same resolution path as
+                // buildSurface() -- each position gets its own zone lookup.
+                ZoneType treeZone = ZoneType.TUNG;
+                if (zoneVariationEnabled && storage != null && biomeProvider != null) {
+                    treeZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage, biomeProvider);
+                }
 
-                    int hugeChance = archetype.hugeTreeChance();
-                    if (hugeChance > 0 && random.nextInt(hugeChance) == 0) {
-                        TreeDefinition hugeDef = getHugeVariant(treeDef);
-                        if (hugeDef != null) {
-                            treeDef = hugeDef;
-                        }
+                // Select tree based on the per-position zone + archetype shape.
+                TreeDefinition treeDef = getTreeDefinitionForChunkZone(
+                    treeZone, worldSeed, x, z, random);
+
+                int hugeChance = archetype.hugeTreeChance();
+                if (hugeChance > 0 && random.nextInt(hugeChance) == 0) {
+                    TreeDefinition hugeDef = getHugeVariant(treeDef);
+                    if (hugeDef != null) {
+                        treeDef = hugeDef;
                     }
+                }
 
-                    if (archetype == BiomeType.ALL_TREES && i < 2) {
-                        ZoneType dbgZone = resolveZone(world, worldSeed, x, z, archetype);
-                        String dbgChromatic = (definition.colorScheme() == ColorScheme.CHROMATIC && dbgZone == ZoneType.TUNG)
-                            ? getChromaticTreeFamily(worldSeed, x, z) : "-";
-                        System.out.println("[BicTree] zone=" + dbgZone
-                            + " chromatic=" + dbgChromatic
-                            + " leaf=" + treeDef.leafBlockId()
-                            + " shape=" + treeDef.shape());
-                    }
-
+                try {
                     ParameterizedTreeGenerator generator = new ParameterizedTreeGenerator(treeDef);
-                    generator.generateTree(world, random, new BlockPos(x, y, z));
+                    generator.generateTree(iworld, random, new BlockPos(x, y, z));
+                } catch (Exception e) {
+                    // Catch and log to prevent one tree failure from killing chunk gen
+                    System.err.println("[BicBiomeCraft] Tree gen failed at " + x + "," + y + "," + z
+                        + " def=" + treeDef.id() + ": " + e.getMessage());
                 }
             }
         }
 
+        // --- Vegetation generation from BiomeDefinition rates ---
+        // Look up zone-specific definition for vegetation density (just like trees above).
+        // The original V7.0 had different vegetation rates per color variant.
+        BiomeDefinition vegDef = definition;
+        if (zoneVariationEnabled && storage != null && biomeProvider != null) {
+            ZoneType chunkZoneForVeg = storage.getOrAssignZone(worldSeed, biomeProvider,
+                (chunkX + 8) >> 4, (chunkZ + 8) >> 4, archetype);
+            BiomeDefinition zoneDef = BiomeDefinitions.forZone(archetype, chunkZoneForVeg);
+            if (zoneDef != null) {
+                vegDef = zoneDef;
+            }
+        }
+        generateVegetation(iworld, chunkGen, random, chunkX, chunkZ, vegDef);
+
         // --- Zone-specific decoration ---
+        // All block access uses iworld (WorldGenRegion), NOT World.
         if (zoneVariationEnabled) {
-            generateZoneFire(world, random, chunkX, chunkZ, worldSeed, archetype);
-            generateCrystalDecoration(world, random, chunkX, chunkZ, worldSeed, archetype);
-            generateMushroomDecoration(world, random, chunkX, chunkZ, worldSeed, archetype);
+            generateZoneFire(iworld, random, chunkX, chunkZ, worldSeed, archetype, storage, biomeProvider);
+            generateCrystalDecoration(iworld, random, chunkX, chunkZ, worldSeed, archetype, storage, biomeProvider);
+            generateMushroomDecoration(iworld, chunkGen, random, chunkX, chunkZ, worldSeed, archetype, storage, biomeProvider);
+            generateCloudDecoration(iworld, random, chunkX, chunkZ, worldSeed, archetype, storage, biomeProvider);
         } else if ("minecraft:netherrack".equals(definition.surfaceBlockA())) {
             // Non-zone biomes with netherrack surface (Death) always get fire
             for (int attempt = 0; attempt < 24; attempt++) {
                 int x = chunkX + random.nextInt(16) + 8;
                 int z = chunkZ + random.nextInt(16) + 8;
-                int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
-                if (world.getBlockState(new BlockPos(x, y - 1, z)).getBlock() == Blocks.NETHERRACK
-                        && world.getBlockState(new BlockPos(x, y, z)).getBlock() == Blocks.AIR) {
-                    world.setBlockState(new BlockPos(x, y, z), Blocks.FIRE.getDefaultState(), 2);
+                int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
+                if (iworld.getBlockState(new BlockPos(x, y - 1, z)).getBlock() == Blocks.NETHERRACK
+                        && iworld.getBlockState(new BlockPos(x, y, z)).getBlock() == Blocks.AIR) {
+                    iworld.setBlockState(new BlockPos(x, y, z), Blocks.FIRE.getDefaultState(), 2);
+                }
+            }
+            // Non-zone Death biomes also get red + regular clouds
+            // V7.0: TungDeath got TRCL (2 attempts) + TCL (1 attempt)
+            ensureCloudBlocksCached();
+            if (cachedCloudRedBlock != null) {
+                for (int i = 0; i < 2; i++) {
+                    int originX = chunkX + random.nextInt(16) + 10;
+                    int originY = 80 + random.nextInt(100);
+                    int originZ = chunkZ + random.nextInt(16) + 10;
+                    generateCloudScatter(iworld, random, originX, originY, originZ,
+                        cachedCloudRedBlock, 10, 10, 2, 3);
+                }
+            }
+            if (cachedCloudBlock != null) {
+                int originX = chunkX + random.nextInt(16) + 10;
+                int originY = 80 + random.nextInt(100);
+                int originZ = chunkZ + random.nextInt(16) + 10;
+                generateCloudScatter(iworld, random, originX, originY, originZ,
+                    cachedCloudBlock, 10, 10, 3, 2);
+            }
+        }
+
+        // Zone-gated custom mob spawning during decoration.
+        // Instead of spawn lists (which fire every tick), our mobs spawn once
+        // during chunk generation with per-chunk probability rolls.
+        // This produces sparse, zone-appropriate encounters.
+        if (zoneVariationEnabled && storage != null && biomeProvider != null) {
+            ZoneType spawnZone = storage.getOrAssignZone(worldSeed, biomeProvider,
+                (chunkX + 8) >> 4, (chunkZ + 8) >> 4, archetype);
+
+            boolean isHostileZone = spawnZone == ZoneType.TUNG
+                || spawnZone == ZoneType.NETHER || spawnZone == ZoneType.NETHER_HYBRID;
+
+            if (isHostileZone) {
+                if (random.nextDouble() < 1.0 / 40.0) {
+                    spawnModEntity(iworld, ModEntities.TUNG_MONSTER, chunkX, chunkZ, random);
+                }
+                if (random.nextDouble() < 1.0 / 60.0) {
+                    spawnModEntity(iworld, ModEntities.TUNG_SOUL_EATER, chunkX, chunkZ, random);
+                }
+            } else {
+                if (random.nextDouble() < 1.0 / 25.0) {
+                    spawnModEntity(iworld, ModEntities.WONDERER, chunkX, chunkZ, random);
+                }
+                if (random.nextDouble() < 1.0 / 37.0) {
+                    spawnModEntity(iworld, ModEntities.NINJA, chunkX, chunkZ, random);
+                }
+            }
+        } else if ("minecraft:netherrack".equals(definition.surfaceBlockA())) {
+            // Non-zone Death biomes: hostile mobs
+            if (random.nextDouble() < 1.0 / 40.0) {
+                spawnModEntity(iworld, ModEntities.TUNG_MONSTER, chunkX, chunkZ, random);
+            }
+            if (random.nextDouble() < 1.0 / 60.0) {
+                spawnModEntity(iworld, ModEntities.TUNG_SOUL_EATER, chunkX, chunkZ, random);
+            }
+        }
+    }
+
+    private static void spawnModEntity(IWorld iworld, net.minecraft.entity.EntityType<?> type,
+                                        int chunkX, int chunkZ, Random random) {
+        int x = chunkX + random.nextInt(16) + 8;
+        int z = chunkZ + random.nextInt(16) + 8;
+        int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
+        net.minecraft.entity.Entity entity = type.create(iworld.getWorld());
+        if (entity != null) {
+            entity.setPosition(x + 0.5, y, z + 0.5);
+            iworld.addEntity(entity);
+        }
+    }
+
+    // =========================================================================
+    // Vegetation generation from BiomeDefinition rates
+    // =========================================================================
+
+    /**
+     * Places all non-tree vegetation (flowers, grass, reeds, water lilies, dead bushes,
+     * clay, cacti, big mushrooms, vines) using rates from the given BiomeDefinition.
+     *
+     * This replaces the vanilla BiomeDecorator approach from 1.7.10's BiomeDecoratorBicBiome.
+     * In 1.14.4, vanilla biomes use Feature registration, but our biomes use direct placement
+     * matching the original V7.0 behavior — each decoration type iterates N times and attempts
+     * placement at a random position within the chunk.
+     *
+     * Sentinel values:
+     *   -999 = skip this decoration entirely (not zero — zero means "use default")
+     *   -1   = treesPerChunk trick (handled in tree gen, not here)
+     *
+     * The fixed +10 reed bonus from V7.0's BiomeDecoratorBicBiome is preserved:
+     * every chunk gets 10 extra reed attempts regardless of reedsPerChunk.
+     *
+     * Uses IWorld (WorldGenRegion) for all block access -- safe from worker threads.
+     */
+    private void generateVegetation(IWorld iworld,
+                                     ChunkGenerator<? extends GenerationSettings> chunkGen,
+                                     Random random, int chunkX, int chunkZ,
+                                     BiomeDefinition vegDef) {
+        ensureZoneBlocksCached();
+
+        // --- Clay ---
+        int clay = vegDef.clayPerChunk();
+        if (clay > 0) {
+            for (int i = 0; i < clay; i++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int z = chunkZ + random.nextInt(16) + 8;
+                int y = iworld.getHeight(Heightmap.Type.OCEAN_FLOOR_WG, x, z);
+                Feature.DISK.place(iworld, chunkGen, random, new BlockPos(x, y, z),
+                    new net.minecraft.world.gen.feature.SphereReplaceConfig(
+                        Blocks.CLAY.getDefaultState(), 4, 1,
+                        com.google.common.collect.Lists.newArrayList(
+                            Blocks.DIRT.getDefaultState(),
+                            Blocks.CLAY.getDefaultState())));
+            }
+        }
+
+        // --- Big Mushrooms ---
+        int bigMush = vegDef.bigMushroomsPerChunk();
+        if (bigMush > 0) {
+            BigMushroomFeatureConfig mushroomConfig = new BigMushroomFeatureConfig(false);
+            for (int i = 0; i < bigMush; i++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int z = chunkZ + random.nextInt(16) + 8;
+                int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
+                if (random.nextBoolean()) {
+                    Feature.HUGE_BROWN_MUSHROOM.place(iworld, chunkGen, random,
+                        new BlockPos(x, y, z), mushroomConfig);
+                } else {
+                    Feature.HUGE_RED_MUSHROOM.place(iworld, chunkGen, random,
+                        new BlockPos(x, y, z), mushroomConfig);
+                }
+            }
+        }
+
+        // --- Flowers ---
+        int flowers = vegDef.flowersPerChunk();
+        if (flowers != -999 && flowers > 0) {
+            for (int i = 0; i < flowers; i++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int y = random.nextInt(128);
+                int z = chunkZ + random.nextInt(16) + 8;
+                // Yellow flower (dandelion)
+                BlockPos flowerPos = new BlockPos(x, y, z);
+                BlockState flowerState = Blocks.DANDELION.getDefaultState();
+                if (iworld.getBlockState(flowerPos).isAir(iworld, flowerPos)) {
+                    BlockPos below = flowerPos.down();
+                    BlockState belowState = iworld.getBlockState(below);
+                    if (belowState.getBlock() == Blocks.GRASS_BLOCK
+                            || belowState.getBlock() == Blocks.DIRT
+                            || belowState.getBlock() == cachedTungGrass) {
+                        iworld.setBlockState(flowerPos, flowerState, 2);
+                    }
+                }
+                // Red flower (poppy) — 25% chance per flower attempt, matching V7.0
+                if (random.nextInt(4) == 0) {
+                    x = chunkX + random.nextInt(16) + 8;
+                    y = random.nextInt(128);
+                    z = chunkZ + random.nextInt(16) + 8;
+                    flowerPos = new BlockPos(x, y, z);
+                    flowerState = Blocks.POPPY.getDefaultState();
+                    if (iworld.getBlockState(flowerPos).isAir(iworld, flowerPos)) {
+                        BlockPos below = flowerPos.down();
+                        BlockState belowState = iworld.getBlockState(below);
+                        if (belowState.getBlock() == Blocks.GRASS_BLOCK
+                                || belowState.getBlock() == Blocks.DIRT
+                                || belowState.getBlock() == cachedTungGrass) {
+                            iworld.setBlockState(flowerPos, flowerState, 2);
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- Grass (tall grass) ---
+        int grass = vegDef.grassPerChunk();
+        if (grass != -999 && grass > 0) {
+            BlockState grassState = Blocks.GRASS.getDefaultState();
+            for (int i = 0; i < grass; i++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int y = random.nextInt(128);
+                int z = chunkZ + random.nextInt(16) + 8;
+                BlockPos grassPos = new BlockPos(x, y, z);
+                if (iworld.getBlockState(grassPos).isAir(iworld, grassPos)) {
+                    BlockPos below = grassPos.down();
+                    BlockState belowState = iworld.getBlockState(below);
+                    if (belowState.getBlock() == Blocks.GRASS_BLOCK
+                            || belowState.getBlock() == Blocks.DIRT
+                            || belowState.getBlock() == cachedTungGrass) {
+                        iworld.setBlockState(grassPos, grassState, 2);
+                    }
+                }
+            }
+        }
+
+        // --- Dead Bushes ---
+        int deadBush = vegDef.deadBushPerChunk();
+        if (deadBush > 0) {
+            BlockState deadBushState = Blocks.DEAD_BUSH.getDefaultState();
+            for (int i = 0; i < deadBush; i++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int y = random.nextInt(128);
+                int z = chunkZ + random.nextInt(16) + 8;
+                BlockPos bushPos = new BlockPos(x, y, z);
+                if (iworld.getBlockState(bushPos).isAir(iworld, bushPos)) {
+                    BlockPos below = bushPos.down();
+                    BlockState belowState = iworld.getBlockState(below);
+                    Block belowBlock = belowState.getBlock();
+                    if (belowBlock == Blocks.SAND || belowBlock == Blocks.SANDSTONE
+                            || belowBlock == Blocks.DIRT || belowBlock == Blocks.GRASS_BLOCK
+                            || belowBlock == cachedTungGrass
+                            || belowBlock == Blocks.NETHERRACK) {
+                        iworld.setBlockState(bushPos, deadBushState, 2);
+                    }
+                }
+            }
+        }
+
+        // --- Water Lilies ---
+        int waterLily = vegDef.waterLilyPerChunk();
+        if (waterLily > 0) {
+            BlockState lilyState = Blocks.LILY_PAD.getDefaultState();
+            for (int i = 0; i < waterLily; i++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int z = chunkZ + random.nextInt(16) + 8;
+                // Find water surface: start at random height and descend to water
+                int y = random.nextInt(128);
+                while (y > 0 && iworld.getBlockState(new BlockPos(x, y - 1, z)).getBlock() == Blocks.AIR) {
+                    y--;
+                }
+                BlockPos lilyPos = new BlockPos(x, y, z);
+                if (iworld.getBlockState(lilyPos).isAir(iworld, lilyPos)) {
+                    BlockPos below = lilyPos.down();
+                    if (iworld.getBlockState(below).getBlock() == Blocks.WATER) {
+                        iworld.setBlockState(lilyPos, lilyState, 2);
+                    }
+                }
+            }
+        }
+
+        // --- Mushrooms (small, scattered) ---
+        int mushrooms = vegDef.mushroomsPerChunk();
+        if (mushrooms > 0) {
+            for (int i = 0; i < mushrooms; i++) {
+                // Brown mushroom: 25% chance per attempt, matching V7.0
+                if (random.nextInt(4) == 0) {
+                    int x = chunkX + random.nextInt(16) + 8;
+                    int z = chunkZ + random.nextInt(16) + 8;
+                    int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
+                    BlockPos mPos = new BlockPos(x, y, z);
+                    if (iworld.getBlockState(mPos).isAir(iworld, mPos)) {
+                        iworld.setBlockState(mPos, Blocks.BROWN_MUSHROOM.getDefaultState(), 2);
+                    }
+                }
+                // Red mushroom: 12.5% chance per attempt, matching V7.0
+                if (random.nextInt(8) == 0) {
+                    int x = chunkX + random.nextInt(16) + 8;
+                    int z = chunkZ + random.nextInt(16) + 8;
+                    int y = random.nextInt(128);
+                    BlockPos mPos = new BlockPos(x, y, z);
+                    if (iworld.getBlockState(mPos).isAir(iworld, mPos)) {
+                        iworld.setBlockState(mPos, Blocks.RED_MUSHROOM.getDefaultState(), 2);
+                    }
+                }
+            }
+        }
+        // Bonus scattered mushrooms (always, matching V7.0 decorator)
+        if (random.nextInt(4) == 0) {
+            int x = chunkX + random.nextInt(16) + 8;
+            int y = random.nextInt(128);
+            int z = chunkZ + random.nextInt(16) + 8;
+            BlockPos mPos = new BlockPos(x, y, z);
+            if (iworld.getBlockState(mPos).isAir(iworld, mPos)) {
+                iworld.setBlockState(mPos, Blocks.BROWN_MUSHROOM.getDefaultState(), 2);
+            }
+        }
+        if (random.nextInt(8) == 0) {
+            int x = chunkX + random.nextInt(16) + 8;
+            int y = random.nextInt(128);
+            int z = chunkZ + random.nextInt(16) + 8;
+            BlockPos mPos = new BlockPos(x, y, z);
+            if (iworld.getBlockState(mPos).isAir(iworld, mPos)) {
+                iworld.setBlockState(mPos, Blocks.RED_MUSHROOM.getDefaultState(), 2);
+            }
+        }
+
+        // --- Reeds (sugar cane) ---
+        int reeds = vegDef.reedsPerChunk();
+        if (reeds != -999 && reeds > 0) {
+            BlockState reedState = Blocks.SUGAR_CANE.getDefaultState();
+            for (int i = 0; i < reeds; i++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int z = chunkZ + random.nextInt(16) + 8;
+                int y = random.nextInt(128);
+                BlockPos reedPos = new BlockPos(x, y, z);
+                if (iworld.getBlockState(reedPos).isAir(iworld, reedPos)) {
+                    BlockPos below = reedPos.down();
+                    BlockState belowState = iworld.getBlockState(below);
+                    Block belowBlock = belowState.getBlock();
+                    // Sugar cane needs soil and adjacent water
+                    if (belowBlock == Blocks.GRASS_BLOCK || belowBlock == Blocks.DIRT
+                            || belowBlock == Blocks.SAND || belowBlock == cachedTungGrass) {
+                        if (hasAdjacentWater(iworld, below)) {
+                            iworld.setBlockState(reedPos, reedState, 2);
+                        }
+                    }
+                }
+            }
+        }
+        // Fixed +10 reed bonus every chunk (V7.0 BiomeDecoratorBicBiome always runs this)
+        {
+            BlockState reedState = Blocks.SUGAR_CANE.getDefaultState();
+            for (int i = 0; i < 10; i++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int y = random.nextInt(128);
+                int z = chunkZ + random.nextInt(16) + 8;
+                BlockPos reedPos = new BlockPos(x, y, z);
+                if (iworld.getBlockState(reedPos).isAir(iworld, reedPos)) {
+                    BlockPos below = reedPos.down();
+                    BlockState belowState = iworld.getBlockState(below);
+                    Block belowBlock = belowState.getBlock();
+                    if (belowBlock == Blocks.GRASS_BLOCK || belowBlock == Blocks.DIRT
+                            || belowBlock == Blocks.SAND || belowBlock == cachedTungGrass) {
+                        if (hasAdjacentWater(iworld, below)) {
+                            iworld.setBlockState(reedPos, reedState, 2);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bonus water lily (1 in 32 chance, matching V7.0 decorator)
+        if (random.nextInt(32) == 0) {
+            int x = chunkX + random.nextInt(16) + 8;
+            int y = random.nextInt(128);
+            int z = chunkZ + random.nextInt(16) + 8;
+            BlockPos lilyPos = new BlockPos(x, y, z);
+            if (iworld.getBlockState(lilyPos).isAir(iworld, lilyPos)) {
+                BlockPos below = lilyPos.down();
+                if (iworld.getBlockState(below).getBlock() == Blocks.WATER) {
+                    iworld.setBlockState(lilyPos, Blocks.LILY_PAD.getDefaultState(), 2);
+                }
+            }
+        }
+
+        // --- Cacti ---
+        int cacti = vegDef.cactiPerChunk();
+        if (cacti > 0) {
+            BlockState cactusState = Blocks.CACTUS.getDefaultState();
+            for (int i = 0; i < cacti; i++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int y = random.nextInt(128);
+                int z = chunkZ + random.nextInt(16) + 8;
+                BlockPos cactusPos = new BlockPos(x, y, z);
+                if (iworld.getBlockState(cactusPos).isAir(iworld, cactusPos)) {
+                    BlockPos below = cactusPos.down();
+                    if (iworld.getBlockState(below).getBlock() == Blocks.SAND) {
+                        // Cactus needs no adjacent solid blocks
+                        if (iworld.getBlockState(cactusPos.north()).isAir(iworld, cactusPos.north())
+                                && iworld.getBlockState(cactusPos.south()).isAir(iworld, cactusPos.south())
+                                && iworld.getBlockState(cactusPos.east()).isAir(iworld, cactusPos.east())
+                                && iworld.getBlockState(cactusPos.west()).isAir(iworld, cactusPos.west())) {
+                            iworld.setBlockState(cactusPos, cactusState, 2);
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- Mod Plants (yamariki, hamuraika, sajamila, reyuki) ---
+        // V7.0 mod_tungGeneration.java: 3+2+3+2 = 10 WorldGenFlowers calls per chunk,
+        // each with 64 internal attempts. We match the call counts and scatter pattern.
+        // Plants place on grass, dirt, farmland, and mod colored grass.
+        if (ModBlocks.plantBlocks != null && ModBlocks.plantBlocks.length == 4) {
+            int[] plantCounts = {3, 2, 3, 2}; // yamariki, hamuraika, sajamila, reyuki
+            for (int p = 0; p < 4; p++) {
+                Block plantBlock = ModBlocks.plantBlocks[p];
+                if (plantBlock == null) continue;
+                BlockState plantState = plantBlock.getDefaultState();
+                for (int i = 0; i < plantCounts[p]; i++) {
+                    int baseX = chunkX + random.nextInt(16) + 8;
+                    int baseY = random.nextInt(150);
+                    int baseZ = chunkZ + random.nextInt(16) + 8;
+                    // 64 scatter attempts per call, matching WorldGenFlowers behavior
+                    for (int attempt = 0; attempt < 64; attempt++) {
+                        int px = baseX + random.nextInt(8) - random.nextInt(8);
+                        int py = baseY + random.nextInt(4) - random.nextInt(4);
+                        int pz = baseZ + random.nextInt(8) - random.nextInt(8);
+                        if (py < 1 || py > 254) continue;
+                        BlockPos plantPos = new BlockPos(px, py, pz);
+                        if (!iworld.getBlockState(plantPos).isAir(iworld, plantPos)) continue;
+                        BlockPos below = plantPos.down();
+                        BlockState belowState = iworld.getBlockState(below);
+                        Block belowBlock = belowState.getBlock();
+                        // Matches V7.0 BlockYamariki.d_(): grass, dirt, farmland, mod grasses
+                        if (belowBlock == Blocks.GRASS_BLOCK || belowBlock == Blocks.DIRT
+                                || belowBlock == Blocks.FARMLAND || belowBlock == cachedTungGrass) {
+                            iworld.setBlockState(plantPos, plantState, 2);
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- Moss (shade-seeking) ---
+        // V7.0 mod_tungGeneration.java: 6 WorldGenTungMoss calls + 4 WorldGenTungMoss2 calls.
+        // Each call runs 64 internal scatter attempts with +-8 XZ and +-4 Y offset.
+        // Moss places only on vanilla grass/dirt (not mod colored grass).
+        // Light level check happens at random tick (not at placement), matching V7.0.
+        if (ModBlocks.mossBlocks != null && ModBlocks.mossBlocks.length == 2) {
+            int[] mossCounts = {6, 4}; // moss, moss2
+            for (int m = 0; m < 2; m++) {
+                Block mossBlock = ModBlocks.mossBlocks[m];
+                if (mossBlock == null) continue;
+                BlockState mossState = mossBlock.getDefaultState();
+                for (int i = 0; i < mossCounts[m]; i++) {
+                    int baseX = chunkX + random.nextInt(16) + 10;
+                    int baseY = random.nextInt(150);
+                    int baseZ = chunkZ + random.nextInt(16) + 10;
+                    for (int attempt = 0; attempt < 64; attempt++) {
+                        int mx = baseX + random.nextInt(8) - random.nextInt(8);
+                        int my = baseY + random.nextInt(4) - random.nextInt(4);
+                        int mz = baseZ + random.nextInt(8) - random.nextInt(8);
+                        if (my < 1 || my > 254) continue;
+                        BlockPos mossPos = new BlockPos(mx, my, mz);
+                        if (!iworld.getBlockState(mossPos).isAir(iworld, mossPos)) continue;
+                        BlockPos below = mossPos.down();
+                        BlockState belowState = iworld.getBlockState(below);
+                        Block belowBlock = belowState.getBlock();
+                        // Moss only on vanilla grass/dirt, NOT mod colored grass
+                        if (belowBlock == Blocks.GRASS_BLOCK || belowBlock == Blocks.DIRT
+                                || belowBlock == Blocks.FARMLAND) {
+                            iworld.setBlockState(mossPos, mossState, 2);
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- Vines ---
+        if (vegDef.hasVines()) {
+            // V7.0 placed 50 vine iterations at y=64 using WorldGenVines
+            for (int i = 0; i < 50; i++) {
+                int x = chunkX + random.nextInt(16) + 8;
+                int z = chunkZ + random.nextInt(16) + 8;
+                int y = 64;
+                // Place vines on the sides of blocks — find a solid block face to attach to
+                for (int attempt = 0; attempt < 20; attempt++) {
+                    int vy = y + random.nextInt(64) - 32;
+                    if (vy < 1 || vy > 255) continue;
+                    BlockPos vinePos = new BlockPos(x, vy, z);
+                    if (!iworld.getBlockState(vinePos).isAir(iworld, vinePos)) continue;
+                    // Try attaching to each cardinal face
+                    if (iworld.getBlockState(vinePos.south()).isOpaqueCube(iworld, vinePos.south())) {
+                        iworld.setBlockState(vinePos, Blocks.VINE.getDefaultState()
+                            .with(net.minecraft.block.VineBlock.NORTH, true), 2);
+                        break;
+                    }
+                    if (iworld.getBlockState(vinePos.north()).isOpaqueCube(iworld, vinePos.north())) {
+                        iworld.setBlockState(vinePos, Blocks.VINE.getDefaultState()
+                            .with(net.minecraft.block.VineBlock.SOUTH, true), 2);
+                        break;
+                    }
+                    if (iworld.getBlockState(vinePos.east()).isOpaqueCube(iworld, vinePos.east())) {
+                        iworld.setBlockState(vinePos, Blocks.VINE.getDefaultState()
+                            .with(net.minecraft.block.VineBlock.WEST, true), 2);
+                        break;
+                    }
+                    if (iworld.getBlockState(vinePos.west()).isOpaqueCube(iworld, vinePos.west())) {
+                        iworld.setBlockState(vinePos, Blocks.VINE.getDefaultState()
+                            .with(net.minecraft.block.VineBlock.EAST, true), 2);
+                        break;
+                    }
                 }
             }
         }
     }
 
     /**
-     * Generates fire blocks in NETHER and NETHER_HYBRID zone areas within this chunk.
-     * Pure NETHER: 24 fire attempts (moderate — fire spreads on netherrack naturally).
-     * NETHER_HYBRID: 4 fire attempts (sparse — only a fraction of surface is netherrack).
-     *
-     * Also handles blend zones: if the primary zone is non-NETHER but the blend shows
-     * NETHER nearby, 2 fire attempts are made on netherrack that bled in from the
-     * zone boundary. Fire is ONLY placed where the zone is genuinely NETHER or
-     * NETHER_HYBRID, or where a blend roll actually placed netherrack.
+     * Checks whether the block at the given position has water in any of its 4
+     * cardinal neighbors (same Y level). Used for sugar cane placement validation.
      */
-    private void generateZoneFire(World world, Random random, int chunkX, int chunkZ,
-                                   long worldSeed, BiomeType archetype) {
-        // Check if any part of this chunk is a fire zone via ZoneStorage.
-        // Also check if a neighboring chunk has a fire zone (for blend-edge fire).
-        ZoneStorage storage = ZoneStorage.get(world);
+    private static boolean hasAdjacentWater(IWorld iworld, BlockPos pos) {
+        return iworld.getBlockState(pos.north()).getBlock() == Blocks.WATER
+            || iworld.getBlockState(pos.south()).getBlock() == Blocks.WATER
+            || iworld.getBlockState(pos.east()).getBlock() == Blocks.WATER
+            || iworld.getBlockState(pos.west()).getBlock() == Blocks.WATER;
+    }
+
+    /**
+     * Sets the cached server world reference. Called from WorldEvent.Load
+     * so buildSurface() has access to ZoneStorage from the very first chunk.
+     *
+     * In 1.14.4+, this delegates to ZoneStorage.initServerInstance() which
+     * caches the ZoneStorage singleton, BiomeProvider, and world seed --
+     * all safe to read from worker threads without synchronization.
+     */
+    public static void setCachedWorld(World world) {
+        if (world instanceof net.minecraft.world.server.ServerWorld) {
+            ZoneStorage.initServerInstance((net.minecraft.world.server.ServerWorld) world);
+        }
+    }
+
+    /**
+     * Clears the cached server world reference. Should be called when a world
+     * is unloaded to prevent stale references across saves.
+     */
+    public static void clearCachedWorld() {
+        ZoneStorage.clearServerInstance();
+    }
+
+    /**
+     * Generates fire blocks in NETHER and NETHER_HYBRID zone areas within this chunk.
+     * Pure NETHER: 24 fire attempts (moderate -- fire spreads on netherrack naturally).
+     * NETHER_HYBRID: 4 fire attempts (sparse -- only a fraction of surface is netherrack).
+     *
+     * Uses IWorld (WorldGenRegion) for all block access -- safe from worker threads.
+     * Zone resolution uses seed + BiomeProvider (no World/chunk loading).
+     */
+    private void generateZoneFire(IWorld iworld, Random random, int chunkX, int chunkZ,
+                                   long worldSeed, BiomeType archetype,
+                                   ZoneStorage storage, net.minecraft.world.biome.provider.BiomeProvider biomeProvider) {
+        if (storage == null) return;
 
         boolean hasFireZone = false;
         boolean hasBlendFire = false;
@@ -1009,10 +1698,9 @@ public class ParameterizedBiome extends Biome {
         };
 
         for (int[] point : samplePoints) {
-            ZoneType sampleZone = resolveZone(world, worldSeed, point[0], point[1], archetype);
+            ZoneType sampleZone = resolveZoneThreadSafe(worldSeed, point[0], point[1], archetype, storage, biomeProvider);
             if (sampleZone.generatesFire()) {
                 hasFireZone = true;
-                // Use the highest fire attempt count found
                 int attempts = sampleZone.fireAttempts();
                 if (attempts > fireAttempts) {
                     fireAttempts = attempts;
@@ -1020,14 +1708,9 @@ public class ParameterizedBiome extends Biome {
             }
         }
 
-        // If this chunk is not a fire zone, check if a neighboring stored chunk
-        // has a fire zone (for blend-edge fire on netherrack that bled in).
-        // Only allow blend fire if this zone is compatible with NETHER — prevents
-        // fire bleeding into cold/crystal family zones (GLASS, CRYSTAL, WHITE).
         if (!hasFireZone) {
-            ZoneType thisZone = resolveZone(world, worldSeed, chunkX + 8, chunkZ + 8, archetype);
+            ZoneType thisZone = resolveZoneThreadSafe(worldSeed, chunkX + 8, chunkZ + 8, archetype, storage, biomeProvider);
             if (!thisZone.generatesFire() && thisZone.isBlendCompatibleWith(ZoneType.NETHER)) {
-                // Check cardinal neighbor chunks in ZoneStorage for fire zones
                 int cX = (chunkX + 8) >> 4;
                 int cZ = (chunkZ + 8) >> 4;
                 for (int[] dir : new int[][]{{1,0},{-1,0},{0,1},{0,-1}}) {
@@ -1044,26 +1727,20 @@ public class ParameterizedBiome extends Biome {
             return;
         }
 
-        // Determine fire attempts: use zone-based count, or minimal count for blend-only
         if (!hasFireZone && hasBlendFire) {
-            fireAttempts = 2; // very sparse scatter for blend zones — fire on netherrack
-                              // spreads naturally, so even 2 placements can grow
+            fireAttempts = 2;
         }
 
         for (int attempt = 0; attempt < fireAttempts; attempt++) {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            ZoneType posZone = resolveZone(world, worldSeed, x, z, archetype);
+            ZoneType posZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage, biomeProvider);
 
             if (!posZone.generatesFire()) {
-                // Not a fire zone — only consider blend fire if this zone is
-                // compatible with NETHER (same warm family or TUNG neutral)
                 if (!posZone.isBlendCompatibleWith(ZoneType.NETHER)) {
                     continue;
                 }
-                // Check if a neighboring chunk in ZoneStorage has
-                // a fire zone and Voronoi blend puts netherrack here
                 int pChunkX = x >> 4;
                 int pChunkZ = z >> 4;
                 boolean neighborHasFire = false;
@@ -1077,8 +1754,6 @@ public class ParameterizedBiome extends Biome {
                 if (!neighborHasFire) {
                     continue;
                 }
-                // Neighbor has fire zone — only place fire if Voronoi blend actually
-                // put netherrack at this position (transition strip)
                 ZoneBlendResult blend = ZoneResolver.getZoneWithBlend(worldSeed, x, z, archetype);
                 if (!blend.isBlending() || blend.secondary() == null
                         || !blend.secondary().generatesFire()) {
@@ -1086,24 +1761,23 @@ public class ParameterizedBiome extends Biome {
                 }
                 double roll = ZoneResolver.sampleBlendNoise(worldSeed, x, z);
                 if (roll >= blend.blendRatio()) {
-                    continue; // This column kept primary surface, no netherrack
+                    continue;
                 }
             } else if (posZone.isHybrid()) {
-                // Hybrid zone: only place fire on netherrack patches (secondary surface)
                 double mixValue = ZoneResolver.sampleMixNoise(worldSeed, x, z);
                 if (mixValue >= posZone.secondaryMixRate()) {
-                    continue; // This position has tung grass, not netherrack
+                    continue;
                 }
             }
 
-            int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
+            // Use iworld (WorldGenRegion) for all block access -- safe from worker threads
+            int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
 
-            // Verify the block below is netherrack
-            Block blockBelow = world.getBlockState(new BlockPos(x, y - 1, z)).getBlock();
+            Block blockBelow = iworld.getBlockState(new BlockPos(x, y - 1, z)).getBlock();
             if (blockBelow == Blocks.NETHERRACK) {
-                Block blockAt = world.getBlockState(new BlockPos(x, y, z)).getBlock();
+                Block blockAt = iworld.getBlockState(new BlockPos(x, y, z)).getBlock();
                 if (blockAt == Blocks.AIR) {
-                    world.setBlockState(new BlockPos(x, y, z), Blocks.FIRE.getDefaultState(), 2);
+                    iworld.setBlockState(new BlockPos(x, y, z), Blocks.FIRE.getDefaultState(), 2);
                 }
             }
         }
@@ -1112,9 +1786,14 @@ public class ParameterizedBiome extends Biome {
     /**
      * Generates crystalline decoration in CRYSTAL and CRYSTAL_HYBRID zone areas.
      * Pure CRYSTAL: 48 scatter attempts. CRYSTAL_HYBRID: 12 attempts (25% rate).
+     *
+     * Uses IWorld (WorldGenRegion) for all block access -- safe from worker threads.
      */
-    private void generateCrystalDecoration(World world, Random random, int chunkX, int chunkZ,
-                                            long worldSeed, BiomeType archetype) {
+    private void generateCrystalDecoration(IWorld iworld, Random random, int chunkX, int chunkZ,
+                                            long worldSeed, BiomeType archetype,
+                                            ZoneStorage storage, net.minecraft.world.biome.provider.BiomeProvider biomeProvider) {
+        if (storage == null) return;
+
         boolean hasCrystalZone = false;
         boolean isPure = false;
         int[][] samplePoints = {
@@ -1126,7 +1805,7 @@ public class ParameterizedBiome extends Biome {
         };
 
         for (int[] point : samplePoints) {
-            ZoneType sampleZone = resolveZone(world, worldSeed, point[0], point[1], archetype);
+            ZoneType sampleZone = resolveZoneThreadSafe(worldSeed, point[0], point[1], archetype, storage, biomeProvider);
             if (sampleZone == ZoneType.CRYSTAL || sampleZone == ZoneType.CRYSTAL_HYBRID) {
                 hasCrystalZone = true;
                 if (sampleZone == ZoneType.CRYSTAL) {
@@ -1147,16 +1826,15 @@ public class ParameterizedBiome extends Biome {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            ZoneType posZone = resolveZone(world, worldSeed, x, z, archetype);
+            ZoneType posZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage, biomeProvider);
             if (posZone != ZoneType.CRYSTAL && posZone != ZoneType.CRYSTAL_HYBRID) {
                 continue;
             }
 
-            int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
+            int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
 
-            Block blockAt = world.getBlockState(new BlockPos(x, y, z)).getBlock();
+            Block blockAt = iworld.getBlockState(new BlockPos(x, y, z)).getBlock();
             if (blockAt == Blocks.AIR) {
-                // Weighted random: 40% ice, 35% packed_ice, 25% glowstone
                 int roll = random.nextInt(20);
                 Block decoration;
                 if (roll < 8) {
@@ -1166,7 +1844,7 @@ public class ParameterizedBiome extends Biome {
                 } else {
                     decoration = cachedGlowstone;
                 }
-                world.setBlockState(new BlockPos(x, y, z), decoration.getDefaultState(), 2);
+                iworld.setBlockState(new BlockPos(x, y, z), decoration.getDefaultState(), 2);
             }
         }
     }
@@ -1175,9 +1853,16 @@ public class ParameterizedBiome extends Biome {
      * Generates mushroom decoration in MUSHROOM and MUSHROOM_HYBRID zone areas.
      * Pure MUSHROOM: 3 giant mushroom attempts + 32 scatter.
      * MUSHROOM_HYBRID: 1 giant mushroom attempt + 10 scatter.
+     *
+     * Uses IWorld (WorldGenRegion) for all block access -- safe from worker threads.
      */
-    private void generateMushroomDecoration(World world, Random random, int chunkX, int chunkZ,
-                                             long worldSeed, BiomeType archetype) {
+    private void generateMushroomDecoration(IWorld iworld,
+                                             ChunkGenerator<? extends GenerationSettings> chunkGen,
+                                             Random random, int chunkX, int chunkZ,
+                                             long worldSeed, BiomeType archetype,
+                                             ZoneStorage storage, net.minecraft.world.biome.provider.BiomeProvider biomeProvider) {
+        if (storage == null) return;
+
         boolean hasMushroomZone = false;
         boolean isPure = false;
         int[][] samplePoints = {
@@ -1189,7 +1874,7 @@ public class ParameterizedBiome extends Biome {
         };
 
         for (int[] point : samplePoints) {
-            ZoneType sampleZone = resolveZone(world, worldSeed, point[0], point[1], archetype);
+            ZoneType sampleZone = resolveZoneThreadSafe(worldSeed, point[0], point[1], archetype, storage, biomeProvider);
             if (sampleZone == ZoneType.MUSHROOM || sampleZone == ZoneType.MUSHROOM_HYBRID) {
                 hasMushroomZone = true;
                 if (sampleZone == ZoneType.MUSHROOM) {
@@ -1205,39 +1890,259 @@ public class ParameterizedBiome extends Biome {
         int giantAttempts = isPure ? 3 : 1;
         int scatterAttempts = isPure ? 32 : 10;
 
-        // Giant mushroom generation
-        // BigBrownMushroomFeature constructor changed in 1.14.4
-        // BigBrownMushroomFeature bigMushroomGen = new BigBrownMushroomFeature();
+        BigMushroomFeatureConfig mushroomConfig = new BigMushroomFeatureConfig(false);
         for (int attempt = 0; attempt < giantAttempts; attempt++) {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            ZoneType posZone = resolveZone(world, worldSeed, x, z, archetype);
+            ZoneType posZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage, biomeProvider);
             if (posZone != ZoneType.MUSHROOM && posZone != ZoneType.MUSHROOM_HYBRID) {
                 continue;
             }
 
-            int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
-            // bigMushroomGen.place(world, null, random, new BlockPos(x, y, z), NoFeatureConfig.NO_FEATURE_CONFIG);
+            int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
+            BlockPos mushroomPos = new BlockPos(x, y, z);
+            if (random.nextBoolean()) {
+                Feature.HUGE_BROWN_MUSHROOM.place(iworld, chunkGen, random, mushroomPos, mushroomConfig);
+            } else {
+                Feature.HUGE_RED_MUSHROOM.place(iworld, chunkGen, random, mushroomPos, mushroomConfig);
+            }
         }
 
-        // Scatter small mushroom blocks on the surface
         for (int attempt = 0; attempt < scatterAttempts; attempt++) {
             int x = chunkX + random.nextInt(16) + 8;
             int z = chunkZ + random.nextInt(16) + 8;
 
-            ZoneType posZone = resolveZone(world, worldSeed, x, z, archetype);
+            ZoneType posZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage, biomeProvider);
             if (posZone != ZoneType.MUSHROOM && posZone != ZoneType.MUSHROOM_HYBRID) {
                 continue;
             }
 
-            int y = world.getHeight(net.minecraft.world.gen.Heightmap.Type.WORLD_SURFACE, x, z);
-            Block blockAt = world.getBlockState(new BlockPos(x, y, z)).getBlock();
+            int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
+            Block blockAt = iworld.getBlockState(new BlockPos(x, y, z)).getBlock();
             if (blockAt == Blocks.AIR) {
-                // 50/50 red or brown mushroom
                 Block mushroom = random.nextBoolean() ? Blocks.RED_MUSHROOM : Blocks.BROWN_MUSHROOM;
-                world.setBlockState(new BlockPos(x, y, z), mushroom.getDefaultState(), 2);
+                iworld.setBlockState(new BlockPos(x, y, z), mushroom.getDefaultState(), 2);
             }
+        }
+    }
+
+    // =========================================================================
+    // Cloud generation based on zone type
+    // =========================================================================
+
+    /** Cached cloud block references (resolved lazily on first use). */
+    private static Block cachedCloudBlock;
+    private static Block cachedCloudRedBlock;
+    private static Block cachedCloudPendulumBlock;
+    private static boolean cloudBlocksCached = false;
+
+    private static void ensureCloudBlocksCached() {
+        if (cloudBlocksCached) return;
+        if (ModBlocks.cloudBlocks != null && ModBlocks.cloudBlocks.length == 3) {
+            cachedCloudBlock = ModBlocks.cloudBlocks[0];
+            cachedCloudRedBlock = ModBlocks.cloudBlocks[1];
+            cachedCloudPendulumBlock = ModBlocks.cloudBlocks[2];
+        }
+        cloudBlocksCached = true;
+    }
+
+    /**
+     * Generates cloud blocks in zone areas within this chunk.
+     *
+     * V7.0 cloud generation was centralized in mod_tungGeneration.generateSurface().
+     * Four WorldGenerator classes with different scatter patterns:
+     *   WorldGenTCL:   CL  blocks, wide/flat  [-9,+9] XZ, [-1,+2] Y
+     *   WorldGenPTCL:  PCL blocks, narrow column [-0,+0] XZ, [-5,+5] Y
+     *   WorldGenTTPCL: PCL blocks, wide/upward [-9,+9] XZ, [-1,+5] Y
+     *   WorldGenTRCL:  RCL blocks, wide/flat/down [-9,+9] XZ, [-2,+1] Y
+     *
+     * Zone mapping (from investigation doc):
+     *   TUNG   -> PCL (wide, 6 attempts) + CL (regular, 1 attempt)
+     *   GLASS  -> PCL (column, 2 attempts)
+     *   NETHER -> RCL (red, 2 attempts)
+     *   DEATH  -> RCL (red, 2 attempts) + CL (regular, 1 attempt)
+     *   WHITE  -> CL (regular, 1 attempt)
+     *   PURPLE -> CL (regular, 1 attempt)
+     *   YELLOW -> CL (regular, 1 attempt)
+     *   GREEN  -> CL (regular, 1 attempt)
+     *
+     * Each attempt picks a random origin within the chunk, then the generator
+     * runs 64 scatter iterations placing blocks around that origin.
+     *
+     * Uses IWorld (WorldGenRegion) for all block access -- safe from worker threads.
+     */
+    private void generateCloudDecoration(IWorld iworld, Random random, int chunkX, int chunkZ,
+                                          long worldSeed, BiomeType archetype,
+                                          ZoneStorage storage, net.minecraft.world.biome.provider.BiomeProvider biomeProvider) {
+        if (storage == null) return;
+        ensureCloudBlocksCached();
+        if (cachedCloudBlock == null) return;
+
+        // Resolve the chunk's zone type
+        ZoneType chunkZone = resolveZoneThreadSafe(worldSeed, chunkX + 8, chunkZ + 8, archetype, storage, biomeProvider);
+
+        // Determine which cloud generators to run based on zone
+        // TCL: wide/flat CL clouds
+        int tclAttempts = getCloudTCLAttempts(chunkZone);
+        // PTCL: narrow column PCL clouds
+        int ptclAttempts = getCloudPTCLAttempts(chunkZone);
+        // TTPCL: wide/upward PCL clouds
+        int ttpclAttempts = getCloudTTPCLAttempts(chunkZone);
+        // TRCL: wide/flat/down RCL clouds
+        int trclAttempts = getCloudTRCLAttempts(chunkZone);
+
+        if (tclAttempts == 0 && ptclAttempts == 0 && ttpclAttempts == 0 && trclAttempts == 0) {
+            return;
+        }
+
+        // TCL: wide/flat CL (Cloud)
+        for (int i = 0; i < tclAttempts; i++) {
+            int originX = chunkX + random.nextInt(16) + 10;
+            int originY = 80 + random.nextInt(100);
+            int originZ = chunkZ + random.nextInt(16) + 10;
+            generateCloudScatter(iworld, random, originX, originY, originZ,
+                cachedCloudBlock, 10, 10, 3, 2);
+        }
+
+        // PTCL: narrow column PCL (Pendulum Cloud)
+        for (int i = 0; i < ptclAttempts; i++) {
+            int originX = chunkX + random.nextInt(16) + 10;
+            int originY = 80 + random.nextInt(100);
+            int originZ = chunkZ + random.nextInt(16) + 10;
+            generateCloudScatter(iworld, random, originX, originY, originZ,
+                cachedCloudPendulumBlock, 1, 1, 6, 6);
+        }
+
+        // TTPCL: wide/upward PCL (Pendulum Cloud)
+        for (int i = 0; i < ttpclAttempts; i++) {
+            int originX = chunkX + random.nextInt(16) + 10;
+            int originY = 80 + random.nextInt(100);
+            int originZ = chunkZ + random.nextInt(16) + 10;
+            generateCloudScatter(iworld, random, originX, originY, originZ,
+                cachedCloudPendulumBlock, 10, 10, 6, 2);
+        }
+
+        // TRCL: wide/flat/down RCL (Red Cloud)
+        for (int i = 0; i < trclAttempts; i++) {
+            int originX = chunkX + random.nextInt(16) + 10;
+            int originY = 80 + random.nextInt(100);
+            int originZ = chunkZ + random.nextInt(16) + 10;
+            generateCloudScatter(iworld, random, originX, originY, originZ,
+                cachedCloudRedBlock, 10, 10, 2, 3);
+        }
+    }
+
+    /**
+     * Scatter 64 cloud blocks around an origin point.
+     *
+     * Port of V7.0 WorldGenTCL/WorldGenPTCL/WorldGenTTPCL/WorldGenTRCL.
+     * All four generators share the same structure:
+     *   for 64 iterations:
+     *     x = origin + nextInt(xSpread) - nextInt(xSpread)
+     *     z = origin + nextInt(zSpread) - nextInt(zSpread)
+     *     y = origin + nextInt(yUp) - nextInt(yDown)
+     *     if air and canPlaceBlockAt: place cloud block
+     *
+     * @param iworld   the world (WorldGenRegion)
+     * @param random   the random source
+     * @param originX  scatter center X
+     * @param originY  scatter center Y
+     * @param originZ  scatter center Z
+     * @param cloudBlock the block to place
+     * @param xSpread  max positive/negative XZ offset (nextInt argument)
+     * @param zSpread  max positive/negative XZ offset (nextInt argument)
+     * @param yUp      max upward Y offset (nextInt argument)
+     * @param yDown    max downward Y offset (nextInt argument)
+     */
+    private static void generateCloudScatter(IWorld iworld, Random random,
+                                              int originX, int originY, int originZ,
+                                              Block cloudBlock,
+                                              int xSpread, int zSpread, int yUp, int yDown) {
+        BlockState cloudState = cloudBlock.getDefaultState();
+        // Generate 3D blob clusters with Y thickness for visual interest.
+        int clusterCount = Math.max(1, (xSpread * zSpread) / 50);
+        for (int cluster = 0; cluster < clusterCount; cluster++) {
+            int cx = originX + random.nextInt(xSpread) - random.nextInt(xSpread);
+            int cz = originZ + random.nextInt(zSpread) - random.nextInt(zSpread);
+            int cy = originY + random.nextInt(yUp) - random.nextInt(yDown);
+
+            if (cy < 1 || cy > 254) continue;
+
+            int radius = 2 + random.nextInt(3); // 2-4 block radius (5-9 blocks wide)
+            int yThickness = 1 + random.nextInt(3); // 1-3 layers tall
+            for (int dy = 0; dy < yThickness; dy++) {
+                // Radius shrinks slightly on upper layers for a rounded shape
+                int layerRadius = (dy == 0) ? radius : Math.max(1, radius - dy);
+                for (int dx = -layerRadius; dx <= layerRadius; dx++) {
+                    for (int dz = -layerRadius; dz <= layerRadius; dz++) {
+                        if (dx * dx + dz * dz > layerRadius * layerRadius) continue;
+                        BlockPos pos = new BlockPos(cx + dx, cy + dy, cz + dz);
+                        if (pos.getY() > 254) continue;
+                        if (iworld.getBlockState(pos).isAir(iworld, pos)) {
+                            iworld.setBlockState(pos, cloudState, 2);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns TCL (wide/flat CL Cloud) attempts per chunk for a zone type.
+     * V7.0 mapping: mountain/winter/meadow/plains/tung/swamp/wasteland/taiga = 1
+     */
+    private static int getCloudTCLAttempts(ZoneType zone) {
+        switch (zone) {
+            case TUNG:
+            case PURPLE:
+            case WHITE:
+            case YELLOW:
+            case GREEN:
+                return 2;
+            default:
+                return 0;
+        }
+    }
+
+    /**
+     * Returns PTCL (narrow column PCL) attempts per chunk for a zone type.
+     * V7.0 mapping: glass biomes = 2
+     */
+    private static int getCloudPTCLAttempts(ZoneType zone) {
+        switch (zone) {
+            case GLASS:
+            case GLASS_HYBRID:
+                return 3;
+            default:
+                return 0;
+        }
+    }
+
+    /**
+     * Returns TTPCL (wide/upward PCL) attempts per chunk for a zone type.
+     * V7.0 mapping: tung biomes = 6 (heaviest cloud density)
+     */
+    private static int getCloudTTPCLAttempts(ZoneType zone) {
+        switch (zone) {
+            case TUNG:
+                return 4;
+            default:
+                return 0;
+        }
+    }
+
+    /**
+     * Returns TRCL (wide/flat/down RCL Red Cloud) attempts per chunk for a zone type.
+     * V7.0 mapping: death/nether biomes = 2
+     */
+    private static int getCloudTRCLAttempts(ZoneType zone) {
+        switch (zone) {
+            case NETHER:
+            case NETHER_HYBRID:
+                return 3;
+            default:
+                return 0;
         }
     }
 
@@ -1282,12 +2187,48 @@ public class ParameterizedBiome extends Biome {
             int chunkX = blockX >> 4;
             int chunkZ = blockZ >> 4;
             ZoneStorage storage = ZoneStorage.get(world);
+            if (storage != null) {
+                ZoneType stored = storage.getZone(chunkX, chunkZ);
+                if (stored != null) {
+                    return stored;
+                }
+                // getOrAssignZone stores the result + may flood-fill (safe: flood-fill
+                // skips on worker threads to avoid deadlock)
+                return storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
+            }
+        }
+        // Pure noise fallback — no chunk access, always safe
+        return ZoneResolver.getZone(worldSeed, blockX, blockZ, archetype);
+    }
+
+    /**
+     * Thread-safe zone resolution using seed + BiomeProvider instead of World.
+     *
+     * This is the primary zone resolution path for 1.14.4+ worker threads
+     * (buildSurface, decorate). It never touches World, never triggers chunk
+     * loading, and never calls getSavedData().
+     *
+     * @param worldSeed     the world seed for Voronoi fallback
+     * @param blockX        block X coordinate
+     * @param blockZ        block Z coordinate
+     * @param archetype     biome archetype for weight table selection
+     * @param storage       pre-fetched ZoneStorage (may be null for pure Voronoi fallback)
+     * @param biomeProvider pre-fetched BiomeProvider for flood-fill (may be null)
+     * @return the zone type at this position
+     */
+    private static ZoneType resolveZoneThreadSafe(long worldSeed, int blockX, int blockZ,
+                                                   BiomeType archetype, ZoneStorage storage,
+                                                   net.minecraft.world.biome.provider.BiomeProvider biomeProvider) {
+        if (storage != null) {
+            int chunkX = blockX >> 4;
+            int chunkZ = blockZ >> 4;
             ZoneType stored = storage.getZone(chunkX, chunkZ);
             if (stored != null) {
                 return stored;
             }
-            return storage.getOrAssignZone(world, chunkX, chunkZ, archetype);
+            return storage.getOrAssignZone(worldSeed, biomeProvider, chunkX, chunkZ, archetype);
         }
+        // Pure noise fallback -- no chunk access, always safe
         return ZoneResolver.getZone(worldSeed, blockX, blockZ, archetype);
     }
 
@@ -1368,7 +2309,8 @@ public class ParameterizedBiome extends Biome {
         }
         net.minecraft.util.ResourceLocation rl = new net.minecraft.util.ResourceLocation(entityId);
         EntityType<?> type = net.minecraftforge.registries.ForgeRegistries.ENTITIES.getValue(rl);
-        if (type == null) {
+        // ForgeRegistries returns PIG for unknown entity IDs (same as AIR for unknown blocks)
+        if (type == null || type == EntityType.PIG) {
             System.err.println("[BicBiomeCraft] WARNING: Entity not found for spawn: " + entityId);
             return null;
         }
@@ -1381,6 +2323,18 @@ public class ParameterizedBiome extends Biome {
 
     public BiomeDefinition getDefinition() {
         return definition;
+    }
+
+    /**
+     * Populates the biome's spawn lists from BiomeDefinition data.
+     * Called from ModBiomes.registerAll() during FMLCommonSetupEvent,
+     * AFTER all registries are frozen. This ensures EntityType lookups
+     * resolve correctly (not to PIG fallback).
+     */
+    public void populateSpawnLists() {
+        addSpawnEntries(definition.monsterSpawns(), EntityClassification.MONSTER);
+        addSpawnEntries(definition.creatureSpawns(), EntityClassification.CREATURE);
+        addSpawnEntries(definition.waterCreatureSpawns(), EntityClassification.WATER_CREATURE);
     }
 
     public TerrainProfile getProfile() {

@@ -14,6 +14,7 @@ public class ModRecipes {
 
     public static void registerAll() {
         // All recipes are JSON-based in 1.14.4. Nothing to register programmatically.
-        System.out.println("[BicBiomeCraft] Recipes loaded from JSON data pack (31 plank recipes).");
+        // 31 plank recipes + 5 reyuki dye recipes = 36 total
+        System.out.println("[BicBiomeCraft] Recipes loaded from JSON data pack (36 recipes).");
     }
 }

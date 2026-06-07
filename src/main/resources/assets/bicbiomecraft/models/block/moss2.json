@@ -1,0 +1,6 @@
+{
+    "parent": "block/carpet",
+    "textures": {
+        "wool": "bicbiomecraft:blocks/moss2"
+    }
+}

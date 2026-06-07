@@ -3,6 +3,7 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.ZoneType;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fml.network.NetworkDirection;
 import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.world.World;
@@ -70,6 +71,44 @@ public class ZoneSyncEventHandler {
                     count++;
                 }
             }
+        }
+    }
+
+    /**
+     * Set the cached server world reference and ZoneStorage singleton on world load.
+     * This fires BEFORE any chunk generation, ensuring buildSurface() and
+     * decorate() have access to ZoneStorage + BiomeProvider from the very first
+     * surface gen call. The cached values are safe to read from worker threads.
+     */
+    @SubscribeEvent
+    public void onWorldLoad(WorldEvent.Load event) {
+        if (event.getWorld() instanceof ServerWorld) {
+            ZoneStorage.initServerInstance((ServerWorld) event.getWorld());
+        }
+    }
+
+    /**
+     * Clear the cached server world reference when a world unloads.
+     * Prevents stale references across saves.
+     */
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        ZoneStorage.clearServerInstance();
+    }
+
+    /**
+     * Flush deferred dirty flag on world tick. ZoneStorage.setDirtyDeferred()
+     * is called from worker threads; this ensures the actual markDirty() I/O
+     * scheduling only happens on the server thread.
+     */
+    @SubscribeEvent
+    public void onWorldTick(TickEvent.WorldTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        if (!(event.world instanceof ServerWorld)) return;
+
+        ZoneStorage storage = ZoneStorage.get(event.world);
+        if (storage != null) {
+            storage.flushDirty();
         }
     }
 }
