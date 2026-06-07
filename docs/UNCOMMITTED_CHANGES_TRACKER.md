@@ -320,3 +320,26 @@ Skip 1.13.2 (not a development target).
 - Zone tag code commented out (not deleted) for easy re-enable
 
 **Docs added:** docs/ISSUE_vegetation_y_sampling.md, docs/tree_architecture.html
+
+### Session 3 Fixes (2026-06-07, commit cf5d96a)
+
+**Cloud config to data layer (ZoneType.java, ParameterizedBiome.java)**
+- 4 cloud attempt fields on ZoneType enum (tclAttempts, ptclAttempts, ttpclAttempts, trclAttempts)
+- Replaces 4 hardcoded switch statements (~50 lines removed from ParameterizedBiome)
+- V7.0 mapping: TUNG=TCL+TTPCL, GLASS=PTCL, NETHER=TRCL, all others=0
+
+**Vegetation heightmap fix (ParameterizedBiome.java)**
+- Flowers, dead bushes, reeds switched from random.nextInt(128) to heightmap
+- Mushrooms kept random Y (underground), water lilies kept descend-to-water
+
+**Huge sapling model fix (TintedBlockModelLoader.java)**
+- 6 original colors use V7.0 custom textures (blocks/huge_*_sapling.png)
+- 4 tinted colors use tinted jungle sapling (dynamically generated)
+- Deleted 12 broken static model JSONs (wrong path, no tintindex)
+
+**Projectile renderer (ClientProxy.java)**
+- ParameterizedProjectile renderer registered — staff weapons now visible
+
+**EntityTungBoss (EntityTungBoss.java)**
+- Immune to fire damage + own EntityTungFireball
+- Drops TungChops + Arrow always, 1/3 chance TungSword/TungIngot/Diamond

@@ -79,6 +79,11 @@ public class ParameterizedLeafBlock extends Block implements IShearable {
         return BlockRenderLayer.CUTOUT_MIPPED;
     }
 
+    @Override
+    public boolean isSolid(BlockState state) {
+        return false;
+    }
+
     // -------------------------------------------------------------------------
     // Shearing
     // -------------------------------------------------------------------------

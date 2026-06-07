@@ -49,20 +49,20 @@ public final class BicTerrainNoise {
         0.1f,   // SURFACE
         0.1f,   // SHALLOW
         0.15f,  // GENTLE
-        0.25f,  // ROLLING
-        0.45f,  // HILLS
-        0.7f,   // DRAMATIC
-        1.2f,   // PEAKS
+        0.3f,   // ROLLING
+        0.6f,   // HILLS
+        1.5f,   // DRAMATIC
+        4.0f,   // PEAKS — M-tier drama, gated by rarity + archetype intensity
     };
 
     private static final float[] HEIGHT_VARIATIONS = {
-        0.2f,   // SURFACE — very flat
-        0.35f,  // SHALLOW — subtle undulation
-        0.5f,   // GENTLE — gentle slopes
-        0.8f,   // ROLLING — noticeable hills
-        1.1f,   // HILLS — significant terrain
-        1.6f,   // DRAMATIC — steep slopes
-        2.5f,   // PEAKS — mountain peaks
+        0.2f,   // SURFACE
+        0.4f,   // SHALLOW
+        0.6f,   // GENTLE
+        1.0f,   // ROLLING
+        1.5f,   // HILLS
+        3.0f,   // DRAMATIC
+        6.0f,   // PEAKS — V7.0 M-tier was 7.0; this is close but intensity-gated
     };
 
     private BicTerrainNoise() {}
@@ -78,11 +78,8 @@ public final class BicTerrainNoise {
      */
     public static void getTerrainValues(long worldSeed, int blockX, int blockZ, float[] out, float intensity) {
         float noise = sampleTerrainNoise(worldSeed, blockX, blockZ);
-        noise *= intensity;
-        if (noise > 1.0f) noise = 1.0f;
-        if (noise < -1.0f) noise = -1.0f;
-        out[0] = interpolateProfile(noise, BASE_HEIGHTS);
-        out[1] = interpolateProfile(noise, HEIGHT_VARIATIONS);
+        out[0] = interpolateProfile(noise, BASE_HEIGHTS) * intensity;
+        out[1] = interpolateProfile(noise, HEIGHT_VARIATIONS) * intensity;
     }
 
     /**
@@ -120,6 +117,15 @@ public final class BicTerrainNoise {
         double combined = primary * WEIGHT_PRIMARY
                         + secondary * WEIGHT_SECONDARY
                         + tertiary * WEIGHT_TERTIARY;
+
+        // Trimodal shaping: three terrain clusters (flat / moderate / dramatic)
+        // with fatter tails reaching extreme peaks.
+        // Blend of pow(0.7) (keeps moderate middle) and pow(0.4) (pushes to extremes).
+        double abs = Math.abs(combined);
+        double sign = combined >= 0 ? 1.0 : -1.0;
+        double moderate = Math.pow(abs, 0.7);   // some middle mass
+        double extreme  = Math.pow(abs, 0.4);   // fatter tails, stronger extremes
+        combined = sign * (0.55 * moderate + 0.45 * extreme) * 1.3;
 
         if (combined > 1.0) combined = 1.0;
         if (combined < -1.0) combined = -1.0;

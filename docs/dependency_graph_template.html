@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>BicBiomeCraft Dependency Graph</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #1a1a2e; color: #e0e0e0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+
+#controls {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  background: rgba(16, 16, 36, 0.95); padding: 8px 12px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  border-bottom: 1px solid #333;
+}
+#controls .title { font-size: 15px; font-weight: 700; color: #99FFFF; margin-right: 12px; white-space: nowrap; }
+#controls input[type="text"] {
+  background: #222; border: 1px solid #555; color: #eee; padding: 4px 8px;
+  border-radius: 3px; width: 200px; font-size: 13px;
+}
+#controls .filter-group { display: flex; gap: 4px; flex-wrap: wrap; }
+#controls .filter-group label {
+  font-size: 11px; padding: 2px 6px; border-radius: 3px;
+  cursor: pointer; user-select: none; border: 1px solid #444;
+}
+#controls .filter-group label.active { border-color: #99FFFF; color: #99FFFF; }
+#controls .filter-group label:hover { border-color: #77cccc; }
+#controls .separator { width: 1px; height: 20px; background: #444; margin: 0 4px; }
+#controls .generated { font-size: 10px; color: #888; margin-left: auto; }
+
+#tooltip {
+  position: fixed; display: none; z-index: 200;
+  background: rgba(20, 20, 40, 0.95); border: 1px solid #555;
+  border-radius: 4px; padding: 8px 10px; max-width: 350px;
+  font-size: 12px; pointer-events: none; line-height: 1.4;
+}
+#tooltip .tt-label { font-weight: 700; color: #99FFFF; margin-bottom: 2px; }
+#tooltip .tt-type { color: #aaa; font-size: 11px; }
+#tooltip .tt-path { color: #888; font-size: 11px; font-style: italic; margin-top: 2px; }
+#tooltip .tt-desc { color: #ccc; margin-top: 4px; }
+
+#legend {
+  position: fixed; bottom: 10px; left: 10px; z-index: 100;
+  background: rgba(16, 16, 36, 0.9); border: 1px solid #333;
+  border-radius: 4px; padding: 8px 12px; font-size: 11px;
+}
+#legend .legend-title { font-weight: 700; margin-bottom: 4px; color: #99FFFF; }
+#legend .legend-row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+#legend .legend-swatch { width: 12px; height: 12px; border-radius: 2px; }
+#legend .legend-line { width: 20px; height: 2px; }
+
+canvas { display: block; }
+</style>
+</head>
+<body>
+
+<div id="controls">
+  <span class="title">BicBiomeCraft Dependencies</span>
+  <input type="text" id="search" placeholder="Search nodes..." />
+  <div class="separator"></div>
+  <div class="filter-group" id="type-filters">
+    <label class="active" data-type="code">Code</label>
+    <label class="active" data-type="registry">Registry</label>
+    <label class="active" data-type="asset">Asset</label>
+    <label class="active" data-type="texture">Texture</label>
+  </div>
+  <div class="separator"></div>
+  <div class="filter-group" id="system-filters">
+    <label class="active" data-system="Trees">Trees</label>
+    <label class="active" data-system="Zones">Zones</label>
+    <label class="active" data-system="Clouds">Clouds</label>
+    <label class="active" data-system="Entities">Entities</label>
+    <label class="active" data-system="Materials">Materials</label>
+    <label class="active" data-system="Blocks">Blocks</label>
+    <label class="active" data-system="Items">Items</label>
+    <label class="active" data-system="Biomes">Biomes</label>
+  </div>
+  <span class="generated" id="gen-time"></span>
+</div>
+
+<div id="tooltip">
+  <div class="tt-label"></div>
+  <div class="tt-type"></div>
+  <div class="tt-path"></div>
+  <div class="tt-desc"></div>
+</div>
+
+<div id="legend">
+  <div class="legend-title">Node Types</div>
+  <div class="legend-row"><div class="legend-swatch" style="background:#4fc3f7"></div> Code</div>
+  <div class="legend-row"><div class="legend-swatch" style="background:#ff8a65"></div> Registry</div>
+  <div class="legend-row"><div class="legend-swatch" style="background:#aed581"></div> Asset</div>
+  <div class="legend-row"><div class="legend-swatch" style="background:#ce93d8"></div> Texture</div>
+  <div class="legend-title" style="margin-top:6px">Edge Types</div>
+  <div class="legend-row"><div class="legend-line" style="background:#4488aa"></div> imports</div>
+  <div class="legend-row"><div class="legend-line" style="background:#ff6644"></div> extends</div>
+  <div class="legend-row"><div class="legend-line" style="background:#44cc44"></div> implements</div>
+  <div class="legend-row"><div class="legend-line" style="background:#ffaa00"></div> registers</div>
+  <div class="legend-row"><div class="legend-line" style="background:#aa44ff"></div> references</div>
+  <div class="legend-title" style="margin-top:6px">Indicators</div>
+  <div class="legend-row"><div class="legend-swatch" style="background:transparent;border:2px solid #ff4444;border-radius:50%"></div> Broken chain</div>
+</div>
+
+<canvas id="graph"></canvas>
+
+<script>
+// Data is inlined by gen_graph.sh -- if empty, run: bash docs/gen_graph.sh
+if (!window.GRAPH_DATA) window.GRAPH_DATA = { nodes: [], edges: [], broken: [], generated: 'Run gen_graph.sh' };
+if (!window.GRAPH_DESCRIPTIONS) window.GRAPH_DESCRIPTIONS = {};
+</script>
+<script>
+// INLINE_GRAPH_DATA
+</script>
+<script>
+// INLINE_GRAPH_DESCRIPTIONS
+</script>
+<script>
+(function() {
+  'use strict';
+
+  const canvas = document.getElementById('graph');
+  const ctx = canvas.getContext('2d');
+  const tooltip = document.getElementById('tooltip');
+  const searchInput = document.getElementById('search');
+
+  // --- Data ---
+  const data = window.GRAPH_DATA || { nodes: [], edges: [], broken: [], generated: '' };
+  const descriptions = window.GRAPH_DESCRIPTIONS || {};
+
+  document.getElementById('gen-time').textContent = 'Data generated: ' + (data.generated || 'unknown');
+
+  // Build broken set
+  const brokenSet = new Set(data.broken.map(b => b.key));
+
+  // --- Colors ---
+  const TYPE_COLORS = {
+    code: '#4fc3f7',
+    registry: '#ff8a65',
+    asset: '#aed581',
+    texture: '#ce93d8'
+  };
+  const EDGE_COLORS = {
+    imports: '#4488aa',
+    extends: '#ff6644',
+    implements: '#44cc44',
+    registers: '#ffaa00',
+    references: '#aa44ff'
+  };
+
+  // --- Filters ---
+  let activeTypes = new Set(['code', 'registry', 'asset', 'texture']);
+  let activeSystems = new Set(['Trees', 'Zones', 'Clouds', 'Entities', 'Materials', 'Blocks', 'Items', 'Biomes']);
+  let searchTerm = '';
+  let highlightedNode = null;
+  let highlightChain = new Set();
+
+  // --- Setup filter toggles ---
+  document.querySelectorAll('#type-filters label').forEach(label => {
+    label.addEventListener('click', () => {
+      const t = label.dataset.type;
+      if (activeTypes.has(t)) { activeTypes.delete(t); label.classList.remove('active'); }
+      else { activeTypes.add(t); label.classList.add('active'); }
+    });
+  });
+  document.querySelectorAll('#system-filters label').forEach(label => {
+    label.addEventListener('click', () => {
+      const s = label.dataset.system;
+      if (activeSystems.has(s)) { activeSystems.delete(s); label.classList.remove('active'); }
+      else { activeSystems.add(s); label.classList.add('active'); }
+    });
+  });
+  searchInput.addEventListener('input', () => { searchTerm = searchInput.value.toLowerCase(); });
+
+  // --- Node visibility ---
+  function isVisible(node) {
+    if (!activeTypes.has(node.type)) return false;
+    if (!activeSystems.has(node.system)) return false;
+    if (searchTerm && !node.label.toLowerCase().includes(searchTerm) && !node.key.toLowerCase().includes(searchTerm)) return false;
+    return true;
+  }
+
+  // --- Connection count for sizing ---
+  const connectionCount = new Array(data.nodes.length).fill(0);
+  data.edges.forEach(e => { connectionCount[e.source]++; connectionCount[e.target]++; });
+  const maxConn = Math.max(1, ...connectionCount);
+
+  function nodeRadius(node) {
+    const base = 4;
+    const scale = 12;
+    return base + scale * (connectionCount[node.id] / maxConn);
+  }
+
+  // --- Physics simulation ---
+  const nodes = data.nodes.map(n => ({
+    ...n,
+    x: Math.random() * 1200 - 600,
+    y: Math.random() * 800 - 400,
+    vx: 0, vy: 0
+  }));
+
+  // Build adjacency for highlight
+  const outEdges = new Array(nodes.length).fill(null).map(() => []);
+  const inEdges = new Array(nodes.length).fill(null).map(() => []);
+  data.edges.forEach((e, i) => {
+    outEdges[e.source].push(i);
+    inEdges[e.target].push(i);
+  });
+
+  function getChain(nodeId) {
+    const chain = new Set([nodeId]);
+    // Upstream (things this node depends on)
+    const upQueue = [nodeId];
+    while (upQueue.length) {
+      const cur = upQueue.pop();
+      outEdges[cur].forEach(ei => {
+        const t = data.edges[ei].target;
+        if (!chain.has(t)) { chain.add(t); upQueue.push(t); }
+      });
+    }
+    // Downstream (things that depend on this node)
+    const downQueue = [nodeId];
+    while (downQueue.length) {
+      const cur = downQueue.pop();
+      inEdges[cur].forEach(ei => {
+        const s = data.edges[ei].source;
+        if (!chain.has(s)) { chain.add(s); downQueue.push(s); }
+      });
+    }
+    return chain;
+  }
+
+  // --- Camera ---
+  let camX = 0, camY = 0, camZoom = 1;
+  let dragging = false, dragNode = null;
+  let lastMouse = { x: 0, y: 0 };
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - canvas.width / 2) / camZoom + camX,
+      y: (sy - canvas.height / 2) / camZoom + camY
+    };
+  }
+
+  function worldToScreen(wx, wy) {
+    return {
+      x: (wx - camX) * camZoom + canvas.width / 2,
+      y: (wy - camY) * camZoom + canvas.height / 2
+    };
+  }
+
+  // --- Input ---
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 0.9 : 1.1;
+    camZoom = Math.max(0.1, Math.min(10, camZoom * factor));
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    const world = screenToWorld(e.clientX, e.clientY);
+    // Check if clicking a node
+    let closest = null, closestDist = Infinity;
+    nodes.forEach(n => {
+      if (!isVisible(n)) return;
+      const dx = n.x - world.x, dy = n.y - world.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const r = nodeRadius(n) / camZoom;
+      if (dist < r + 5 / camZoom && dist < closestDist) {
+        closest = n; closestDist = dist;
+      }
+    });
+    if (closest) {
+      dragNode = closest;
+      highlightedNode = closest.id;
+      highlightChain = getChain(closest.id);
+    } else {
+      dragging = true;
+      highlightedNode = null;
+      highlightChain = new Set();
+    }
+    lastMouse = { x: e.clientX, y: e.clientY };
+  });
+
+  canvas.addEventListener('mousemove', (e) => {
+    const dx = e.clientX - lastMouse.x;
+    const dy = e.clientY - lastMouse.y;
+    lastMouse = { x: e.clientX, y: e.clientY };
+
+    if (dragNode) {
+      dragNode.x += dx / camZoom;
+      dragNode.y += dy / camZoom;
+      dragNode.vx = 0; dragNode.vy = 0;
+    } else if (dragging) {
+      camX -= dx / camZoom;
+      camY -= dy / camZoom;
+    }
+
+    // Tooltip
+    const world = screenToWorld(e.clientX, e.clientY);
+    let hovered = null;
+    nodes.forEach(n => {
+      if (!isVisible(n)) return;
+      const ddx = n.x - world.x, ddy = n.y - world.y;
+      const dist = Math.sqrt(ddx * ddx + ddy * ddy);
+      if (dist < nodeRadius(n) / camZoom + 3 / camZoom) hovered = n;
+    });
+
+    if (hovered) {
+      tooltip.style.display = 'block';
+      tooltip.style.left = (e.clientX + 12) + 'px';
+      tooltip.style.top = (e.clientY + 12) + 'px';
+      tooltip.querySelector('.tt-label').textContent = hovered.label;
+      tooltip.querySelector('.tt-type').textContent = hovered.type + ' / ' + hovered.system;
+      tooltip.querySelector('.tt-path').textContent = hovered.path || '';
+      const desc = descriptions[hovered.key] || 'No description';
+      tooltip.querySelector('.tt-desc').textContent = desc;
+    } else {
+      tooltip.style.display = 'none';
+    }
+  });
+
+  canvas.addEventListener('mouseup', () => { dragging = false; dragNode = null; });
+
+  // --- Simulation ---
+  function simulate() {
+    const repulsion = 800;
+    const attraction = 0.005;
+    const damping = 0.85;
+    const idealLen = 80;
+
+    // Only simulate visible nodes
+    const visible = nodes.filter(isVisible);
+    const visibleSet = new Set(visible.map(n => n.id));
+
+    // Repulsion
+    for (let i = 0; i < visible.length; i++) {
+      for (let j = i + 1; j < visible.length; j++) {
+        const a = visible[i], b = visible[j];
+        let dx = a.x - b.x, dy = a.y - b.y;
+        let dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        let force = repulsion / (dist * dist);
+        let fx = (dx / dist) * force, fy = (dy / dist) * force;
+        a.vx += fx; a.vy += fy;
+        b.vx -= fx; b.vy -= fy;
+      }
+    }
+
+    // Attraction along edges
+    data.edges.forEach(e => {
+      if (!visibleSet.has(e.source) || !visibleSet.has(e.target)) return;
+      const a = nodes[e.source], b = nodes[e.target];
+      let dx = b.x - a.x, dy = b.y - a.y;
+      let dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      let force = (dist - idealLen) * attraction;
+      let fx = (dx / dist) * force, fy = (dy / dist) * force;
+      a.vx += fx; a.vy += fy;
+      b.vx -= fx; b.vy -= fy;
+    });
+
+    // Center gravity
+    visible.forEach(n => {
+      n.vx -= n.x * 0.0002;
+      n.vy -= n.y * 0.0002;
+    });
+
+    // Integrate
+    visible.forEach(n => {
+      n.vx *= damping; n.vy *= damping;
+      n.x += n.vx; n.y += n.vy;
+    });
+  }
+
+  // --- Render ---
+  function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(camZoom, camZoom);
+    ctx.translate(-camX, -camY);
+
+    const visibleSet = new Set(nodes.filter(isVisible).map(n => n.id));
+
+    // Draw edges
+    data.edges.forEach(e => {
+      if (!visibleSet.has(e.source) || !visibleSet.has(e.target)) return;
+      const a = nodes[e.source], b = nodes[e.target];
+      const inChain = highlightChain.size > 0 && highlightChain.has(e.source) && highlightChain.has(e.target);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = EDGE_COLORS[e.type] || '#444';
+      ctx.globalAlpha = highlightChain.size > 0 ? (inChain ? 0.8 : 0.05) : 0.3;
+      ctx.lineWidth = inChain ? 2 / camZoom : 1 / camZoom;
+      ctx.stroke();
+    });
+
+    ctx.globalAlpha = 1;
+
+    // Draw nodes
+    nodes.forEach(n => {
+      if (!isVisible(n)) return;
+      const r = nodeRadius(n) / camZoom;
+      const inChain = highlightChain.size === 0 || highlightChain.has(n.id);
+      const isBroken = brokenSet.has(n.key);
+
+      ctx.globalAlpha = inChain ? 1 : 0.15;
+
+      // Broken ring
+      if (isBroken) {
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, r + 3 / camZoom, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ff4444';
+        ctx.lineWidth = 2 / camZoom;
+        ctx.stroke();
+      }
+
+      // Node fill
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = TYPE_COLORS[n.type] || '#888';
+      if (n.id === highlightedNode) ctx.fillStyle = '#ffffff';
+      ctx.fill();
+
+      // Label (only when zoomed in enough or highlighted)
+      if (camZoom > 0.6 || n.id === highlightedNode || (highlightChain.size > 0 && highlightChain.has(n.id))) {
+        ctx.font = (10 / camZoom) + 'px sans-serif';
+        ctx.fillStyle = inChain ? '#eee' : '#666';
+        ctx.textAlign = 'center';
+        ctx.fillText(n.label, n.x, n.y + r + 12 / camZoom);
+      }
+    });
+
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  // --- Main loop ---
+  function loop() {
+    simulate();
+    render();
+    requestAnimationFrame(loop);
+  }
+  loop();
+
+})();
+</script>
+</body>
+</html>

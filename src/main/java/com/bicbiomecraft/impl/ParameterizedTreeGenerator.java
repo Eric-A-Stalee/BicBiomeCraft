@@ -165,6 +165,7 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
             baseY--;
         }
         if (baseY < 1) return false;
+        if (!isSoilBlock(world, new BlockPos(x, baseY, z))) return false;
 
         for (int ty = baseY + 1; ty < y + height; ty++) {
             this.setBlockState(world, new BlockPos(x, ty, z), log.getDefaultState());
