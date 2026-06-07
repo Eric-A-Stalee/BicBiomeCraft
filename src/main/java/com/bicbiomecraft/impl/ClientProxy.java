@@ -15,7 +15,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraftforge.fml.client.registry.IRenderFactory;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.renderer.entity.model.BipedModel;
-import net.minecraft.client.renderer.entity.model.ZombieModel;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.RenderTypeLookup;
 import net.minecraftforge.common.MinecraftForge;
@@ -119,18 +118,40 @@ public class ClientProxy {
             + hugeSapCount + " huge saplings (cutout).");
     }
 
+    /**
+     * Creates a BipedModel that suppresses leg/arm swing animation for flying mobs.
+     * Without this, flying entities animate as if walking.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static BipedModel createFlyingBipedModel() {
+        return new BipedModel(0.0F) {
+            @Override
+            public void setupAnim(net.minecraft.entity.LivingEntity entityIn, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+                super.setupAnim(entityIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+                this.rightLeg.xRot = 0.0F;
+                this.leftLeg.xRot = 0.0F;
+                this.rightArm.xRot = 0.0F;
+                this.leftArm.xRot = 0.0F;
+            }
+        };
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void registerRenderers() {
+        // BipedModel used instead of ZombieModel to avoid ClassCastException --
+        // ZombieModel.isAggressive() casts to ZombieEntity which crashes for our MonsterEntity subclasses.
+
         RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_MONSTER,
-            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new BipedModel(0.0F), 0.5F,
                 new ResourceLocation("bicbiomecraft", "textures/entity/tung_monster.png")));
 
+        // Flying mobs: suppressed leg animation
         RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_SOUL_EATER,
-            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, createFlyingBipedModel(), 0.5F,
                 new ResourceLocation("bicbiomecraft", "textures/entity/tung_soul_eater.png")));
 
         RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_BOSS,
-            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, new ZombieModel(0.0F, true), 0.5F,
+            (IRenderFactory) manager -> new RenderBicBiomeMob(manager, createFlyingBipedModel(), 0.5F,
                 new ResourceLocation("bicbiomecraft", "textures/entity/tung_evil_fire.png")));
 
         RenderingRegistry.registerEntityRenderingHandler(ModEntities.WONDERER,

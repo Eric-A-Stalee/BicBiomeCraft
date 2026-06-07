@@ -52,6 +52,8 @@ public class EntityTungBoss extends MonsterEntity {
 
     public EntityTungBoss(EntityType<? extends MonsterEntity> type, World world) {
         super(type, world);
+        this.goalSelector.addGoal(7, new LookAtGoal(this, PlayerEntity.class, 64.0F));
+        this.goalSelector.addGoal(8, new LookRandomlyGoal(this));
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, PlayerEntity.class, true));
     }
 
