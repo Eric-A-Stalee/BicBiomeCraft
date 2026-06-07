@@ -1,73 +1,100 @@
 package com.bicbiomecraft.impl;
 
-import com.bicbiomecraft.data.TerrainProfile;
-
 /**
  * Position-based terrain height noise for BicBiomeCraft.
  *
- * This provides per-column terrain height variation WITHIN a single biome ID.
- * The noise determines which TerrainProfile (flat, hills, elevated, etc.) applies
- * at each world XZ position, with smooth blending between profiles.
+ * Provides per-column terrain height variation WITHIN a single biome ID.
+ * Uses 3-octave fractal noise for natural-looking terrain with smooth
+ * transitions between 7 height tiers (matching V7.0's 7 terrain layers).
  *
- * Uses a different noise scale and seed offset from ChromaticColorProvider so that
- * terrain zones and color zones are independent (a hill can be any color).
+ * Octave structure:
+ *   Primary   (scale 0.003, weight 0.65) — broad terrain zones (~330 blocks)
+ *   Secondary (scale 0.008, weight 0.25) — regional variation (~125 blocks)
+ *   Tertiary  (scale 0.02,  weight 0.10) — local undulation (~50 blocks)
  *
- * The noise operates at a coarser scale than color noise (scale=0.004 vs 0.01)
- * so terrain regions are larger and more geologically plausible.
+ * The combined noise is scaled by an archetype-specific terrainIntensity
+ * (from BiomeType) before profile lookup. A GRASSLAND at 0.4 rarely exceeds
+ * gentle rolling; a MOUNTAIN at 1.3 regularly reaches dramatic peaks.
+ *
+ * NOTE: On 1.18.2+, this class is NOT used by a terrain coremod (the old
+ * depth/scale coremod approach does not work with NoiseRouter-based terrain).
+ * It is retained for SubBiomeOverlay F3 display and future DensityFunction use.
  */
 public final class BicTerrainNoise {
 
-    /** Noise scale - larger zones than color noise for geological plausibility. */
-    private static final double SCALE = 0.004;
-
-    /** Seed offset to decouple terrain noise from color noise. */
     private static final long SEED_OFFSET = 0xDEADBEEFCAFEBABEL;
+    private static final long OCTAVE2_OFFSET = 0x12345678ABCDEF0L;
+    private static final long OCTAVE3_OFFSET = 0xFEDCBA9876543210L;
+
+    private static final double SCALE_PRIMARY   = 0.003;
+    private static final double SCALE_SECONDARY = 0.008;
+    private static final double SCALE_TERTIARY  = 0.02;
+
+    private static final double WEIGHT_PRIMARY   = 0.65;
+    private static final double WEIGHT_SECONDARY = 0.25;
+    private static final double WEIGHT_TERTIARY  = 0.10;
 
     /**
-     * Terrain profiles ordered from lowest to highest, used for noise-to-height mapping.
-     * The noise value [-1, 1] is mapped across these profiles with smooth blending.
+     * 7 terrain tiers matching V7.0's terrain layer system.
+     * Noise thresholds map the [-1, 1] noise range to these tiers.
      *
-     * Distribution:
-     *   [-1.0, -0.3)  -> SURFACE (flat, most common by noise distribution)
-     *   [-0.3,  0.1)  -> GENTLE (slightly rolling)
-     *   [ 0.1,  0.4)  -> ROLLING (moderate hills)
-     *   [ 0.4,  0.7)  -> HILLS (significant hills)
-     *   [ 0.7,  1.0]  -> ELEVATED (dramatic peaks, rare)
+     * Distribution (before intensity scaling):
+     *   [-1.00, -0.40)  -> SURFACE   (flat plains, ~30%)
+     *   [-0.40, -0.10)  -> SHALLOW   (barely perceptible, ~15%)
+     *   [-0.10,  0.15)  -> GENTLE    (gentle rolling, ~13%)
+     *   [ 0.15,  0.35)  -> ROLLING   (moderate hills, ~10%)
+     *   [ 0.35,  0.55)  -> HILLS     (significant, ~10%)
+     *   [ 0.55,  0.75)  -> DRAMATIC  (steep slopes, ~10%)
+     *   [ 0.75,  1.00]  -> PEAKS     (mountain peaks, ~12%)
      */
-    private static final float[] THRESHOLDS = { -0.3f, 0.1f, 0.4f, 0.7f };
+    private static final float[] THRESHOLDS = { -0.4f, -0.1f, 0.15f, 0.35f, 0.55f, 0.75f };
 
     private static final float[] BASE_HEIGHTS = {
-        TerrainProfile.SURFACE.baseHeight(),   // [-1.0, -0.3)
-        TerrainProfile.GENTLE.baseHeight(),    // [-0.3,  0.1)
-        TerrainProfile.ROLLING.baseHeight(),   // [ 0.1,  0.4)
-        TerrainProfile.HILLS.baseHeight(),     // [ 0.4,  0.7)
-        TerrainProfile.ELEVATED.baseHeight()   // [ 0.7,  1.0]
+        0.1f,   // SURFACE
+        0.1f,   // SHALLOW
+        0.15f,  // GENTLE
+        0.25f,  // ROLLING
+        0.45f,  // HILLS
+        0.7f,   // DRAMATIC
+        1.2f,   // PEAKS
     };
 
     private static final float[] HEIGHT_VARIATIONS = {
-        TerrainProfile.SURFACE.heightVariation(),   // [-1.0, -0.3)
-        TerrainProfile.GENTLE.heightVariation(),    // [-0.3,  0.1)
-        TerrainProfile.ROLLING.heightVariation(),   // [ 0.1,  0.4)
-        TerrainProfile.HILLS.heightVariation(),     // [ 0.4,  0.7)
-        TerrainProfile.ELEVATED.heightVariation()   // [ 0.7,  1.0]
+        0.2f,   // SURFACE
+        0.35f,  // SHALLOW
+        0.5f,   // GENTLE
+        0.8f,   // ROLLING
+        1.1f,   // HILLS
+        1.6f,   // DRAMATIC
+        2.5f,   // PEAKS
     };
 
     private BicTerrainNoise() {}
 
     /**
-     * Get both rootHeight and heightVariation for a given world position in one
-     * noise sample. Callers that need both values should use this to avoid
-     * redundant noise computation.
+     * Get both rootHeight and heightVariation with archetype-specific intensity.
      *
      * @param worldSeed The world seed for determinism
      * @param blockX    World X coordinate (block-level)
      * @param blockZ    World Z coordinate (block-level)
      * @param out       float[2] buffer — [0] = rootHeight, [1] = heightVariation
+     * @param intensity Archetype scaling factor (from BiomeType.terrainIntensity)
      */
-    public static void getTerrainValues(long worldSeed, int blockX, int blockZ, float[] out) {
+    public static void getTerrainValues(long worldSeed, int blockX, int blockZ, float[] out, float intensity) {
         float noise = sampleTerrainNoise(worldSeed, blockX, blockZ);
+        noise *= intensity;
+        if (noise > 1.0f) noise = 1.0f;
+        if (noise < -1.0f) noise = -1.0f;
         out[0] = interpolateProfile(noise, BASE_HEIGHTS);
         out[1] = interpolateProfile(noise, HEIGHT_VARIATIONS);
+    }
+
+    /**
+     * Get both rootHeight and heightVariation with default intensity (1.0).
+     * Used by SubBiomeOverlay and other callers that don't have archetype context.
+     */
+    public static void getTerrainValues(long worldSeed, int blockX, int blockZ, float[] out) {
+        getTerrainValues(worldSeed, blockX, blockZ, out, 1.0f);
     }
 
     public static float getRootHeight(long worldSeed, int blockX, int blockZ) {
@@ -81,24 +108,34 @@ public final class BicTerrainNoise {
     }
 
     /**
-     * Sample the terrain noise at a given position.
+     * 3-octave fractal noise for natural terrain.
      * Returns a value in [-1, 1].
-     *
-     * Uses smooth noise (interpolated hash) to produce geologically plausible
-     * terrain zones rather than random per-block variation.
      */
     private static float sampleTerrainNoise(long worldSeed, int blockX, int blockZ) {
-        double x = blockX * SCALE;
-        double z = blockZ * SCALE;
         long seed = worldSeed ^ SEED_OFFSET;
 
-        // Smooth noise via bilinear interpolation of grid-point hashes
+        double primary = sampleOctave(seed,
+                blockX * SCALE_PRIMARY, blockZ * SCALE_PRIMARY);
+        double secondary = sampleOctave(seed ^ OCTAVE2_OFFSET,
+                blockX * SCALE_SECONDARY, blockZ * SCALE_SECONDARY);
+        double tertiary = sampleOctave(seed ^ OCTAVE3_OFFSET,
+                blockX * SCALE_TERTIARY, blockZ * SCALE_TERTIARY);
+
+        double combined = primary * WEIGHT_PRIMARY
+                        + secondary * WEIGHT_SECONDARY
+                        + tertiary * WEIGHT_TERTIARY;
+
+        if (combined > 1.0) combined = 1.0;
+        if (combined < -1.0) combined = -1.0;
+        return (float) combined;
+    }
+
+    private static double sampleOctave(long seed, double x, double z) {
         int ix = floor(x);
         int iz = floor(z);
         double fx = x - ix;
         double fz = z - iz;
 
-        // Smoothstep for better visual quality
         fx = fx * fx * (3 - 2 * fx);
         fz = fz * fz * (3 - 2 * fz);
 
@@ -109,77 +146,58 @@ public final class BicTerrainNoise {
 
         double v0 = v00 + (v10 - v00) * fx;
         double v1 = v01 + (v11 - v01) * fx;
-        double result = v0 + (v1 - v0) * fz;
-
-        return (float) result;
+        return v0 + (v1 - v0) * fz;
     }
 
     /**
      * Interpolate between profile values based on noise.
-     * Smoothly blends between adjacent terrain profile values in the transition zones.
+     * Uses wide blend zones (80% of gap) for gradual transitions.
      */
     private static float interpolateProfile(float noise, float[] values) {
-        // Find which segment the noise falls into
         for (int i = 0; i < THRESHOLDS.length; i++) {
             if (noise < THRESHOLDS[i]) {
-                if (i == 0) {
-                    // Below first threshold - fully in first zone
-                    return values[0];
-                }
+                if (i == 0) return values[0];
 
-                if (noise < THRESHOLDS[i - 1]) {
-                    return values[i - 1];
-                }
+                float gap = THRESHOLDS[i] - THRESHOLDS[i - 1];
+                float blendWidth = gap * 0.8f;
+                float midpoint = (THRESHOLDS[i] + THRESHOLDS[i - 1]) * 0.5f;
+                float blendStart = midpoint - blendWidth * 0.5f;
+                float blendEnd = midpoint + blendWidth * 0.5f;
 
-                // Blend in the transition zone around the threshold
-                float blendWidth = (THRESHOLDS[i] - THRESHOLDS[i - 1]) * 0.5f;
-                float blendStart = THRESHOLDS[i - 1] - blendWidth * 0.5f;
-                float blendEnd = THRESHOLDS[i - 1] + blendWidth * 0.5f;
+                if (noise <= blendStart) return values[i - 1];
+                if (noise >= blendEnd) return values[i];
 
-                if (noise <= blendStart) {
-                    return values[i - 1];
-                } else if (noise >= blendEnd) {
-                    return values[i];
-                } else {
-                    float t = (noise - blendStart) / (blendEnd - blendStart);
-                    t = t * t * (3 - 2 * t); // smoothstep
-                    return values[i - 1] + (values[i] - values[i - 1]) * t;
-                }
+                float t = (noise - blendStart) / (blendEnd - blendStart);
+                t = t * t * (3 - 2 * t);
+                return values[i - 1] + (values[i] - values[i - 1]) * t;
             }
         }
 
-        // Above last threshold - in highest zone, with blending near the boundary
         float lastThreshold = THRESHOLDS[THRESHOLDS.length - 1];
         int lastIdx = values.length - 1;
-        float blendWidth = 0.15f;
+        float blendWidth = 0.2f;
         float blendStart = lastThreshold - blendWidth * 0.5f;
         float blendEnd = lastThreshold + blendWidth * 0.5f;
 
-        if (noise <= blendStart) {
-            return values[lastIdx - 1];
-        } else if (noise >= blendEnd) {
-            return values[lastIdx];
-        } else {
-            float t = (noise - blendStart) / (blendEnd - blendStart);
-            t = t * t * (3 - 2 * t);
-            return values[lastIdx - 1] + (values[lastIdx] - values[lastIdx - 1]) * t;
-        }
+        if (noise <= blendStart) return values[lastIdx - 1];
+        if (noise >= blendEnd) return values[lastIdx];
+
+        float t = (noise - blendStart) / (blendEnd - blendStart);
+        t = t * t * (3 - 2 * t);
+        return values[lastIdx - 1] + (values[lastIdx] - values[lastIdx - 1]) * t;
     }
 
-    /** Integer floor that works correctly for negative values. */
     private static int floor(double x) {
         int xi = (int) x;
         return x < xi ? xi - 1 : xi;
     }
 
-    /** Hash grid coordinates to a double in [-1, 1]. */
     private static double hashToDouble(long seed, int x, int z) {
         long hash = seed;
         hash ^= (long) x * 6364136223846793005L;
         hash ^= (long) z * 1442695040888963407L;
         hash = hash * 6364136223846793005L + 1442695040888963407L;
         hash = hash * 6364136223846793005L + 1442695040888963407L;
-        // Convert to [-1, 1]
         return (double) hash / (double) Long.MAX_VALUE;
     }
 }

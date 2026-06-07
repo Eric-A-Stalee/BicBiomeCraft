@@ -101,15 +101,20 @@ public class RegistrationHandler {
      */
     @SubscribeEvent
     public void onBuildCreativeTabContents(BuildCreativeModeTabContentsEvent event) {
-        // Blocks: ores -> NATURAL_BLOCKS, logs/leaves/saplings -> BUILDING_BLOCKS
+        // Blocks: ores -> NATURAL_BLOCKS, logs/leaves/saplings/plants -> BUILDING_BLOCKS
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
             addBlockArrayToTab(event, ModBlocks.logBlocks);
             addBlockArrayToTab(event, ModBlocks.leafBlocks);
             addBlockArrayToTab(event, ModBlocks.saplingBlocks);
+            addBlockArrayToTab(event, ModBlocks.hugeSaplingBlocks);
+            addBlockArrayToTab(event, ModBlocks.cloudBlocks);
         }
         if (event.getTabKey() == CreativeModeTabs.NATURAL_BLOCKS) {
             addBlockArrayToTab(event, ModBlocks.oreBlocks);
             addBlockArrayToTab(event, ModBlocks.saplingBlocks);
+            addBlockArrayToTab(event, ModBlocks.hugeSaplingBlocks);
+            addBlockArrayToTab(event, ModBlocks.plantBlocks);
+            addBlockArrayToTab(event, ModBlocks.mossBlocks);
         }
         // Tools, weapons, armor, ingots -> appropriate tabs
         if (event.getTabKey() == CreativeModeTabs.COMBAT) {
