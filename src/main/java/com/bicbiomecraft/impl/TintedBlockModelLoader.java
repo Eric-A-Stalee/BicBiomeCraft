@@ -6,8 +6,11 @@ import net.minecraft.client.renderer.block.model.BlockFaceUV;
 import net.minecraft.client.renderer.block.model.FaceBakery;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
 import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.client.resources.model.BlockModelRotation;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.client.resources.model.ModelState;
@@ -61,6 +64,12 @@ public class TintedBlockModelLoader {
     private final Set<String> handledSaplingPaths = new HashSet<>();
 
     /**
+     * Maps huge sapling paths to their custom texture ResourceLocations.
+     * Only populated for V7.0 custom-art huge saplings; tinted ones use jungle sapling.
+     */
+    private final Map<String, ResourceLocation> hugeSaplingTextures = new HashMap<>();
+
+    /**
      * Maps a block model path to its vanilla source type (oak/birch/spruce/acacia).
      * Key: path like "blue_acacia_log"
      * Value: vanilla tree type name
@@ -94,6 +103,11 @@ public class TintedBlockModelLoader {
             new ModelResourceLocation(new ResourceLocation("minecraft", "acacia_log"), "axis=y"),
             new ModelResourceLocation(new ResourceLocation("minecraft", "acacia_leaves"), ""),
             new ModelResourceLocation(new ResourceLocation("minecraft", "acacia_sapling"), "stage=0")
+        });
+        VANILLA_MODEL_KEYS.put("jungle", new ModelResourceLocation[]{
+            new ModelResourceLocation(new ResourceLocation("minecraft", "jungle_log"), "axis=y"),
+            new ModelResourceLocation(new ResourceLocation("minecraft", "jungle_leaves"), ""),
+            new ModelResourceLocation(new ResourceLocation("minecraft", "jungle_sapling"), "stage=0")
         });
     }
 
@@ -157,6 +171,24 @@ public class TintedBlockModelLoader {
                 sourceTypeMap.put(saplingPath, "oak");
                 handledSaplingPaths.add(saplingPath);
             }
+        }
+
+        // Huge saplings: 6 original V7.0 colors use custom artwork
+        String[] CUSTOM_HUGE_COLORS = { "tung", "nether", "glass", "purple", "white", "yellow" };
+        for (String color : CUSTOM_HUGE_COLORS) {
+            String hugePath = "huge_" + color + "_sapling";
+            String texPath = "block/huge_" + color + "_sapling";
+            if ("yellow".equals(color)) {
+                texPath = "block/hugeyellowsapling";  // V7.0 naming inconsistency
+            }
+            hugeSaplingTextures.put(hugePath, new ResourceLocation("bicbiomecraft", texPath));
+            handledSaplingPaths.add(hugePath);
+        }
+        // Huge saplings: 4 tinted colors use tinted jungle sapling
+        for (String color : OAK_TINTED_COLORS) {
+            String hugePath = "huge_" + color + "_sapling";
+            sourceTypeMap.put(hugePath, "jungle");
+            handledSaplingPaths.add(hugePath);
         }
     }
 
@@ -303,22 +335,39 @@ public class TintedBlockModelLoader {
             leafCount++;
         }
 
+        // Get block atlas for loading custom huge sapling textures
+        TextureAtlas blockAtlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
+
         // Generate sapling models (cross shape with tintindex)
         for (String saplingPath : handledSaplingPaths) {
-            String type = sourceTypeMap.get(saplingPath);
-            if (type == null) continue;
+            TextureAtlasSprite sapSprite = null;
 
-            TextureAtlasSprite sapSprite = saplingSprites.get(type);
+            // Huge saplings with custom V7.0 artwork: load texture from atlas directly
+            if (hugeSaplingTextures.containsKey(saplingPath)) {
+                sapSprite = blockAtlas.getSprite(hugeSaplingTextures.get(saplingPath));
+            } else {
+                // Normal saplings and tinted huge saplings: use extracted vanilla sprite
+                String type = sourceTypeMap.get(saplingPath);
+                if (type == null) continue;
+                sapSprite = saplingSprites.get(type);
+            }
+
             if (sapSprite == null) {
-                System.out.println("[BicBiomeCraft] WARN: Could not extract sapling sprite for " + saplingPath + " (type=" + type + ")");
+                System.out.println("[BicBiomeCraft] WARN: Could not get sapling sprite for " + saplingPath);
                 continue;
             }
 
-            ItemTransforms sapXform = saplingTransforms.getOrDefault(type, ItemTransforms.NO_TRANSFORMS);
+            String type = sourceTypeMap.get(saplingPath);
+            ItemTransforms sapXform = (type != null) ? saplingTransforms.getOrDefault(type, ItemTransforms.NO_TRANSFORMS) : ItemTransforms.NO_TRANSFORMS;
             BakedModel crossModel = buildCrossModel(sapSprite, sapXform);
-            // Our ParameterizedSaplingBlock has no blockstate properties (no stage),
-            // so the variant is empty string, not "stage=0"/"stage=1".
-            registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", saplingPath), ""), crossModel);
+
+            // Huge saplings use "ready=false/true" variants; normal saplings use empty variant
+            if (saplingPath.startsWith("huge_")) {
+                registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", saplingPath), "ready=false"), crossModel);
+                registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", saplingPath), "ready=true"), crossModel);
+            } else {
+                registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", saplingPath), ""), crossModel);
+            }
 
             // Inventory model: flat sprite (generated item model style)
             BakedModel itemModel = buildFlatItemModel(sapSprite, sapXform);
