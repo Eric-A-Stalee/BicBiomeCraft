@@ -12,8 +12,8 @@ import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.color.item.ItemColors;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.ZombieModel;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -69,16 +69,36 @@ public class ClientProxy {
             + hugeSapCount + " huge saplings (cutout).");
     }
 
+    /**
+     * Creates a HumanoidModel that suppresses leg/arm swing animation for flying mobs.
+     */
+    @SuppressWarnings({"unchecked","rawtypes"})
+    private static HumanoidModel createFlyingHumanoidModel(ModelPart modelPart) {
+        return new HumanoidModel(modelPart) {
+            @Override
+            public void setupAnim(net.minecraft.world.entity.LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+                super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+                this.rightLeg.xRot = 0.0F;
+                this.leftLeg.xRot = 0.0F;
+                this.rightArm.xRot = 0.0F;
+                this.leftArm.xRot = 0.0F;
+            }
+        };
+    }
+
     @SuppressWarnings({"unchecked","rawtypes"})
     public static void registerRenderers() {
+        // HumanoidModel used instead of ZombieModel to avoid ClassCastException --
+        // ZombieModel.isAggressive() casts to Zombie which crashes for our Monster subclasses.
         EntityRenderers.register(ModEntities.TUNG_MONSTER, (context) ->
-            new RenderBicBiomeMob(context, new ZombieModel(context.bakeLayer(ModelLayers.ZOMBIE)), 0.5F,
+            new RenderBicBiomeMob(context, new HumanoidModel(context.bakeLayer(ModelLayers.PLAYER)), 0.5F,
                 new ResourceLocation("bicbiomecraft","textures/entity/tung_monster.png")));
+        // Flying mobs: suppressed leg animation
         EntityRenderers.register(ModEntities.TUNG_SOUL_EATER, (context) ->
-            new RenderBicBiomeMob(context, new ZombieModel(context.bakeLayer(ModelLayers.ZOMBIE)), 0.5F,
+            new RenderBicBiomeMob(context, createFlyingHumanoidModel(context.bakeLayer(ModelLayers.PLAYER)), 0.5F,
                 new ResourceLocation("bicbiomecraft","textures/entity/tung_soul_eater.png")));
         EntityRenderers.register(ModEntities.TUNG_BOSS, (context) ->
-            new RenderBicBiomeMob(context, new ZombieModel(context.bakeLayer(ModelLayers.ZOMBIE)), 0.5F,
+            new RenderBicBiomeMob(context, createFlyingHumanoidModel(context.bakeLayer(ModelLayers.PLAYER)), 0.5F,
                 new ResourceLocation("bicbiomecraft","textures/entity/tung_evil_fire.png")));
         EntityRenderers.register(ModEntities.WONDERER, (context) ->
             new RenderBicBiomeMob(context, new HumanoidModel(context.bakeLayer(ModelLayers.PLAYER)), 0.5F,
