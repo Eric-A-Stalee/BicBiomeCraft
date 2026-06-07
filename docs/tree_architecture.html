@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BicBiomeCraft — Tree Color & Shape Architecture</title>
+<style>
+  :root {
+    --bg:        #0e1117;
+    --surface:   #161b24;
+    --surface2:  #1e2533;
+    --border:    #2a3347;
+    --text:      #c9d1e0;
+    --muted:     #6b7a99;
+    --green:     #2ecc71;
+    --green-dim: #1a4d30;
+    --blue:      #3b82f6;
+    --blue-dim:  #1a2e5e;
+    --orange:    #f59e0b;
+    --orange-dim:#4a2e00;
+    --purple:    #a855f7;
+    --connect:   #3b4a66;
+    --arrow:     #5a6a8a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  header h1 { font-size: 18px; font-weight: 600; color: #e2e8f0; }
+  header .subtitle { color: var(--muted); font-size: 12px; }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    margin-left: auto;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .legend-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .main-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    min-height: calc(100vh - 57px);
+  }
+
+  .flow-panel {
+    padding: 24px;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+  }
+
+  .trace-panel {
+    padding: 24px;
+    overflow-y: auto;
+  }
+
+  /* ── Section headings ── */
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-label.data  { color: var(--green); }
+  .section-label.impl  { color: var(--blue); }
+  .section-label.render{ color: var(--orange); }
+
+  /* ── Layer containers ── */
+  .layer {
+    margin-bottom: 24px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .layer-header {
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+    font-weight: 600;
+    font-size: 13px;
+  }
+
+  .layer-header:hover { filter: brightness(1.1); }
+
+  .layer.data-layer   .layer-header { background: var(--green-dim);  color: var(--green); }
+  .layer.impl-layer   .layer-header { background: var(--blue-dim);   color: var(--blue); }
+  .layer.render-layer .layer-header { background: var(--orange-dim); color: var(--orange); }
+
+  .layer-chevron {
+    margin-left: auto;
+    transition: transform 0.2s;
+    font-size: 12px;
+  }
+  .layer.collapsed .layer-chevron { transform: rotate(-90deg); }
+  .layer.collapsed .layer-body { display: none; }
+
+  .layer-body {
+    padding: 12px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* ── Nodes ── */
+  .node {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .node-header {
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .node-header:hover { background: var(--surface2); }
+
+  .node-title {
+    font-weight: 600;
+    font-size: 13px;
+    color: #e2e8f0;
+    flex: 1;
+  }
+
+  .node-tag {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 10px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  .tag-data   { background: #1a4d30; color: var(--green); }
+  .tag-impl   { background: #1a2e5e; color: var(--blue); }
+  .tag-render { background: #4a2e00; color: var(--orange); }
+  .tag-count  { background: #2a2a40; color: #aaa; }
+
+  .node-chevron { color: var(--muted); font-size: 11px; transition: transform 0.2s; }
+  .node.collapsed .node-chevron { transform: rotate(-90deg); }
+  .node.collapsed .node-body { display: none; }
+
+  .node-body {
+    padding: 8px 12px 12px 12px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* ── Zone grid ── */
+  .zone-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .zone-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .zone-card:hover { border-color: #4a5a7a; }
+  .zone-card.selected { border-color: var(--blue); }
+
+  .swatch {
+    width: 14px; height: 14px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+
+  .zone-name { font-size: 12px; color: var(--text); font-weight: 500; }
+  .zone-badge {
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    margin-left: auto;
+  }
+  .badge-custom  { background: #2a1a40; color: #c084fc; }
+  .badge-tinted  { background: #1a2e3a; color: #67e8f9; }
+  .badge-exotic  { background: #3a1a1a; color: #f87171; }
+  .badge-hybrid  { background: #2a2a1a; color: #fbbf24; }
+
+  /* ── Biome list ── */
+  .biome-type-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .biome-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .biome-card:hover { border-color: #4a5a7a; }
+  .biome-card.selected { border-color: var(--blue); }
+
+  .biome-card-name { font-weight: 600; color: #e2e8f0; }
+  .biome-card-meta { color: var(--muted); font-size: 10px; margin-top: 2px; }
+
+  /* ── Flow arrows ── */
+  .flow-arrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--arrow);
+    font-size: 11px;
+    padding: 4px 0;
+  }
+  .flow-arrow::before { content: "▼"; font-size: 10px; color: var(--arrow); }
+
+  /* ── Code block ── */
+  .code-block {
+    background: #0a0e14;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 12px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 11px;
+    line-height: 1.7;
+    overflow-x: auto;
+    white-space: pre;
+    color: #b0bec5;
+    margin-top: 8px;
+  }
+
+  .code-kw   { color: #c792ea; }
+  .code-fn   { color: #82aaff; }
+  .code-str  { color: #c3e88d; }
+  .code-com  { color: #546e7a; }
+  .code-num  { color: #f78c6c; }
+  .code-zone { font-weight: bold; }
+
+  /* ── Trace panel ── */
+  .trace-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .trace-title {
+    font-weight: 700;
+    font-size: 14px;
+    color: #e2e8f0;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .trace-title::before {
+    content: "⟶";
+    color: var(--blue);
+  }
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .control-label {
+    font-size: 12px;
+    color: var(--muted);
+    min-width: 80px;
+  }
+
+  select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    padding: 6px 10px;
+    font-size: 12px;
+    flex: 1;
+    cursor: pointer;
+    outline: none;
+  }
+  select:focus { border-color: var(--blue); }
+
+  .trace-btn {
+    background: var(--blue);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+    margin-top: 6px;
+    align-self: flex-start;
+  }
+  .trace-btn:hover { background: #2563eb; }
+
+  /* ── Trace result ── */
+  .trace-result {
+    margin-top: 16px;
+  }
+
+  .trace-step {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 8px;
+    align-items: flex-start;
+  }
+
+  .step-num {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--blue-dim);
+    color: var(--blue);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .step-content {
+    flex: 1;
+  }
+
+  .step-label {
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+
+  .step-value {
+    font-size: 13px;
+    color: #e2e8f0;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+
+  .step-detail {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .result-tree {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    margin-top: 12px;
+  }
+
+  .result-tree-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: #e2e8f0;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .result-props {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .result-prop {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .prop-label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .prop-value { color: #e2e8f0; font-family: monospace; }
+
+  .tree-path-arrow {
+    color: var(--arrow);
+    font-size: 13px;
+    padding: 4px 0;
+    padding-left: 34px;
+  }
+
+  /* ── Combine diagram ── */
+  .combine-diagram {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .combine-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 10px;
+    font-size: 11px;
+    min-width: 100px;
+  }
+
+  .combine-box-label {
+    color: var(--muted);
+    font-size: 9px;
+    text-transform: uppercase;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .combine-box-value { color: #e2e8f0; font-weight: 500; }
+
+  .combine-op {
+    color: var(--muted);
+    font-size: 18px;
+    font-weight: 300;
+  }
+
+  .combine-result {
+    background: #1a2e1a;
+    border-color: var(--green);
+  }
+
+  .combine-result .combine-box-label { color: var(--green); }
+
+  .info-banner {
+    background: #1a2e1a;
+    border: 1px solid var(--green-dim);
+    border-radius: 4px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: #7dd6a8;
+    margin-top: 8px;
+  }
+
+  .warn-banner {
+    background: #2e1a1a;
+    border: 1px solid #4d2020;
+    border-radius: 4px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: #f87171;
+    margin-top: 8px;
+  }
+
+  /* responsive */
+  @media (max-width: 900px) {
+    .main-layout { grid-template-columns: 1fr; }
+    .flow-panel { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+
+  .monospace { font-family: monospace; font-size: 11px; }
+
+  /* tree-type chips */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-size: 11px;
+    color: var(--text);
+  }
+
+  .chip-dot { width: 6px; height: 6px; border-radius: 50%; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>BicBiomeCraft — Tree Architecture</h1>
+    <div class="subtitle">How trees get their color and shape &nbsp;·&nbsp; MC 1.14.4 Forge</div>
+  </div>
+  <div class="legend">
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#2ecc71"></div>
+      Data Layer (no MC)
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#3b82f6"></div>
+      Impl Layer (1.14.4 Forge)
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#f59e0b"></div>
+      Render Time (client)
+    </div>
+  </div>
+</header>
+
+<div class="main-layout">
+
+<!-- ════════════════════════════════════════
+     LEFT: Architecture Flowchart
+════════════════════════════════════════ -->
+<div class="flow-panel">
+
+  <!-- LAYER 1: DATA -->
+  <div class="layer data-layer" id="layer-data">
+    <div class="layer-header" onclick="toggleLayer('layer-data')">
+      <span>Layer 1 — Data Layer</span>
+      <span style="font-size:11px;color:var(--muted);font-weight:400">No MC imports &nbsp;·&nbsp; Pure Java enums + records</span>
+      <span class="layer-chevron">▼</span>
+    </div>
+    <div class="layer-body">
+
+      <!-- ZoneType -->
+      <div class="node" id="node-zone">
+        <div class="node-header" onclick="toggleNode('node-zone')">
+          <span class="node-title">ZoneType</span>
+          <span class="node-tag tag-data">enum</span>
+          <span class="node-tag tag-count">16 values</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="margin-bottom:10px;color:var(--text)">
+            Sub-biome zones — the primary driver of tree color and surface blocks. Each zone occupies
+            ~2000-block Voronoi cells within a biome, producing coherent color regions.
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:600">COSMETIC ZONES — tung grass surface</div>
+          <div class="zone-grid" id="zone-grid-cosmetic"></div>
+          <div style="font-size:11px;color:var(--muted);margin:10px 0 6px;font-weight:600">EXOTIC ZONES — non-tung ground blocks</div>
+          <div class="zone-grid" id="zone-grid-exotic"></div>
+          <div style="font-size:11px;color:var(--muted);margin:10px 0 6px;font-weight:600">HYBRID ZONES — mixed tung + exotic (30–40% rate)</div>
+          <div class="zone-grid" id="zone-grid-hybrid"></div>
+          <div class="info-banner" style="margin-top:10px">
+            <strong>isTintedZone()</strong>: BLUE, GREEN, ORANGE, RED — use vanilla oak textures + colorMultiplier tint.
+            All others use custom bicbiome: block textures or are exotic zones with their own art.
+          </div>
+        </div>
+      </div>
+
+      <!-- BiomeType -->
+      <div class="node" id="node-biome-type">
+        <div class="node-header" onclick="toggleNode('node-biome-type')">
+          <span class="node-title">BiomeType</span>
+          <span class="node-tag tag-data">enum</span>
+          <span class="node-tag tag-count">19 archetypes</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="margin-bottom:10px;color:var(--text)">
+            Behavioral archetypes. Controls tree SHAPE (via <code class="monospace">baseTreeId</code> + <code class="monospace">treeTypeWeights</code>)
+            and zone distribution (via <code class="monospace">zoneWeights</code>). Zone controls color independently.
+          </div>
+          <div class="biome-type-grid" id="biome-type-grid"></div>
+        </div>
+      </div>
+
+      <!-- TreeDefinition -->
+      <div class="node" id="node-tree-def">
+        <div class="node-header" onclick="toggleNode('node-tree-def')">
+          <span class="node-title">TreeDefinition</span>
+          <span class="node-tag tag-data">record</span>
+          <span class="node-tag tag-count">40+ entries</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="color:var(--text);margin-bottom:10px">
+            Each entry carries <em>both</em> shape parameters and color (block IDs).
+            <code class="monospace">combineShapeAndColor()</code> assembles a final TreeDefinition by mixing shape fields
+            from one entry with block IDs from another.
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+            <div>
+              <div style="font-size:11px;color:var(--muted);font-weight:600;margin-bottom:6px">SHAPE FIELDS (from shape source)</div>
+              <div style="font-size:12px;line-height:2;color:var(--text)">
+                minHeight / maxHeight<br>
+                leafRadius<br>
+                shape (NORMAL/HUGE/PILLAR/TRIANGLE/ACACIA/SPRUCE/BIRCH/SHRUB)<br>
+                hasVines<br>
+                branchChance
+              </div>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);font-weight:600;margin-bottom:6px">COLOR FIELDS (from color source)</div>
+              <div style="font-size:12px;line-height:2;color:var(--text)">
+                logBlockId<br>
+                leafBlockId<br>
+                saplingId<br>
+                tintColor (0 = custom texture)<br>
+                vanillaTreeType
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:12px;font-size:11px;color:var(--muted);font-weight:600">CUSTOM-TEXTURE FAMILIES</div>
+          <div style="font-size:12px;color:var(--text);margin-top:4px">
+            TUNG, NETHER, GLASS, PURPLE, WHITE, YELLOW — dedicated bicbiome: log + leaf textures. Each has NORMAL / HUGE / PILLAR / TRIANGLE shapes.
+          </div>
+          <div style="margin-top:10px;font-size:11px;color:var(--muted);font-weight:600">TINTED OAK FAMILIES</div>
+          <div style="font-size:12px;color:var(--text);margin-top:4px">
+            BLUE_OAK (0x4488FF), GREEN_OAK (0x66CC00), ORANGE_OAK (0xFF8800), RED_OAK (0xCC3300) — vanilla oak texture + colorMultiplier
+          </div>
+          <div style="margin-top:10px;font-size:11px;color:var(--muted);font-weight:600">SHAPE TEMPLATES (color placeholder = tung blocks)</div>
+          <div style="font-size:12px;color:var(--text);margin-top:4px">
+            TUNG_ACACIA (flat-top), TUNG_SPRUCE (conical), TUNG_BIRCH (tall/thin) — blocks swapped out by combineShapeAndColor()
+          </div>
+          <div style="margin-top:10px;font-size:11px;color:var(--muted);font-weight:600">TINTED VANILLA VARIANTS (generated)</div>
+          <div style="font-size:12px;color:var(--text);margin-top:4px">
+            7 colors × 3 types = 21 entries: e.g. <code class="monospace">purple_spruce_tree</code>, <code class="monospace">blue_acacia_tree</code>
+          </div>
+        </div>
+      </div>
+
+      <!-- ZoneResolver -->
+      <div class="node" id="node-zone-resolver">
+        <div class="node-header" onclick="toggleNode('node-zone-resolver')">
+          <span class="node-title">ZoneResolver</span>
+          <span class="node-tag tag-data">static</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="color:var(--text)">
+            Voronoi cell generator. Produces ~2000-block organic blob regions.
+            Input: <code class="monospace">(worldSeed, x, z, BiomeType)</code> → outputs ZoneType.
+          </div>
+          <div style="margin-top:8px;font-size:12px;color:var(--muted)">
+            <strong style="color:var(--text)">Algorithm:</strong> generates N seed points per region, finds nearest,
+            then does a weighted roll from <code class="monospace">BiomeType.zoneWeights</code>. Deterministic from world seed —
+            same position always returns same zone without storage.
+          </div>
+          <div class="info-banner">
+            Also provides <code class="monospace">sampleMixNoise(seed, x, z)</code> — fine-scale noise used by
+            HYBRID zones to mix tung grass with the exotic surface block at a 30–40% rate.
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /layer-body -->
+  </div><!-- /data layer -->
+
+  <div class="flow-arrow">ZoneStorage resolves zone → ParameterizedBiome.decorate() fires tree generation</div>
+
+  <!-- LAYER 2: IMPL -->
+  <div class="layer impl-layer" id="layer-impl">
+    <div class="layer-header" onclick="toggleLayer('layer-impl')">
+      <span>Layer 2 — Implementation Layer</span>
+      <span style="font-size:11px;color:var(--muted);font-weight:400">1.14.4 Forge &nbsp;·&nbsp; WorldSavedData + Biome subclass</span>
+      <span class="layer-chevron">▼</span>
+    </div>
+    <div class="layer-body">
+
+      <!-- ZoneStorage -->
+      <div class="node" id="node-zone-storage">
+        <div class="node-header" onclick="toggleNode('node-zone-storage')">
+          <span class="node-title">ZoneStorage</span>
+          <span class="node-tag tag-impl">WorldSavedData</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="color:var(--text);margin-bottom:8px">
+            Per-world chunk→ZoneType map backed by <code class="monospace">ConcurrentHashMap</code>.
+            Provides zone coherence across multi-threaded chunk generation.
+          </div>
+          <div class="code-block"><span class="code-fn">getOrAssignZone</span>(worldSeed, biomeProvider, chunkX, chunkZ, archetype):
+  1. Check stored chunk map → return if found
+  2. Neighbor consensus: if &gt;= 3 neighbors share a zone → use that
+  3. Voronoi fallback: ZoneResolver.resolveZone(...)
+  4. Store + return result
+
+Server→client sync via <span class="code-fn">ZoneSyncMessage</span> packets</div>
+          <div class="warn-banner">
+            Deadlock risk: buildSurface() and decorate() are called from worker threads in 1.14.4.
+            ZoneStorage uses static cached world seed + biome provider — never passes World refs to workers.
+          </div>
+        </div>
+      </div>
+
+      <!-- decorate() entry -->
+      <div class="node" id="node-decorate">
+        <div class="node-header" onclick="toggleNode('node-decorate')">
+          <span class="node-title">ParameterizedBiome.decorate()</span>
+          <span class="node-tag tag-impl">entry point</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="color:var(--text);margin-bottom:8px">
+            Hooks VEGETAL_DECORATION stage. Resolves zone once per chunk, then calls tree generation
+            for each tree position.
+          </div>
+          <div class="code-block"><span class="code-kw">override</span> <span class="code-fn">decorate</span>(stage, chunkGen, world, seed, random, pos):
+  <span class="code-kw">if</span> stage == VEGETAL_DECORATION:
+    <span class="code-com">// Resolve zone ONCE for the chunk — avoids flood-fill per-tree</span>
+    treeZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage, biomeProvider)
+
+    <span class="code-com">// Place trees</span>
+    <span class="code-kw">for</span> each tree position in chunk:
+      def = getTreeDefinitionForChunkZone(treeZone, worldSeed, x, z, random)
+      ParameterizedTreeGenerator.generate(world, def, pos)</div>
+        </div>
+      </div>
+
+      <!-- Core decision tree -->
+      <div class="node" id="node-core-decision">
+        <div class="node-header" onclick="toggleNode('node-core-decision')">
+          <span class="node-title">getTreeDefinitionForZone()</span>
+          <span class="node-tag tag-impl">core decision</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="color:var(--text);margin-bottom:8px">
+            The main branching logic. Zone is the authority for tree color.
+          </div>
+          <div class="code-block"><span class="code-fn">getTreeDefinitionForZone</span>(zone, worldSeed, x, z, random):
+  <span class="code-kw">if</span> zone.isHybrid():
+    <span class="code-kw">if</span> random.nextInt(<span class="code-num">10</span>) &lt; <span class="code-num">3</span>:  <span class="code-com">// 30% exotic trees</span>
+      <span class="code-kw">return</span> <span class="code-fn">getTreeDefForFamily</span>(zone.exoticTreeFamily())
+    <span class="code-com">// 70% fall through to normal type-roll with tung family</span>
+    <span class="code-kw">return</span> <span class="code-fn">getTreeWithTypeRoll</span>(archetype, zone, random, ...)
+
+  <span class="code-kw">if</span> zone == NETHER | GLASS | CRYSTAL | MUSHROOM:  <span class="code-com">// pure exotic</span>
+    <span class="code-kw">return</span> <span class="code-fn">getTreeDefForFamily</span>(zone.treeFamily())
+
+  <span class="code-com">// All cosmetic + TUNG zones: roll type from archetype weights</span>
+  <span class="code-kw">return</span> <span class="code-fn">getTreeWithTypeRoll</span>(archetype, zone, random, ...)</div>
+        </div>
+      </div>
+
+      <!-- getTreeWithTypeRoll -->
+      <div class="node" id="node-type-roll">
+        <div class="node-header" onclick="toggleNode('node-type-roll')">
+          <span class="node-title">getTreeWithTypeRoll()</span>
+          <span class="node-tag tag-impl">type rolling</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="color:var(--text);margin-bottom:8px">
+            Two independent axes: SHAPE from archetype weights, COLOR from zone.
+          </div>
+          <div class="code-block"><span class="code-fn">getTreeWithTypeRoll</span>(archetype, zone, random, worldSeed, x, z):
+  family = zone.treeFamily()          <span class="code-com">// e.g. "purple" for PURPLE zone</span>
+  rolledType = <span class="code-fn">rollVanillaTreeType</span>(archetype, random)  <span class="code-com">// "oak"/"spruce"/"birch"/"acacia"/null</span>
+
+  <span class="code-kw">if</span> rolledType == <span class="code-kw">null</span>:  <span class="code-com">// GEOMETRIC, DEATH — no weights</span>
+    <span class="code-kw">if</span> family != <span class="code-str">"tung"</span>:
+      <span class="code-kw">return</span> <span class="code-fn">combineShapeAndColor</span>(archetypeBase, <span class="code-fn">getTreeDefForFamily</span>(family))
+    <span class="code-kw">return</span> <span class="code-fn">handleTungZone</span>(worldSeed, x, z)
+
+  shapeBase = <span class="code-fn">getShapeForVanillaType</span>(rolledType) ?? archetypeBase
+
+  <span class="code-com">// COLOR selection — zone is the authority:</span>
+  <span class="code-kw">if</span> zone.isTintedZone():                      <span class="code-com">// BLUE/GREEN/ORANGE/RED</span>
+    colorSource = <span class="code-fn">getTintedTreeDef</span>(family, rolledType)
+  <span class="code-kw">else if</span> family == <span class="code-str">"tung"</span>:                    <span class="code-com">// TUNG zone</span>
+    defFamily = <span class="code-fn">getDefinitionTreeFamily</span>()
+    <span class="code-kw">if</span> defFamily != <span class="code-kw">null</span> &amp;&amp; defFamily != <span class="code-str">"tung"</span>:
+      colorSource = <span class="code-fn">getOakTypeForFamily</span>(defFamily, rolledType)    <span class="code-com">// biome's preferred color</span>
+    <span class="code-kw">else if</span> colorScheme == CHROMATIC:
+      colorSource = <span class="code-fn">getOakTypeForFamily</span>(chromaticFamily, rolledType)  <span class="code-com">// rainbow gradient</span>
+    <span class="code-kw">else</span>:
+      colorSource = shapeBase                                          <span class="code-com">// true default: tung blocks</span>
+  <span class="code-kw">else</span>:                                          <span class="code-com">// PURPLE/WHITE/YELLOW (custom-texture)</span>
+    colorSource = <span class="code-fn">getOakTypeForFamily</span>(family, rolledType)
+
+  <span class="code-kw">return</span> <span class="code-fn">combineShapeAndColor</span>(shapeBase, colorSource)</div>
+        </div>
+      </div>
+
+      <!-- combineShapeAndColor -->
+      <div class="node" id="node-combine">
+        <div class="node-header" onclick="toggleNode('node-combine')">
+          <span class="node-title">combineShapeAndColor()</span>
+          <span class="node-tag tag-impl">merger</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="color:var(--text);margin-bottom:10px">
+            Constructs a new TreeDefinition by extracting shape fields from one definition
+            and block IDs from another. The shape source provides the "how it looks in space";
+            the color source provides "what blocks it's made of".
+          </div>
+          <div class="combine-diagram">
+            <div class="combine-box">
+              <div class="combine-box-label">Shape Source</div>
+              <div class="combine-box-value">minHeight / maxHeight<br>leafRadius<br>shape enum<br>hasVines<br>branchChance</div>
+            </div>
+            <div class="combine-op">+</div>
+            <div class="combine-box">
+              <div class="combine-box-label">Color Source</div>
+              <div class="combine-box-value">logBlockId<br>leafBlockId<br>saplingId<br>tintColor</div>
+            </div>
+            <div class="combine-op">=</div>
+            <div class="combine-box combine-result">
+              <div class="combine-box-label">Output</div>
+              <div class="combine-box-value">New TreeDefinition<br>(combined)</div>
+            </div>
+          </div>
+          <div style="margin-top:10px;font-size:12px;color:var(--muted)">
+            Optimization: if both sources use the same block IDs, returns shape source as-is (no allocation).
+          </div>
+        </div>
+      </div>
+
+      <!-- handleTungZone -->
+      <div class="node" id="node-tung-zone">
+        <div class="node-header" onclick="toggleNode('node-tung-zone')">
+          <span class="node-title">handleTungZone()</span>
+          <span class="node-tag tag-impl">special case</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="color:var(--text);margin-bottom:8px">
+            TUNG zone trees: three-tier fallback for color when no explicit zone color drives it.
+          </div>
+          <div class="code-block"><span class="code-fn">handleTungZone</span>(worldSeed, x, z):
+  defFamily = <span class="code-fn">getDefinitionTreeFamily</span>()  <span class="code-com">// from treeGeneratorId</span>
+  <span class="code-kw">if</span> defFamily != <span class="code-kw">null</span> &amp;&amp; defFamily != <span class="code-str">"tung"</span>:
+    <span class="code-com">// "White Forest" in a TUNG zone → still gets white trees</span>
+    <span class="code-kw">return</span> <span class="code-fn">combineShapeAndColor</span>(archetypeBase, <span class="code-fn">getTreeDefForFamily</span>(defFamily))
+
+  <span class="code-kw">if</span> colorScheme == CHROMATIC:
+    chromaticFamily = <span class="code-fn">getChromaticTreeFamily</span>(worldSeed, x, z)
+    <span class="code-com">// Per-position rainbow: palette[0..9] → blue/green/red/yellow/orange/purple/...</span>
+    <span class="code-kw">if</span> chromaticFamily != <span class="code-str">"tung"</span>:
+      <span class="code-kw">return</span> <span class="code-fn">combineShapeAndColor</span>(archetypeBase, <span class="code-fn">getTreeDefForFamily</span>(chromaticFamily))
+
+  <span class="code-com">// Default: pure tung blocks, archetype shape</span>
+  <span class="code-kw">return</span> archetypeBaseTree</div>
+        </div>
+      </div>
+
+      <!-- ParameterizedTreeGenerator -->
+      <div class="node" id="node-tree-gen">
+        <div class="node-header" onclick="toggleNode('node-tree-gen')">
+          <span class="node-title">ParameterizedTreeGenerator</span>
+          <span class="node-tag tag-impl">generator</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="color:var(--text);margin-bottom:8px">
+            Resolves block references from registry IDs, then dispatches to shape-specific generation.
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;font-size:12px">
+            <div style="color:var(--muted)">Resolves:<br>
+              <span style="color:var(--text)"><code class="monospace">ModBlocks.get(def.logBlockId())</code><br>
+              <code class="monospace">ModBlocks.get(def.leafBlockId())</code></span>
+            </div>
+            <div style="color:var(--muted)">Dispatch:<br>
+              <span style="color:var(--text)">NORMAL · HUGE · PILLAR<br>TRIANGLE · ACACIA · SPRUCE<br>BIRCH · SHRUB</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /impl layer-body -->
+  </div><!-- /impl layer -->
+
+  <div class="flow-arrow">Grass / foliage / sky color resolved per-frame at render time on the client</div>
+
+  <!-- LAYER 3: RENDER -->
+  <div class="layer render-layer" id="layer-render">
+    <div class="layer-header" onclick="toggleLayer('layer-render')">
+      <span>Layer 3 — Render Time</span>
+      <span style="font-size:11px;color:var(--muted);font-weight:400">Client only &nbsp;·&nbsp; Called per block / per frame</span>
+      <span class="layer-chevron">▼</span>
+    </div>
+    <div class="layer-body">
+
+      <div class="node" id="node-grass-color">
+        <div class="node-header" onclick="toggleNode('node-grass-color')">
+          <span class="node-title">getGrassColor() / getFoliageColor()</span>
+          <span class="node-tag tag-render">per-block</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div style="color:var(--text);margin-bottom:8px">3-tier fallback for grass color, plus ±12% per-block brightness jitter.</div>
+          <div class="code-block"><span class="code-fn">getGrassColor</span>(pos):
+  zone = <span class="code-fn">resolveZone</span>(world, seed, x, z, archetype)
+
+  <span class="code-kw">if</span> colorScheme == CHROMATIC &amp;&amp; zone == TUNG:
+    <span class="code-kw">return</span> <span class="code-fn">ChromaticColorProvider</span>.getGrassColor(seed, x, z)  <span class="code-com">// rainbow gradient</span>
+
+  <span class="code-com">// 3-tier fallback:</span>
+  <span class="code-kw">if</span> zone == TUNG:
+    <span class="code-kw">if</span> def.grassColor() != <span class="code-num">-1</span>: <span class="code-kw">return</span> applyJitter(def.grassColor())        <span class="code-com">// 1. definition override</span>
+    <span class="code-kw">if</span> scheme.baseColor() != <span class="code-num">-1</span>: <span class="code-kw">return</span> applyJitter(scheme.baseColor())      <span class="code-com">// 2. ColorScheme base</span>
+  <span class="code-kw">return</span> applyJitter(zone.grassColor())                                       <span class="code-com">// 3. zone characteristic</span>
+
+  <span class="code-fn">applyBrightnessJitter</span>(color, x, z):  <span class="code-com">// ±12% per block, fast hash</span></div>
+        </div>
+      </div>
+
+      <div class="node" id="node-sky-color">
+        <div class="node-header" onclick="toggleNode('node-sky-color')">
+          <span class="node-title">getSkyColorByTemp()</span>
+          <span class="node-tag tag-render">per-frame</span>
+          <span class="node-chevron">▼</span>
+        </div>
+        <div class="node-body">
+          <div class="code-block"><span class="code-fn">getSkyColorByTemp</span>(temp):
+  zone = <span class="code-fn">resolveZone</span>(mc.world, seed, playerX, playerZ, archetype)
+  zoneDef = <span class="code-fn">BiomeDefinitions.forZone</span>(archetype, zone)
+  <span class="code-kw">if</span> zoneDef != <span class="code-kw">null</span>: <span class="code-kw">return</span> zoneDef.skyColor()  <span class="code-com">// zone-specific sky</span>
+  <span class="code-kw">return</span> definition.skyColor()                     <span class="code-com">// fallback: archetype default</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /render layer -->
+
+</div><!-- /flow-panel -->
+
+
+<!-- ════════════════════════════════════════
+     RIGHT: Trace a Scenario
+════════════════════════════════════════ -->
+<div class="trace-panel">
+
+  <div class="trace-section">
+    <div class="trace-title">Trace a Tree</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:14px">
+      Pick a biome archetype + zone and see exactly which tree definition gets produced.
+    </div>
+
+    <div class="controls">
+      <div class="control-row">
+        <div class="control-label">Archetype</div>
+        <select id="sel-archetype"></select>
+      </div>
+      <div class="control-row">
+        <div class="control-label">Zone</div>
+        <select id="sel-zone"></select>
+      </div>
+      <div class="control-row">
+        <div class="control-label">Tree Roll</div>
+        <select id="sel-tree-type">
+          <option value="oak">oak</option>
+          <option value="birch">birch</option>
+          <option value="spruce">spruce</option>
+          <option value="acacia">acacia</option>
+          <option value="null">null (GEOMETRIC / DEATH)</option>
+        </select>
+      </div>
+      <button class="trace-btn" onclick="runTrace()">Trace →</button>
+    </div>
+
+    <div class="trace-result" id="trace-result"></div>
+  </div>
+
+  <!-- Zone detail card — shown when user clicks a zone in the grid -->
+  <div class="trace-section" id="zone-detail-panel" style="display:none">
+    <div class="trace-title">Zone Detail</div>
+    <div id="zone-detail-content"></div>
+  </div>
+
+  <!-- Quick reference -->
+  <div class="trace-section">
+    <div class="trace-title">Zone → Tree Family Map</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
+      Which tree family a zone drives — and how it uses textures.
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border)">
+          <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">Zone</th>
+          <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">treeFamily()</th>
+          <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">Texture type</th>
+          <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">Surface</th>
+        </tr>
+      </thead>
+      <tbody id="zone-table-body"></tbody>
+    </table>
+  </div>
+
+  <div class="trace-section">
+    <div class="trace-title">Hybrid Zone Breakdown</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
+      How hybrid zones split their exotic tree generation.
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border)">
+          <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">Zone</th>
+          <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">30% exotic</th>
+          <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">70% normal</th>
+          <th style="text-align:left;padding:6px 8px;color:var(--muted);font-weight:600">Ground mix</th>
+        </tr>
+      </thead>
+      <tbody id="hybrid-table-body"></tbody>
+    </table>
+  </div>
+
+</div><!-- /trace-panel -->
+</div><!-- /main-layout -->
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// DATA (extracted directly from source)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const ZONE_DATA = [
+  // cosmetic
+  { name:"TUNG",           display:"Tung",           family:"tung",   grassColor:"#99FFFF", colorScheme:"TUNG",    surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"cosmetic", tinted:false },
+  { name:"PURPLE",         display:"Purple",         family:"purple", grassColor:"#AA00FF", colorScheme:"PURPLE",  surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"cosmetic", tinted:false },
+  { name:"WHITE",          display:"White",          family:"white",  grassColor:"#EEEEFF", colorScheme:"WHITE",   surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"cosmetic", tinted:false },
+  { name:"YELLOW",         display:"Yellow",         family:"yellow", grassColor:"#FFFF00", colorScheme:"YELLOW",  surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"cosmetic", tinted:false },
+  { name:"BLUE",           display:"Blue",           family:"blue",   grassColor:"#0000FF", colorScheme:"BLUE",    surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"cosmetic", tinted:true  },
+  { name:"GREEN",          display:"Green",          family:"green",  grassColor:"#66CC00", colorScheme:"GREEN",   surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"cosmetic", tinted:true  },
+  { name:"ORANGE",         display:"Orange",         family:"orange", grassColor:"#FF6600", colorScheme:"ORANGE",  surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"cosmetic", tinted:true  },
+  { name:"RED",            display:"Red",            family:"red",    grassColor:"#993300", colorScheme:"RED",     surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"cosmetic", tinted:true  },
+  // exotic
+  { name:"NETHER",         display:"Nether",         family:"nether", grassColor:"#FF4400", colorScheme:"NETHER",  surface:"minecraft:netherrack", filler:"minecraft:soul_sand", cat:"exotic",   tinted:false },
+  { name:"GLASS",          display:"Glass",          family:"glass",  grassColor:"#CCFFFF", colorScheme:"GLASS",   surface:"minecraft:glass",      filler:"minecraft:ice",       cat:"exotic",   tinted:false },
+  { name:"CRYSTAL",        display:"Crystal",        family:"glass",  grassColor:"#DDFFFF", colorScheme:null,      surface:"minecraft:quartz_block",filler:"minecraft:quartz_block",cat:"exotic", tinted:false },
+  { name:"MUSHROOM",       display:"Mushroom",       family:"purple", grassColor:"#8844AA", colorScheme:null,      surface:"minecraft:mycelium",   filler:"minecraft:dirt",      cat:"exotic",   tinted:false },
+  // hybrid
+  { name:"NETHER_HYBRID",  display:"Hybrid Nether",  family:"tung",   grassColor:"#FF4400", colorScheme:"NETHER",  surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"hybrid",   tinted:false, exoticFamily:"nether",  mixRate:0.35 },
+  { name:"GLASS_HYBRID",   display:"Hybrid Glass",   family:"tung",   grassColor:"#CCFFFF", colorScheme:"GLASS",   surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"hybrid",   tinted:false, exoticFamily:"glass",   mixRate:0.30 },
+  { name:"CRYSTAL_HYBRID", display:"Hybrid Crystal", family:"tung",   grassColor:"#DDFFFF", colorScheme:null,      surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"hybrid",   tinted:false, exoticFamily:"glass",   mixRate:0.35 },
+  { name:"MUSHROOM_HYBRID",display:"Hybrid Mushroom",family:"tung",   grassColor:"#8844AA", colorScheme:null,      surface:"bicbiome:tung_grass", filler:"bicbiome:tung_dirt",   cat:"hybrid",   tinted:false, exoticFamily:"purple",  mixRate:0.40 },
+];
+
+const BIOME_TYPES = [
+  { name:"GRASSLAND",         base:"tung_tree",          hugeChance:0,  climate:"cool",   types:["oak:100%"] },
+  { name:"FOREST",            base:"tung_tree",          hugeChance:15, climate:"cool",   types:["oak:70%","birch:30%"] },
+  { name:"JUNGLE",            base:"tung_jungle_tree",   hugeChance:0,  climate:"warm",   types:["oak:100%"] },
+  { name:"MEGA_JUNGLE",       base:"tung_jungle_tree",   hugeChance:5,  climate:"warm",   types:["oak:100%"] },
+  { name:"SWAMP",             base:"tung_swamp_tree",    hugeChance:0,  climate:"warm",   types:["oak:100%"] },
+  { name:"HILLS",             base:"tung_alpine_tree",   hugeChance:0,  climate:"cool",   types:["spruce:67%","oak:33%"] },
+  { name:"MOUNTAIN",          base:"tung_alpine_tree",   hugeChance:0,  climate:"cool",   types:["spruce:67%","oak:33%"] },
+  { name:"DESERT_MOUNTAIN",   base:"tung_alpine_tree",   hugeChance:0,  climate:"desert", types:["acacia:100%"] },
+  { name:"GEOMETRIC_PILLAR",  base:"tung_pillar_tree",   hugeChance:0,  climate:"cool",   types:[] },
+  { name:"GEOMETRIC_TRIANGLE",base:"tung_triangle_tree", hugeChance:0,  climate:"cool",   types:[] },
+  { name:"DEATH",             base:"tung_sparse_tree",   hugeChance:0,  climate:"desert", types:[] },
+  { name:"ISLAND",            base:"tung_tree",          hugeChance:0,  climate:"warm",   types:["oak:100%"] },
+  { name:"MEADOW",            base:"tung_sparse_tree",   hugeChance:0,  climate:"cool",   types:["oak:100%"] },
+  { name:"SAVANNA",           base:"tung_sparse_tree",   hugeChance:0,  climate:"desert", types:["acacia:100%"] },
+  { name:"WASTELAND",         base:"tung_sparse_tree",   hugeChance:0,  climate:"desert", types:["oak:100%"] },
+  { name:"GLACIER",           base:"tung_tree",          hugeChance:0,  climate:"icy",    types:["spruce:67%","oak:33%"] },
+  { name:"RAINFOREST",        base:"tung_tree",          hugeChance:15, climate:"warm",   types:["oak:100%"] },
+  { name:"ALL_TREES",         base:"tung_jungle_tree",   hugeChance:5,  climate:"warm",   types:["big_oak:14%","swamp:14%","oak:18%","birch:18%","spruce:18%","acacia:18%"] },
+  { name:"WINTER",            base:"tung_tree",          hugeChance:0,  climate:"icy",    types:["spruce:67%","oak:33%"] },
+];
+
+const FAMILY_TEXTURES = {
+  tung:"custom",nether:"custom",glass:"custom",purple:"custom",white:"custom",yellow:"custom",
+  blue:"tinted-oak",green:"tinted-oak",orange:"tinted-oak",red:"tinted-oak"
+};
+
+const FAMILY_TINT = {
+  blue:"#4488FF",green:"#66CC00",orange:"#FF8800",red:"#CC3300"
+};
+
+const SHAPE_FOR_TYPE = {
+  acacia:"TUNG_ACACIA (ACACIA shape)",
+  spruce:"TUNG_SPRUCE (SPRUCE shape)",
+  birch:"TUNG_BIRCH (tall NORMAL)",
+  swamp:"TUNG_SWAMP (short + vines)",
+  big_oak:"TUNG_HUGE (large canopy)",
+  oak:null
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BUILD ZONE GRID
+// ─────────────────────────────────────────────────────────────────────────────
+
+function zoneBadge(z) {
+  if (z.cat === "hybrid") return '<span class="zone-badge badge-hybrid">hybrid</span>';
+  if (z.cat === "exotic") return '<span class="zone-badge badge-exotic">exotic</span>';
+  if (z.tinted)           return '<span class="zone-badge badge-tinted">tinted</span>';
+  return '<span class="zone-badge badge-custom">custom</span>';
+}
+
+function buildZoneGrid(containerId, cat) {
+  const el = document.getElementById(containerId);
+  ZONE_DATA.filter(z => z.cat === cat).forEach(z => {
+    const card = document.createElement("div");
+    card.className = "zone-card";
+    card.id = "zc-" + z.name;
+    card.innerHTML = `
+      <div class="swatch" style="background:${z.grassColor}"></div>
+      <span class="zone-name">${z.display}</span>
+      ${zoneBadge(z)}
+    `;
+    card.addEventListener("click", () => showZoneDetail(z.name));
+    el.appendChild(card);
+  });
+}
+
+buildZoneGrid("zone-grid-cosmetic", "cosmetic");
+buildZoneGrid("zone-grid-exotic",   "exotic");
+buildZoneGrid("zone-grid-hybrid",   "hybrid");
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BUILD BIOME TYPE GRID
+// ─────────────────────────────────────────────────────────────────────────────
+
+(function() {
+  const el = document.getElementById("biome-type-grid");
+  BIOME_TYPES.forEach(bt => {
+    const card = document.createElement("div");
+    card.className = "biome-card";
+    const typeStr = bt.types.length ? bt.types.join(", ") : "null (no weights)";
+    card.innerHTML = `
+      <div class="biome-card-name">${bt.name}</div>
+      <div class="biome-card-meta">${bt.base}</div>
+      <div class="biome-card-meta" style="margin-top:2px">${bt.climate} · huge:${bt.hugeChance||"off"}</div>
+      <div class="biome-card-meta" style="margin-top:2px">${typeStr}</div>
+    `;
+    el.appendChild(card);
+  });
+})();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BUILD ZONE TABLE
+// ─────────────────────────────────────────────────────────────────────────────
+
+(function() {
+  const tbody = document.getElementById("zone-table-body");
+  ZONE_DATA.forEach((z, i) => {
+    const texType = z.tinted ? "Tinted oak" : (z.cat === "exotic" ? "Custom exotic" : "Custom");
+    const tr = document.createElement("tr");
+    tr.style.borderBottom = "1px solid #1a2030";
+    tr.innerHTML = `
+      <td style="padding:6px 8px">
+        <div style="display:flex;align-items:center;gap:6px">
+          <div class="swatch" style="background:${z.grassColor};width:10px;height:10px"></div>
+          <span style="color:#e2e8f0">${z.display}</span>
+        </div>
+      </td>
+      <td style="padding:6px 8px;color:#a0b0d0;font-family:monospace">${z.family}</td>
+      <td style="padding:6px 8px">${
+        z.tinted ? `<span style="color:#67e8f9">tinted oak</span>` :
+        z.cat === "exotic" ? `<span style="color:#f87171">custom exotic</span>` :
+        `<span style="color:#c084fc">custom</span>`
+      }</td>
+      <td style="padding:6px 8px;color:var(--muted);font-size:11px">${z.surface.split(":")[1]}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+})();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BUILD HYBRID TABLE
+// ─────────────────────────────────────────────────────────────────────────────
+
+(function() {
+  const tbody = document.getElementById("hybrid-table-body");
+  ZONE_DATA.filter(z => z.cat === "hybrid").forEach(z => {
+    const tr = document.createElement("tr");
+    tr.style.borderBottom = "1px solid #1a2030";
+    tr.innerHTML = `
+      <td style="padding:6px 8px">
+        <div style="display:flex;align-items:center;gap:6px">
+          <div class="swatch" style="background:${z.grassColor};width:10px;height:10px"></div>
+          <span style="color:#e2e8f0">${z.display}</span>
+        </div>
+      </td>
+      <td style="padding:6px 8px;color:#fbbf24;font-family:monospace">${z.exoticFamily}_tree</td>
+      <td style="padding:6px 8px;color:#a0b0d0">archetype shape + tung color</td>
+      <td style="padding:6px 8px;color:var(--muted)">${Math.round(z.mixRate*100)}% exotic blocks</td>
+    `;
+    tbody.appendChild(tr);
+  });
+})();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POPULATE SELECTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+(function() {
+  const sa = document.getElementById("sel-archetype");
+  BIOME_TYPES.forEach(bt => {
+    const o = document.createElement("option");
+    o.value = bt.name; o.text = bt.name;
+    sa.appendChild(o);
+  });
+  sa.value = "FOREST";
+
+  const sz = document.getElementById("sel-zone");
+  ZONE_DATA.forEach(z => {
+    const o = document.createElement("option");
+    o.value = z.name; o.text = z.display + " (" + z.cat + ")";
+    sz.appendChild(o);
+  });
+  sz.value = "PURPLE";
+})();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TRACE LOGIC
+// ─────────────────────────────────────────────────────────────────────────────
+
+function getZone(name)    { return ZONE_DATA.find(z => z.name === name); }
+function getArchetype(n)  { return BIOME_TYPES.find(b => b.name === n); }
+
+function trace(archetypeName, zoneName, rolledType, exampleDefFamily, exampleColorScheme) {
+  const z   = getZone(zoneName);
+  const bt  = getArchetype(archetypeName);
+  const steps = [];
+  let result = null;
+
+  steps.push({ label:"Zone resolved", value: z.display, detail: `grassColor ${z.grassColor} · family: "${z.family}" · cat: ${z.cat}`, color: z.grassColor });
+
+  // HYBRID branch
+  if (z.cat === "hybrid") {
+    const roll30 = rolledType === "null"; // use null as "simulate 30% branch"
+    if (roll30) {
+      steps.push({ label:"Hybrid check", value:"30% exotic branch triggered", detail:`exoticTreeFamily() = "${z.exoticFamily}"` });
+      result = { name: z.exoticFamily + "_tree (NORMAL)", log: `bicbiome:${z.exoticFamily}_log`, leaf: `bicbiome:${z.exoticFamily}_leaf`, shape: "NORMAL", tint: null, path:"Hybrid → exotic family" };
+      return { steps, result };
+    }
+    steps.push({ label:"Hybrid check", value:"70% normal branch", detail:`zone.treeFamily() = "tung" — falls through to type-roll` });
+    // hybrid uses tung family — treat as tung zone from here
+    return traceTypeRoll({ ...z, family:"tung", cat:"cosmetic" }, bt, rolledType, exampleDefFamily, exampleColorScheme, steps);
+  }
+
+  // PURE EXOTIC
+  if (z.cat === "exotic") {
+    steps.push({ label:"Pure exotic zone", value:`Direct family lookup`, detail:`getTreeDefForFamily("${z.family}")` });
+    result = { name: z.family + "_tree (NORMAL)", log: `bicbiome:${z.family}_log`, leaf: `bicbiome:${z.family}_leaf`, shape: "NORMAL (archetype base N/A)", tint: null, path:"Exotic → family direct" };
+    return { steps, result };
+  }
+
+  // COSMETIC
+  return traceTypeRoll(z, bt, rolledType, exampleDefFamily, exampleColorScheme, steps);
+}
+
+function traceTypeRoll(z, bt, rolledType, exampleDefFamily, exampleColorScheme, steps) {
+  const family = z.family;
+
+  if (rolledType === "null") {
+    // GEOMETRIC / DEATH path
+    steps.push({ label:"Type roll", value:"null — no tree type weights", detail:`GEOMETRIC or DEATH archetype` });
+    if (family !== "tung") {
+      const result = { name: family + "_tree (archetype shape + " + family + " blocks)", log:`bicbiome:${family}_log`, leaf:`bicbiome:${family}_leaf`, shape:"archetypeBase shape", tint:null, path:"combineShapeAndColor(archetypeBase, " + family + "_tree)" };
+      steps.push({ label:"Path", value:`family="${family}" — combine shape+color`, detail:`combineShapeAndColor(archetypeBase, ${family}_tree)` });
+      return { steps, result };
+    }
+    // handleTungZone
+    return traceTungZone(z, bt, steps, exampleDefFamily, exampleColorScheme);
+  }
+
+  // Normal type-roll path
+  steps.push({ label:"Type rolled", value: rolledType, detail:`From archetype ${bt.name} treeTypeWeights` });
+
+  const shapeDesc = SHAPE_FOR_TYPE[rolledType];
+  const shapeName = shapeDesc ? shapeDesc : "archetypeBase (" + bt.base + ")";
+  steps.push({ label:"Shape base", value: shapeName, detail: rolledType === "oak" ? "oak uses archetype base tree directly" : `getShapeForVanillaType("${rolledType}")` });
+
+  let colorSource, colorDetail, resultTint = null;
+
+  if (z.tinted) {
+    // BLUE/GREEN/ORANGE/RED
+    const tintColor = FAMILY_TINT[family] || z.grassColor;
+    if (rolledType === "oak") {
+      colorSource = family + "_tree (oak)";
+      colorDetail = `getTintedTreeDef("${family}", "oak") → ${family}_tree directly`;
+    } else {
+      colorSource = `${family}_${rolledType}_tree`;
+      colorDetail = `getTintedTreeDef("${family}", "${rolledType}") → bicbiome:${family}_${rolledType}_tree`;
+    }
+    resultTint = tintColor;
+    steps.push({ label:"Color (tinted zone)", value: colorSource, detail: colorDetail, color: tintColor });
+  } else if (family === "tung") {
+    // TUNG zone — check def family, then chromatic
+    const { steps: ts, colorSource: cs, colorDetail: cd, tint } = traceTungColor(z, bt, rolledType, exampleDefFamily, exampleColorScheme);
+    ts.forEach(s => steps.push(s));
+    colorSource = cs; colorDetail = cd; resultTint = tint;
+  } else {
+    // Custom textured (PURPLE / WHITE / YELLOW)
+    if (rolledType !== "oak") {
+      colorSource = `${family}_${rolledType}_tree`;
+      colorDetail = `getOakTypeForFamily("${family}", "${rolledType}") → bicbiome:${family}_${rolledType}_tree`;
+    } else {
+      colorSource = `${family}_tree`;
+      colorDetail = `getOakTypeForFamily("${family}", "oak") → ${family}_tree (oak-type)`;
+    }
+    steps.push({ label:"Color (custom zone)", value: colorSource, detail: colorDetail, color: z.grassColor });
+  }
+
+  steps.push({ label:"combineShapeAndColor", value:`shape from ${shapeName} + color from ${colorSource}`, detail:"Shape fields from shape source; log/leaf/tint from color source" });
+
+  const logFamily = colorSource.replace(/_tree.*/, "").replace("bicbiome:","");
+  const result = {
+    name: colorSource + " with " + (shapeDesc ? rolledType + " shape" : "archetype shape"),
+    log: `bicbiome:${colorSource.split("_tree")[0]}_log`.replace("bicbiome:bicbiome:","bicbiome:"),
+    leaf: `bicbiome:${colorSource.split("_tree")[0]}_leaf`.replace("bicbiome:bicbiome:","bicbiome:"),
+    shape: rolledType === "oak" ? bt.base + " shape" : shapeDesc,
+    tint: resultTint,
+    path: `combineShapeAndColor(${shapeName}, ${colorSource})`
+  };
+  return { steps, result };
+}
+
+function traceTungZone(z, bt, steps, exampleDefFamily, exampleColorScheme) {
+  const { steps: ts, colorSource, colorDetail, tint } = traceTungColorBase(exampleDefFamily, exampleColorScheme);
+  ts.forEach(s => steps.push(s));
+  if (colorSource === "archetypeBase") {
+    const result = { name: bt.base + " (plain tung)", log: "bicbiome:tung_log", leaf: "bicbiome:tung_leaf", shape: bt.base, tint: null, path: "handleTungZone → archetypeBaseTree" };
+    return { steps, result };
+  }
+  steps.push({ label:"combineShapeAndColor", value:`archetypeBase + ${colorSource}`, detail:"" });
+  const result = { name: `${colorSource} with archetype shape`, log:`bicbiome:${colorSource.replace("_tree","")}_log`, leaf:`bicbiome:${colorSource.replace("_tree","")}_leaf`, shape:bt.base, tint, path:`handleTungZone → combineShapeAndColor(archetypeBase, ${colorSource})` };
+  return { steps, result };
+}
+
+function traceTungColor(z, bt, rolledType, exampleDefFamily, exampleColorScheme) {
+  const steps = [];
+  const { steps: ts, colorSource, colorDetail, tint } = traceTungColorBase(exampleDefFamily, exampleColorScheme);
+  ts.forEach(s => steps.push(s));
+  let finalColor = colorSource;
+  if (colorSource !== "archetypeBase" && rolledType !== "oak") {
+    const cname = colorSource.replace("_tree","");
+    const tid = `${cname}_${rolledType}_tree`;
+    finalColor = tid;
+    steps.push({ label:"Type variant lookup", value: tid, detail:`getOakTypeForFamily extracts ${rolledType} variant for ${cname}` });
+  }
+  return { steps, colorSource: finalColor, colorDetail, tint };
+}
+
+function traceTungColorBase(exampleDefFamily, exampleColorScheme) {
+  const steps = [];
+  if (exampleDefFamily && exampleDefFamily !== "tung") {
+    steps.push({ label:"TUNG zone: def family", value:`definition has preferred color: "${exampleDefFamily}"`, detail:`getDefinitionTreeFamily() from treeGeneratorId` });
+    return { steps, colorSource: exampleDefFamily + "_tree", colorDetail:`Biome's preferred color: ${exampleDefFamily}`, tint: null };
+  }
+  if (exampleColorScheme === "CHROMATIC") {
+    steps.push({ label:"TUNG zone: CHROMATIC", value:`ChromaticColorProvider → per-position rainbow family`, detail:`getChromaticTreeFamily(worldSeed, x, z)` });
+    return { steps, colorSource: "purple_tree (example chromatic)", colorDetail:"ChromaticColorProvider palette index → family", tint: "#AA00FF" };
+  }
+  steps.push({ label:"TUNG zone: default", value:`No def family, no chromatic → plain tung blocks`, detail:"colorSource = shapeBase (tung blocks)" });
+  return { steps, colorSource: "archetypeBase", colorDetail:"Default: tung blocks", tint: null };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RUN TRACE (UI)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function runTrace() {
+  const arch  = document.getElementById("sel-archetype").value;
+  const zone  = document.getElementById("sel-zone").value;
+  const ttype = document.getElementById("sel-tree-type").value;
+
+  // For demonstration purposes, pass example def family / color scheme based on archetype
+  const archetypeDefFamilies = {
+    FOREST:"tung", JUNGLE:"tung", MEGA_JUNGLE:"tung", GRASSLAND:"tung",
+    GEOMETRIC_PILLAR:"tung", GEOMETRIC_TRIANGLE:"tung", DEATH:"tung",
+    HILLS:"tung", MOUNTAIN:"tung",SAVANNA:"tung",WASTELAND:"tung",
+    ISLAND:"tung",MEADOW:"tung",SWAMP:"tung",GLACIER:"tung",
+    RAINFOREST:"tung",WINTER:"tung",DESERT_MOUNTAIN:"tung",ALL_TREES:"tung"
+  };
+  const defFamily = archetypeDefFamilies[arch] || "tung";
+  const colorScheme = arch === "ALL_TREES" ? "CHROMATIC" : "TUNG";
+
+  const { steps, result } = trace(arch, zone, ttype, defFamily, colorScheme);
+
+  let html = `<div style="font-size:12px;color:var(--muted);margin-bottom:12px">
+    Tracing: <strong style="color:#e2e8f0">${arch}</strong> archetype +
+    <strong style="color:#e2e8f0">${getZone(zone).display}</strong> zone +
+    <strong style="color:#e2e8f0">${ttype === "null" ? "null (no weights)" : ttype + " tree type"}</strong>
+  </div>`;
+
+  steps.forEach((s, i) => {
+    html += `
+    <div class="trace-step">
+      <div class="step-num">${i+1}</div>
+      <div class="step-content">
+        <div class="step-label">${s.label}</div>
+        <div class="step-value">
+          ${s.color ? `<span class="swatch" style="background:${s.color};width:14px;height:14px;display:inline-block;border-radius:3px;border:1px solid rgba(255,255,255,0.15)"></span>` : ""}
+          <span>${s.value}</span>
+        </div>
+        ${s.detail ? `<div class="step-detail">${s.detail}</div>` : ""}
+      </div>
+    </div>
+    ${i < steps.length-1 ? `<div class="tree-path-arrow">↓</div>` : ""}
+    `;
+  });
+
+  if (result) {
+    html += `
+    <div class="result-tree">
+      <div class="result-tree-name">
+        ${result.tint ? `<div class="swatch" style="background:${result.tint};width:20px;height:20px;border-radius:4px;border:1px solid rgba(255,255,255,0.2)"></div>` : ""}
+        ${result.name}
+      </div>
+      <div class="result-props">
+        <div class="result-prop"><div class="prop-label">Log Block</div><div class="prop-value">${result.log}</div></div>
+        <div class="result-prop"><div class="prop-label">Leaf Block</div><div class="prop-value">${result.leaf}</div></div>
+        <div class="result-prop"><div class="prop-label">Shape</div><div class="prop-value">${result.shape || "NORMAL"}</div></div>
+        <div class="result-prop"><div class="prop-label">Tint Color</div><div class="prop-value">${result.tint || "none (custom texture)"}</div></div>
+      </div>
+      <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)">
+        <strong style="color:#e2e8f0">Path:</strong> ${result.path}
+      </div>
+    </div>`;
+  }
+
+  document.getElementById("trace-result").innerHTML = html;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ZONE DETAIL
+// ─────────────────────────────────────────────────────────────────────────────
+
+function showZoneDetail(zoneName) {
+  const z = getZone(zoneName);
+  document.querySelectorAll(".zone-card").forEach(c => c.classList.remove("selected"));
+  const card = document.getElementById("zc-" + zoneName);
+  if (card) card.classList.add("selected");
+
+  const texType = z.tinted ? "Tinted vanilla oak + colorMultiplier" : z.cat === "exotic" ? "Custom exotic bicbiome: blocks" : "Custom bicbiome: blocks";
+  const tintHex = FAMILY_TINT[z.family];
+
+  let html = `
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+    <div style="width:36px;height:36px;border-radius:6px;background:${z.grassColor};border:2px solid rgba(255,255,255,0.2)"></div>
+    <div>
+      <div style="font-size:16px;font-weight:700;color:#e2e8f0">${z.display}</div>
+      <div style="font-size:12px;color:var(--muted)">${z.cat} zone · grassColor: ${z.grassColor}</div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px">
+    <div>
+      <div class="prop-label">Tree Family</div>
+      <div class="prop-value">"${z.family}"</div>
+    </div>
+    <div>
+      <div class="prop-label">ColorScheme</div>
+      <div class="prop-value">${z.colorScheme || "null"}</div>
+    </div>
+    <div>
+      <div class="prop-label">Surface Block</div>
+      <div class="prop-value">${z.surface}</div>
+    </div>
+    <div>
+      <div class="prop-label">Filler Block</div>
+      <div class="prop-value">${z.filler}</div>
+    </div>
+    <div>
+      <div class="prop-label">isTintedZone()</div>
+      <div class="prop-value" style="color:${z.tinted?'#67e8f9':'var(--muted)'}">${z.tinted ? "true — tint: " + (tintHex||"") : "false"}</div>
+    </div>
+    <div>
+      <div class="prop-label">Texture type</div>
+      <div class="prop-value">${texType}</div>
+    </div>
+  </div>`;
+
+  if (z.cat === "hybrid") {
+    html += `
+  <div style="margin-top:12px;padding:10px;background:var(--surface2);border-radius:4px;border:1px solid var(--border);font-size:12px">
+    <div style="font-weight:600;color:#fbbf24;margin-bottom:6px">Hybrid split:</div>
+    <div><span style="color:#f87171">30% → exotic trees:</span> ${z.exoticFamily}_tree (NORMAL)</div>
+    <div><span style="color:#7dd6a8">70% → archetype trees:</span> type-roll with tung blocks</div>
+    <div style="margin-top:6px;color:var(--muted)">Ground: ${Math.round(z.mixRate*100)}% exotic blocks mixed into tung grass</div>
+  </div>`;
+  }
+
+  if (z.name === "TUNG") {
+    html += `
+  <div class="info-banner" style="margin-top:10px">
+    TUNG zone is the default — tree color falls back to: (1) definition's preferred color via
+    treeGeneratorId, then (2) CHROMATIC per-position rainbow, then (3) plain tung blocks.
+  </div>`;
+  }
+
+  const panel = document.getElementById("zone-detail-panel");
+  document.getElementById("zone-detail-content").innerHTML = html;
+  panel.style.display = "block";
+  panel.scrollIntoView({ behavior:"smooth", block:"nearest" });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// COLLAPSE / EXPAND
+// ─────────────────────────────────────────────────────────────────────────────
+
+function toggleLayer(id) {
+  document.getElementById(id).classList.toggle("collapsed");
+}
+
+function toggleNode(id) {
+  document.getElementById(id).classList.toggle("collapsed");
+}
+
+// Start all nodes expanded, layers expanded
+document.querySelectorAll(".node").forEach(n => {}); // all expanded by default
+
+// Auto-run trace on load
+runTrace();
+</script>
+</body>
+</html>

@@ -115,7 +115,7 @@ public final class BiomeDefinitions {
         false,              // disableRain
         0,                  // treesPerChunk (default)
         2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
-        1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
+        3,                  // grassPerChunk (V7.0 was 1; bumped for visible tallgrass in open grasslands)
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
@@ -615,7 +615,7 @@ public final class BiomeDefinitions {
         TUNG_MONSTERS,
         TUNG_CREATURES,
         NO_SPAWNS,
-        ColorScheme.CHROMATIC,
+        ColorScheme.YELLOW,
         0x00FFFF
     );
 

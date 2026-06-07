@@ -10,11 +10,7 @@ import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.provider.BiomeProvider;
 
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedList;
 import java.util.Map;
-import java.util.Queue;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -25,7 +21,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * In 1.14.4, buildSurface() and decorate() run on WORKER THREADS, not the
  * server thread. This class must be safe to call from any thread:
  * - chunkZones is a ConcurrentHashMap (lock-free reads/writes)
- * - Flood-fill uses ONLY BiomeProvider (no world.getBiome(), no chunk loading)
+ * - Zone assignment uses neighbor consensus (pull), not flood-fill (push)
+ * - Each chunk only writes its OWN entry — never writes other chunks' entries
  * - markDirty() is deferred: sets a flag that the server tick flushes
  * - get() caches a singleton per server world (set during WorldEvent.Load
  *   on the server thread, read from worker threads without synchronization)
@@ -36,12 +33,9 @@ public class ZoneStorage extends WorldSavedData {
 
     private static final String DATA_NAME = "bicbiomecraft_zones";
 
-    private static final boolean DEBUG_FLOODFILL =
-            Boolean.getBoolean("bicbiome.debug.floodfill");
-
     private final Map<Long, ZoneType> chunkZones = new ConcurrentHashMap<Long, ZoneType>();
 
-    private static final int MAX_RADIUS = 32;
+    private static final int CONSENSUS_RADIUS = 16;
 
     private static final ZoneType[] ZONE_VALUES = ZoneType.values();
 
@@ -128,18 +122,20 @@ public class ZoneStorage extends WorldSavedData {
     }
 
     // =========================================================================
-    // Public API: get-or-assign with flood-fill (thread-safe, zero world access)
+    // Public API: get-or-assign with neighbor consensus (thread-safe, zero world access)
     // =========================================================================
 
     /**
-     * Returns the zone for a chunk, assigning + flood-filling if not yet stored.
+     * Returns the zone for a chunk, assigning via neighbor consensus if not stored.
      *
-     * This overload takes seed + BiomeProvider instead of World, making it safe
-     * to call from any thread. Worker threads (buildSurface, decorate) should
-     * use this method exclusively.
+     * PULL model: each chunk checks nearby same-archetype chunks for an existing
+     * zone and adopts it. Only falls back to Voronoi when no neighbors exist
+     * (first chunk in a biome region). Each chunk only writes its OWN entry —
+     * never writes other chunks' entries — eliminating the flood-fill race
+     * condition that caused zone patchwork in multi-threaded worldgen.
      *
      * @param seed          world seed for Voronoi zone computation
-     * @param biomeProvider BiomeProvider for flood-fill biome queries (may be null
+     * @param biomeProvider BiomeProvider for neighbor archetype queries (may be null
      *                      for Voronoi-only fallback on client or early init)
      * @param chunkX        chunk X coordinate
      * @param chunkZ        chunk Z coordinate
@@ -153,21 +149,26 @@ public class ZoneStorage extends WorldSavedData {
             return existing;
         }
 
+        // Neighbor consensus: adopt zone from nearest same-archetype chunk
+        if (biomeProvider != null) {
+            ZoneType neighbor = findNeighborZone(biomeProvider, chunkX, chunkZ, archetype);
+            if (neighbor != null) {
+                ZoneType race = chunkZones.putIfAbsent(key(chunkX, chunkZ), neighbor);
+                setDirtyDeferred();
+                return race != null ? race : neighbor;
+            }
+        }
+
+        // No same-archetype neighbors with zones — first chunk in this biome region.
+        // Pick via Voronoi. With 2000-block cells and 200-500 block biome regions,
+        // simultaneous first-access chunks almost always land in the same cell.
         int blockX = chunkX * 16 + 8;
         int blockZ = chunkZ * 16 + 8;
         ZoneType zone = ZoneResolver.getZone(seed, blockX, blockZ, archetype);
 
         ZoneType raceWinner = chunkZones.putIfAbsent(key(chunkX, chunkZ), zone);
-        if (raceWinner != null) {
-            return raceWinner;
-        }
         setDirtyDeferred();
-
-        if (biomeProvider != null) {
-            floodFillZone(biomeProvider, seed, chunkX, chunkZ, zone, archetype);
-        }
-
-        return zone;
+        return raceWinner != null ? raceWinner : zone;
     }
 
     /**
@@ -196,64 +197,35 @@ public class ZoneStorage extends WorldSavedData {
     }
 
     /**
-     * Flood-fill BFS using ONLY BiomeProvider -- zero world/chunk access.
+     * Searches outward in expanding square rings for the nearest same-archetype
+     * chunk that already has a zone assigned. Returns null if none found within
+     * CONSENSUS_RADIUS chunks.
      *
-     * BiomeProvider.getBiome() reads from pre-computed noise maps and is safe
-     * to call from any thread at any time. This completely eliminates the
-     * deadlock path where world.getBiome() triggered chunk loading from a
-     * worker thread.
+     * Uses BiomeProvider.getBiome() (thread-safe, no chunk loading) to verify
+     * archetype match — only adopts zones from chunks of the same biome type.
      */
-    private void floodFillZone(BiomeProvider biomeProvider, long seed,
-                               int startX, int startZ,
-                               ZoneType zone, BiomeType archetype) {
-        Queue<Long> queue = new LinkedList<Long>();
-        Set<Long> visited = new HashSet<Long>();
+    private ZoneType findNeighborZone(BiomeProvider biomeProvider,
+                                       int cx, int cz, BiomeType archetype) {
+        for (int r = 1; r <= CONSENSUS_RADIUS; r++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.abs(dx) != r && Math.abs(dz) != r) continue;
 
-        long startKey = key(startX, startZ);
-        queue.add(startKey);
-        visited.add(startKey);
+                    ZoneType z = chunkZones.get(key(cx + dx, cz + dz));
+                    if (z == null) continue;
 
-        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-
-        while (!queue.isEmpty()) {
-            long current = queue.poll();
-            int cx = keyX(current);
-            int cz = keyZ(current);
-
-            if (Math.abs(cx - startX) > MAX_RADIUS || Math.abs(cz - startZ) > MAX_RADIUS) {
-                continue;
-            }
-
-            if (current != startKey && chunkZones.containsKey(current)) {
-                continue;
-            }
-
-            if (current != startKey) {
-                // BiomeProvider.getBiome() is safe from any thread -- no chunk loading.
-                Biome biome = biomeProvider.getBiome(cx * 16 + 8, cz * 16 + 8);
-                if (!(biome instanceof ParameterizedBiome)) {
-                    continue;
-                }
-                ParameterizedBiome pb = (ParameterizedBiome) biome;
-                if (pb.getDefinition().type() != archetype) {
-                    continue;
-                }
-
-                chunkZones.putIfAbsent(current, zone);
-            }
-
-            for (int[] dir : directions) {
-                int nx = cx + dir[0];
-                int nz = cz + dir[1];
-                long neighborKey = key(nx, nz);
-                if (!visited.contains(neighborKey) && !chunkZones.containsKey(neighborKey)) {
-                    visited.add(neighborKey);
-                    queue.add(neighborKey);
+                    Biome biome = biomeProvider.getBiome(
+                            (cx + dx) * 16 + 8, (cz + dz) * 16 + 8);
+                    if (biome instanceof ParameterizedBiome) {
+                        ParameterizedBiome pb = (ParameterizedBiome) biome;
+                        if (pb.getDefinition().type() == archetype) {
+                            return z;
+                        }
+                    }
                 }
             }
         }
-
-        setDirtyDeferred();
+        return null;
     }
 
     // =========================================================================
@@ -367,6 +339,12 @@ public class ZoneStorage extends WorldSavedData {
                 net.minecraft.world.server.ServerWorld sw = (net.minecraft.world.server.ServerWorld) world;
                 ZoneStorage loaded = sw.getSavedData().getOrCreate(ZoneStorage::new, DATA_NAME);
                 serverInstance = loaded;
+                if (cachedBiomeProvider == null) {
+                    cachedBiomeProvider = sw.getChunkProvider().getChunkGenerator().getBiomeProvider();
+                }
+                if (cachedWorldSeed == 0) {
+                    cachedWorldSeed = sw.getSeed();
+                }
                 return loaded;
             }
         }

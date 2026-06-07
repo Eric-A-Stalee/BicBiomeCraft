@@ -504,11 +504,13 @@ public class ParameterizedTreeGenerator extends AbstractTreeFeature<NoFeatureCon
         Block block = state.getBlock();
         return state.isAir() || state.isIn(net.minecraft.tags.BlockTags.LEAVES)
                 || block == Blocks.GLASS || block == Blocks.ICE
-                || block == Blocks.PACKED_ICE;
+                || block == Blocks.PACKED_ICE
+                || block instanceof CloudBlock;
     }
 
     private static boolean isSoilBlock(IWorld world, BlockPos pos) {
         Block soil = world.getBlockState(pos).getBlock();
+        if (soil instanceof CloudBlock) return false;
         if (soil == Blocks.GRASS_BLOCK || soil == Blocks.DIRT
                 || soil == Blocks.NETHERRACK || soil == Blocks.SOUL_SAND
                 || soil == Blocks.MYCELIUM

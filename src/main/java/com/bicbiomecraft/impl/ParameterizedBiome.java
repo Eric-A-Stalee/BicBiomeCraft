@@ -689,6 +689,28 @@ public class ParameterizedBiome extends Biome {
     // Tree variant selection based on zone type
     // =========================================================================
 
+    /**
+     * Extracts the color family from the definition's treeGeneratorId.
+     * Returns null if treeGeneratorId is not set, or the family name
+     * ("nether", "glass", "purple", "white", "yellow", "tung", etc.).
+     */
+    private String getDefinitionTreeFamily() {
+        String treeGenId = definition.treeGeneratorId();
+        if (treeGenId == null) return null;
+        String stripped = treeGenId.replace("bicbiome:", "");
+        if (stripped.startsWith("nether_")) return "nether";
+        if (stripped.startsWith("glass_"))  return "glass";
+        if (stripped.startsWith("purple_")) return "purple";
+        if (stripped.startsWith("white_"))  return "white";
+        if (stripped.startsWith("yellow_")) return "yellow";
+        if (stripped.startsWith("blue_"))   return "blue";
+        if (stripped.startsWith("green_"))  return "green";
+        if (stripped.startsWith("orange_")) return "orange";
+        if (stripped.startsWith("red_"))    return "red";
+        if (stripped.startsWith("tung_"))   return "tung";
+        return null;
+    }
+
     /** Tree definitions indexed by tree family name (oak type for each color). */
     private static TreeDefinition getTreeDefForFamily(String family) {
         if ("nether".equals(family)) return TreeDefinitions.NETHER_NORMAL;
@@ -894,16 +916,20 @@ public class ParameterizedBiome extends Biome {
             // matching zone color + vanilla type
             colorSource = getTintedTreeDef(family, rolledType);
         } else if ("tung".equals(family)) {
-            // TUNG zone: use tung tree blocks, or chromatic per-position color
-            if (definition.colorScheme() == ColorScheme.CHROMATIC) {
+            // TUNG zone: respect the biome definition's preferred tree color,
+            // then try chromatic, then fall back to tung blocks.
+            String defFamily = getDefinitionTreeFamily();
+            if (defFamily != null && !"tung".equals(defFamily)) {
+                colorSource = getOakTypeForFamily(defFamily, rolledType);
+            } else if (definition.colorScheme() == ColorScheme.CHROMATIC) {
                 String chromaticFamily = getChromaticTreeFamily(worldSeed, x, z);
                 if (chromaticFamily != null && !"tung".equals(chromaticFamily)) {
                     colorSource = getOakTypeForFamily(chromaticFamily, rolledType);
                 } else {
-                    colorSource = shapeBase; // tung blocks
+                    colorSource = shapeBase;
                 }
             } else {
-                colorSource = shapeBase; // tung blocks
+                colorSource = shapeBase;
             }
         } else {
             // Custom-textured zone (PURPLE, WHITE, YELLOW):
@@ -957,6 +983,12 @@ public class ParameterizedBiome extends Biome {
      * color variation WITHIN the TUNG zone, which is complementary to zones.
      */
     private TreeDefinition handleTungZone(long worldSeed, int x, int z) {
+        // In TUNG zones, respect the biome definition's preferred tree color.
+        // A "White Forest" in a TUNG zone should still have white trees.
+        String defFamily = getDefinitionTreeFamily();
+        if (defFamily != null && !"tung".equals(defFamily)) {
+            return combineShapeAndColor(getArchetypeBaseTree(), getTreeDefForFamily(defFamily));
+        }
         if (definition.colorScheme() == ColorScheme.CHROMATIC) {
             String chromaticFamily = getChromaticTreeFamily(worldSeed, x, z);
             if (chromaticFamily != null && !"tung".equals(chromaticFamily)) {
@@ -1092,6 +1124,8 @@ public class ParameterizedBiome extends Biome {
             int jitter = Math.max(2, zoneTrees / 4);
             treeCount = zoneTrees - jitter + random.nextInt(jitter * 2 + 1);
             if (treeCount < 0) treeCount = 0;
+        } else if (zoneTrees == 0 && random.nextInt(10) == 0) {
+            treeCount = 1;
         }
 
         if (treeCount > 0) {
@@ -1105,9 +1139,13 @@ public class ParameterizedBiome extends Biome {
                 // its local zone's color. Uses seed + BiomeProvider (thread-safe,
                 // no chunk loading). This is the same resolution path as
                 // buildSurface() -- each position gets its own zone lookup.
-                ZoneType treeZone = ZoneType.TUNG;
+                ZoneType treeZone;
                 if (zoneVariationEnabled && storage != null && biomeProvider != null) {
                     treeZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage, biomeProvider);
+                } else if (zoneVariationEnabled) {
+                    treeZone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+                } else {
+                    treeZone = ZoneType.TUNG;
                 }
 
                 // Select tree based on the per-position zone + archetype shape.
@@ -1228,6 +1266,9 @@ public class ParameterizedBiome extends Biome {
         int x = chunkX + random.nextInt(16) + 8;
         int z = chunkZ + random.nextInt(16) + 8;
         int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
+        // getWorld() returns ServerWorld from WorldGenRegion. Safe here because
+        // our entity constructors are simple (super + AI tasks, no chunk loading).
+        // Do NOT add chunk-loading calls to entity constructors.
         net.minecraft.entity.Entity entity = type.create(iworld.getWorld());
         if (entity != null) {
             entity.setPosition(x + 0.5, y, z + 0.5);
@@ -1342,8 +1383,8 @@ public class ParameterizedBiome extends Biome {
             BlockState grassState = Blocks.GRASS.getDefaultState();
             for (int i = 0; i < grass; i++) {
                 int x = chunkX + random.nextInt(16) + 8;
-                int y = random.nextInt(128);
                 int z = chunkZ + random.nextInt(16) + 8;
+                int y = iworld.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
                 BlockPos grassPos = new BlockPos(x, y, z);
                 if (iworld.getBlockState(grassPos).isAir(iworld, grassPos)) {
                     BlockPos below = grassPos.down();
@@ -1947,6 +1988,39 @@ public class ParameterizedBiome extends Biome {
         cloudBlocksCached = true;
     }
 
+    private static final long CLOUD_SEED_OFFSET = 0x7C10D5EED0L;
+    private static final double CLOUD_NOISE_SCALE = 0.003;
+
+    /**
+     * Smooth noise for cloud altitude and density variation.
+     * Returns a value in [0, 1]. Scale ~0.003 gives ~300-block cloud regions.
+     */
+    private static double sampleCloudNoise(long worldSeed, int x, int z) {
+        long seed = worldSeed ^ CLOUD_SEED_OFFSET;
+        double sx = x * CLOUD_NOISE_SCALE;
+        double sz = z * CLOUD_NOISE_SCALE;
+        int ix = (sx >= 0) ? (int) sx : (int) sx - 1;
+        int iz = (sz >= 0) ? (int) sz : (int) sz - 1;
+        double fx = sx - ix;
+        double fz = sz - iz;
+        fx = fx * fx * (3 - 2 * fx);
+        fz = fz * fz * (3 - 2 * fz);
+        double v00 = cloudHash(seed, ix, iz);
+        double v10 = cloudHash(seed, ix + 1, iz);
+        double v01 = cloudHash(seed, ix, iz + 1);
+        double v11 = cloudHash(seed, ix + 1, iz + 1);
+        double top = v00 + (v10 - v00) * fx;
+        double bot = v01 + (v11 - v01) * fx;
+        return top + (bot - top) * fz;
+    }
+
+    private static double cloudHash(long seed, int x, int z) {
+        long h = seed ^ ((long) x * 6364136223846793005L) ^ ((long) z * 1442695040888963407L);
+        h = h * 6364136223846793005L + 1442695040888963407L;
+        h = h * 6364136223846793005L + 1442695040888963407L;
+        return ((double) ((h >>> 1) & 0x7FFFFFFFL)) / (double) 0x7FFFFFFFL;
+    }
+
     /**
      * Generates cloud blocks in zone areas within this chunk.
      *
@@ -1996,10 +2070,18 @@ public class ParameterizedBiome extends Biome {
             return;
         }
 
+        // Smooth noise determines cloud altitude and density per region.
+        // Scale 0.003 gives ~300-block cloud regions — visible bands in the sky.
+        double cloudNoise = sampleCloudNoise(worldSeed, chunkX + 8, chunkZ + 8);
+        int baseY = 90 + (int)(cloudNoise * 60);         // Y range: 90-150 (was flat 80-180)
+        int altJitter = 10 + (int)(cloudNoise * 20);      // per-attempt jitter: 10-30 blocks
+        double densityScale = 0.6 + cloudNoise * 0.8;     // 0.6-1.4x density
+
         // TCL: wide/flat CL (Cloud)
         for (int i = 0; i < tclAttempts; i++) {
+            if (random.nextDouble() > densityScale) continue;
             int originX = chunkX + random.nextInt(16) + 10;
-            int originY = 80 + random.nextInt(100);
+            int originY = baseY + random.nextInt(altJitter) - random.nextInt(altJitter);
             int originZ = chunkZ + random.nextInt(16) + 10;
             generateCloudScatter(iworld, random, originX, originY, originZ,
                 cachedCloudBlock, 10, 10, 3, 2);
@@ -2007,8 +2089,9 @@ public class ParameterizedBiome extends Biome {
 
         // PTCL: narrow column PCL (Pendulum Cloud)
         for (int i = 0; i < ptclAttempts; i++) {
+            if (random.nextDouble() > densityScale) continue;
             int originX = chunkX + random.nextInt(16) + 10;
-            int originY = 80 + random.nextInt(100);
+            int originY = baseY + random.nextInt(altJitter) - random.nextInt(altJitter);
             int originZ = chunkZ + random.nextInt(16) + 10;
             generateCloudScatter(iworld, random, originX, originY, originZ,
                 cachedCloudPendulumBlock, 1, 1, 6, 6);
@@ -2016,8 +2099,9 @@ public class ParameterizedBiome extends Biome {
 
         // TTPCL: wide/upward PCL (Pendulum Cloud)
         for (int i = 0; i < ttpclAttempts; i++) {
+            if (random.nextDouble() > densityScale) continue;
             int originX = chunkX + random.nextInt(16) + 10;
-            int originY = 80 + random.nextInt(100);
+            int originY = baseY + 10 + random.nextInt(altJitter);
             int originZ = chunkZ + random.nextInt(16) + 10;
             generateCloudScatter(iworld, random, originX, originY, originZ,
                 cachedCloudPendulumBlock, 10, 10, 6, 2);
@@ -2025,8 +2109,9 @@ public class ParameterizedBiome extends Biome {
 
         // TRCL: wide/flat/down RCL (Red Cloud)
         for (int i = 0; i < trclAttempts; i++) {
+            if (random.nextDouble() > densityScale) continue;
             int originX = chunkX + random.nextInt(16) + 10;
-            int originY = 80 + random.nextInt(100);
+            int originY = baseY - 10 + random.nextInt(altJitter);
             int originZ = chunkZ + random.nextInt(16) + 10;
             generateCloudScatter(iworld, random, originX, originY, originZ,
                 cachedCloudRedBlock, 10, 10, 2, 3);
@@ -2060,8 +2145,7 @@ public class ParameterizedBiome extends Biome {
                                               Block cloudBlock,
                                               int xSpread, int zSpread, int yUp, int yDown) {
         BlockState cloudState = cloudBlock.getDefaultState();
-        // Generate 3D blob clusters with Y thickness for visual interest.
-        int clusterCount = Math.max(1, (xSpread * zSpread) / 50);
+        int clusterCount = Math.max(1, (xSpread * zSpread) / 100);
         for (int cluster = 0; cluster < clusterCount; cluster++) {
             int cx = originX + random.nextInt(xSpread) - random.nextInt(xSpread);
             int cz = originZ + random.nextInt(zSpread) - random.nextInt(zSpread);
@@ -2069,8 +2153,8 @@ public class ParameterizedBiome extends Biome {
 
             if (cy < 1 || cy > 254) continue;
 
-            int radius = 2 + random.nextInt(3); // 2-4 block radius (5-9 blocks wide)
-            int yThickness = 1 + random.nextInt(3); // 1-3 layers tall
+            int radius = 1 + random.nextInt(3); // 1-3 block radius (3-7 blocks wide)
+            int yThickness = 1 + random.nextInt(2); // 1-2 layers tall
             for (int dy = 0; dy < yThickness; dy++) {
                 // Radius shrinks slightly on upper layers for a rounded shape
                 int layerRadius = (dy == 0) ? radius : Math.max(1, radius - dy);
@@ -2095,11 +2179,7 @@ public class ParameterizedBiome extends Biome {
     private static int getCloudTCLAttempts(ZoneType zone) {
         switch (zone) {
             case TUNG:
-            case PURPLE:
-            case WHITE:
-            case YELLOW:
-            case GREEN:
-                return 2;
+                return 1;
             default:
                 return 0;
         }
@@ -2113,7 +2193,7 @@ public class ParameterizedBiome extends Biome {
         switch (zone) {
             case GLASS:
             case GLASS_HYBRID:
-                return 3;
+                return 1;
             default:
                 return 0;
         }
@@ -2126,7 +2206,7 @@ public class ParameterizedBiome extends Biome {
     private static int getCloudTTPCLAttempts(ZoneType zone) {
         switch (zone) {
             case TUNG:
-                return 4;
+                return 1;
             default:
                 return 0;
         }
@@ -2140,7 +2220,7 @@ public class ParameterizedBiome extends Biome {
         switch (zone) {
             case NETHER:
             case NETHER_HYBRID:
-                return 3;
+                return 1;
             default:
                 return 0;
         }
