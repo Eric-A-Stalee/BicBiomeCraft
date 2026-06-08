@@ -5,6 +5,7 @@ import com.bicbiomecraft.data.BiomeDefinition;
 import com.bicbiomecraft.data.BiomeDefinitions;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.ColorScheme;
+import com.bicbiomecraft.data.StructureAffinity;
 import com.bicbiomecraft.data.TerrainProfile;
 import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
@@ -26,7 +27,7 @@ import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.BiomeAmbience;
 import net.minecraft.world.biome.BiomeGenerationSettings;
 import net.minecraft.world.biome.MobSpawnInfo;
-import net.minecraft.world.gen.feature.structure.StructureFeatures;
+import net.minecraft.world.gen.feature.StructureFeature;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.HashMap;
@@ -175,50 +176,27 @@ public class ParameterizedBiome {
     }
 
     // =========================================================================
-    // Structure registration
+    // Structure registration (data-driven via StructureAffinity)
     // =========================================================================
 
     /**
      * Registers vanilla structure features on the BiomeGenerationSettings builder
-     * based on the BiomeType archetype.
+     * based on the BiomeType archetype's structureAffinities() data.
      *
      * In 1.16.5, structures are pre-configured constants in StructureFeatures.
      * Village variants are already configured with their jigsaw pool references,
      * so no manual VillageConfig is needed (unlike 1.15.2).
      *
-     * This replaces:
-     * - 1.15.2: this.addStructure(Feature.JUNGLE_TEMPLE.withConfiguration(...))
-     * - 1.12.2: BicScatteredFeature reflection hack
+     * Each StructureAffinity enum value maps to a 1.16.5 StructureFeatures constant.
+     * All biomes get STRONGHOLD + MINESHAFT (game-critical); other structures are
+     * assigned by thematic fit in the data layer.
      */
     private static void addStructuresForType(BiomeGenerationSettings.Builder generation, BiomeType type) {
-        switch (type) {
-            case JUNGLE:
-            case MEGA_JUNGLE:
-            case RAINFOREST:
-                generation.addStructureStart(StructureFeatures.JUNGLE_TEMPLE);
-                break;
-
-            case SWAMP:
-                generation.addStructureStart(StructureFeatures.SWAMP_HUT);
-                break;
-
-            case GRASSLAND:
-            case MEADOW:
-            case HILLS:
-                generation.addStructureStart(StructureFeatures.VILLAGE_PLAINS);
-                break;
-
-            case SAVANNA:
-                generation.addStructureStart(StructureFeatures.VILLAGE_SAVANNA);
-                break;
-
-            case DESERT_MOUNTAIN:
-                generation.addStructureStart(StructureFeatures.DESERT_PYRAMID);
-                generation.addStructureStart(StructureFeatures.VILLAGE_DESERT);
-                break;
-
-            default:
-                break;
+        for (StructureAffinity affinity : type.structureAffinities()) {
+            StructureFeature<?, ?> configured = ZoneWorldGenHandler.mapAffinityToConfigured(affinity);
+            if (configured != null) {
+                generation.addStructureStart(configured);
+            }
         }
     }
 
@@ -374,6 +352,11 @@ public class ParameterizedBiome {
     /** Look up ParameterizedBiome metadata by RegistryKey. */
     public static ParameterizedBiome getByKey(RegistryKey<Biome> key) {
         return METADATA.get(key);
+    }
+
+    /** Look up ParameterizedBiome metadata by ResourceLocation (registry name). */
+    public static ParameterizedBiome getByName(ResourceLocation name) {
+        return NAME_METADATA.get(name);
     }
 
     /**
