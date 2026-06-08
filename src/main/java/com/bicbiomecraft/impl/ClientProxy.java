@@ -8,6 +8,8 @@ import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.entity.EntityRenderers;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.color.item.ItemColors;
 import net.minecraft.resources.ResourceLocation;
@@ -28,6 +30,17 @@ public class ClientProxy {
     public static void registerModels() { System.out.println("[BicBiomeCraft] Model registration: using JSON blockstates + TintedBlockModelLoader."); }
 
     public static void registerRenderLayers() {
+        // Glass logs are translucent (crystalline tree trunks)
+        int glassLogCount = 0;
+        if (ModBlocks.logBlocks != null) {
+            for (Block log : ModBlocks.logBlocks) {
+                if (log instanceof ParameterizedLogBlock
+                        && ((ParameterizedLogBlock) log).getTree().id().contains("glass")) {
+                    ItemBlockRenderTypes.setRenderLayer(log, RenderType.translucent());
+                    glassLogCount++;
+                }
+            }
+        }
         int leafCount = 0, sapCount = 0;
         if (ModBlocks.leafBlocks != null) {
             for (Block leaf : ModBlocks.leafBlocks) {
@@ -63,7 +76,8 @@ public class ClientProxy {
                 if (hugeSap != null) { ItemBlockRenderTypes.setRenderLayer(hugeSap, RenderType.cutout()); hugeSapCount++; }
             }
         }
-        System.out.println("[BicBiomeCraft] Render layers: " + leafCount + " leaves (cutoutMipped), "
+        System.out.println("[BicBiomeCraft] Render layers: " + glassLogCount + " glass logs (translucent), "
+            + leafCount + " leaves (cutoutMipped), "
             + sapCount + " saplings (cutout), " + cloudCount + " clouds (translucent), "
             + plantCount + " plants (cutout), " + mossCount + " moss (cutout), "
             + hugeSapCount + " huge saplings (cutout).");
@@ -108,6 +122,9 @@ public class ClientProxy {
                 new ResourceLocation("bicbiomecraft","textures/entity/ninja.png")));
         EntityRenderers.register(ModEntities.TUNG_TURRET, (context) -> new RenderTurret(context));
         EntityRenderers.register(ModEntities.TUNG_FIREBALL, (context) -> new RenderProjectile(context));
+        // ParameterizedProjectile extends Arrow — uses vanilla arrow renderer
+        EntityRenderers.register((EntityType) ModEntities.PARAMETERIZED_PROJECTILE,
+            (EntityRendererProvider) (context) -> new net.minecraft.client.renderer.entity.TippableArrowRenderer((EntityRendererProvider.Context) context));
         MinecraftForge.EVENT_BUS.register(new SubBiomeOverlay());
     }
 

@@ -74,8 +74,10 @@ public class ParameterizedTreeGenerator {
         int height = definition.minHeight() + rand.nextInt(Math.max(1, definition.maxHeight() - definition.minHeight() + 1));
         if (y < world.getMinBuildHeight() + 1 || y + height > world.getMaxBuildHeight() - 1) return false;
         int baseY = y - 1;
-        while (baseY >= world.getMinBuildHeight() + 1 && world.getBlockState(new BlockPos(x, baseY, z)).getMaterial() == net.minecraft.world.level.material.Material.WATER) baseY--;
+        while (baseY >= world.getMinBuildHeight() + 1 && world.getBlockState(new BlockPos(x, baseY, z)).getFluidState().is(net.minecraft.tags.FluidTags.WATER)) baseY--;
         if (baseY < world.getMinBuildHeight() + 1) return false;
+        // Soil check after water descent — CloudBlock is not valid soil
+        if (!isSoilBlock(world, new BlockPos(x, baseY, z))) return false;
         for (int ty = baseY + 1; ty < y + height; ty++) this.setBlockState(world, new BlockPos(x, ty, z), log.defaultBlockState());
         int top = y + height;
         setLeafIfClear(world, new BlockPos(x, top, z), leaf);
@@ -180,10 +182,11 @@ public class ParameterizedTreeGenerator {
     }
     private boolean isReplaceableBlock(LevelAccessor world, BlockPos pos) {
         BlockState state = world.getBlockState(pos); Block block = state.getBlock();
-        return state.isAir() || state.is(BlockTags.LEAVES) || block == Blocks.GLASS || block == Blocks.ICE || block == Blocks.PACKED_ICE;
+        return state.isAir() || state.is(BlockTags.LEAVES) || block == Blocks.GLASS || block == Blocks.ICE || block == Blocks.PACKED_ICE || block instanceof CloudBlock;
     }
     private static boolean isSoilBlock(LevelAccessor world, BlockPos pos) {
         Block soil = world.getBlockState(pos).getBlock();
+        if (soil instanceof CloudBlock) return false;
         if (soil == Blocks.GRASS_BLOCK || soil == Blocks.DIRT || soil == Blocks.NETHERRACK || soil == Blocks.SOUL_SAND || soil == Blocks.MYCELIUM || soil == Blocks.QUARTZ_BLOCK || soil == Blocks.GLASS) return true;
         if (soil == Blocks.SAND || soil == Blocks.SANDSTONE) return true;
         return soil.canSustainPlant(world.getBlockState(pos), world, pos, Direction.UP, (net.minecraftforge.common.IPlantable) Blocks.OAK_SAPLING);
@@ -198,7 +201,7 @@ public class ParameterizedTreeGenerator {
         HugeTreeDelegate(TreeDefinition d, Block l, Block lf) { this.definition=d; this.log=l; this.leaf=lf; this.baseHeight=d.minHeight(); }
         private void sb(LevelAccessor w, BlockPos p, BlockState s) { w.setBlock(p, s, 2); }
         public boolean generate(LevelAccessor world, Random rand, BlockPos pos) {
-            int x=pos.getX(),y=pos.getY(),z=pos.getZ(),height=rand.nextInt(3)+baseHeight;
+            int x=pos.getX(),y=pos.getY(),z=pos.getZ(),height=baseHeight+rand.nextInt(Math.max(1,baseHeight*9));
             for (int[] f : new int[][]{{x,z},{x+1,z},{x,z+1},{x+1,z+1}}) { BlockPos sp=new BlockPos(f[0],y-1,f[1]); Block b=world.getBlockState(sp).getBlock(); if (b!=Blocks.GRASS_BLOCK&&b!=Blocks.DIRT&&!isSoilBlock(world,sp)) return false; }
             if (!ensureGrowable(world,pos,height)) return false;
             int ct=y+height; for(int ci=ct-2;ci<=ct;ci++){int yo=ci-ct;placeLeafDisc(world,new BlockPos(x,ci,z),3-yo,rand);}
