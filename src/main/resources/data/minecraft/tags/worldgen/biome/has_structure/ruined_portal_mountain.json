@@ -2,10 +2,10 @@
   "replace": false,
   "values": [
     "bicbiomecraft:tung_ghills_surface",
-    "bicbiomecraft:tung_ghills_hills",
+    "bicbiomecraft:tung_ghills_hills_moderate",
     "bicbiomecraft:tung_tmountain_surface",
-    "bicbiomecraft:tung_tmountain_hills",
+    "bicbiomecraft:tung_tmountain_hills_dramatic",
     "bicbiomecraft:tung_dmountain_surface",
-    "bicbiomecraft:tung_dmountain_hills"
+    "bicbiomecraft:tung_dmountain_hills_dramatic"
   ]
 }

@@ -49,18 +49,19 @@ public final class StructureTagGenerator {
             BiomeType type = def.type();
             String baseName = def.id().replace("bicbiome:", "");
 
-            // Surface variant always exists
-            String surfaceName = MOD_ID + ":" + baseName + "_surface";
+            // Base variant: registry name = <baseName>_<baseProfile.id()>
+            // e.g. "tung_base_surface", "tung_fisland_island"
+            String baseRegName = MOD_ID + ":" + baseName + "_" + type.baseProfile().id();
             for (StructureAffinity sa : type.structureAffinities()) {
-                tagToEntries.get(sa).add(surfaceName);
+                tagToEntries.get(sa).add(baseRegName);
             }
 
-            // Hills variant exists if the type has a hills profile AND the definition
-            // lists "hills" in its terrain profile IDs
+            // Hills variant: registry name = <baseName>_<hillsProfile.id()>
+            // e.g. "tung_base_hills_moderate", "tung_gswamp_hills_gentle"
             if (type.hillsProfile() != null && hasHillsProfile(def)) {
-                String hillsName = MOD_ID + ":" + baseName + "_hills";
+                String hillsRegName = MOD_ID + ":" + baseName + "_" + type.hillsProfile().id();
                 for (StructureAffinity sa : type.structureAffinities()) {
-                    tagToEntries.get(sa).add(hillsName);
+                    tagToEntries.get(sa).add(hillsRegName);
                 }
             }
         }

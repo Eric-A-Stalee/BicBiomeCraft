@@ -4,10 +4,7 @@ import com.bicbiomecraft.data.BiomeDefinition;
 import com.bicbiomecraft.data.BiomeDefinitions;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.TerrainProfile;
-import net.minecraft.core.Registry;
-import net.minecraft.data.BuiltinRegistries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraftforge.common.BiomeDictionary;
 import net.minecraftforge.common.BiomeDictionary.Type;
@@ -43,28 +40,11 @@ public class ModBiomes {
             }
         }
         System.out.println("[BicBiomeCraft] Registered "+ALL_PB.size()+" biomes ("+baseCount+" base + "+hillsCount+" hills) to Forge registry");
-    }
 
-    public static void registerAll() {
-        rebalanceVanillaBiomes();
-
-        // In 1.18.2, biomes must exist in BuiltinRegistries.BIOME for the
-        // MultiNoiseBiomeSource to resolve them. BiomeManager.addBiome() only
-        // works if the biome's ResourceKey resolves in the builtin registry.
-        // Register each biome to BuiltinRegistries before adding to BiomeManager.
-        for (ParameterizedBiome pb : ALL_PB) {
-            ResourceKey<Biome> key = pb.getRegistryKey();
-            ResourceLocation rl = key.location();
-            try {
-                Registry.register(BuiltinRegistries.BIOME, rl, pb.getBiome());
-            } catch (Exception e) {
-                // May already be registered from a previous attempt or reload
-                System.err.println("[BicBiomeCraft] Warning: Could not register biome to BuiltinRegistries: "
-                    + rl + " (" + e.getMessage() + ")");
-            }
-        }
-        System.out.println("[BicBiomeCraft] Registered " + ALL_PB.size() + " biomes to BuiltinRegistries.");
-
+        // BiomeManager.addBiome() and BiomeDictionary must be called here, during
+        // RegistryEvent.Register<Biome>, BEFORE Forge freezes registries and bridges
+        // them to BuiltinRegistries. Calling these in FMLCommonSetupEvent is too late --
+        // BuiltinRegistries.BIOME is already locked by then.
         for (BiomeDefinition def : ARCHETYPE_DEFINITIONS) {
             ParameterizedBiome basePb = REGISTRY.get(def.id()); if (basePb==null) continue;
             BiomeManager.BiomeType managerType = mapToManagerType(def.type());
@@ -77,7 +57,15 @@ public class ModBiomes {
             }
         }
         System.out.println("[BicBiomeCraft] Added "+ALL_PB.size()+" biomes to BiomeManager (IDs "+FIRST_BIOME_ID+"-"+(nextId-1)+")");
-        tagBiomes(); registerStructureSpawns();
+        tagBiomes();
+        registerStructureSpawns();
+    }
+
+    public static void registerAll() {
+        rebalanceVanillaBiomes();
+        // Biome registration, BiomeManager, BiomeDictionary, and structure tags
+        // are now handled in registerBiomes() during RegistryEvent.Register<Biome>.
+        // This method retained for non-biome setup that still belongs in FMLCommonSetupEvent.
     }
 
     private static void tagBiomes() {
