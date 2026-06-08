@@ -116,21 +116,30 @@ public class ModBiomes {
     }
     private static void registerStructureSpawns() {
         // In 1.18.2, structures are bound to biomes via BiomeTags (HAS_JUNGLE_TEMPLE, etc.).
-        // Our biomes are added to vanilla structure tags via JSON:
-        //   data/minecraft/tags/worldgen/biome/has_structure/jungle_temple.json
-        //   data/minecraft/tags/worldgen/biome/has_structure/swamp_hut.json
-        //   data/minecraft/tags/worldgen/biome/has_structure/village_plains.json
-        //   data/minecraft/tags/worldgen/biome/has_structure/village_savanna.json
-        //   data/minecraft/tags/worldgen/biome/has_structure/village_desert.json
-        //   data/minecraft/tags/worldgen/biome/has_structure/desert_pyramid.json
+        // Our biomes are added to vanilla structure tags via JSON in:
+        //   data/minecraft/tags/worldgen/biome/has_structure/
         //
-        // Mapping by BiomeType:
-        //   JUNGLE/MEGA_JUNGLE/RAINFOREST -> jungle_temple
-        //   SWAMP                         -> swamp_hut
-        //   GRASSLAND/MEADOW/HILLS        -> village_plains
-        //   SAVANNA                        -> village_savanna
-        //   DESERT_MOUNTAIN                -> desert_pyramid + village_desert
-        System.out.println("[BicBiomeCraft] Structure spawns: data-driven via biome tags (1.18.2).");
+        // Structure -> BiomeType mapping:
+        //   stronghold           -> ALL biomes (required for game completion)
+        //   mineshaft            -> ALL biomes
+        //   jungle_temple        -> JUNGLE, MEGA_JUNGLE, RAINFOREST
+        //   swamp_hut            -> SWAMP
+        //   desert_pyramid       -> DESERT_MOUNTAIN
+        //   village_plains       -> GRASSLAND, MEADOW, HILLS
+        //   village_savanna      -> SAVANNA
+        //   village_desert       -> DESERT_MOUNTAIN
+        //   village_snowy        -> WINTER
+        //   pillager_outpost     -> GRASSLAND, MEADOW, HILLS, SAVANNA, DESERT_MOUNTAIN, MOUNTAIN, WINTER
+        //   woodland_mansion     -> ALL_TREES
+        //   igloo                -> WINTER, GLACIER
+        //   shipwreck_beached    -> ISLAND
+        //   ruined_portal_standard -> GRASSLAND, MEADOW, HILLS, FOREST, SAVANNA, WASTELAND, WINTER,
+        //                            ALL_TREES, ISLAND, GLACIER
+        //   ruined_portal_jungle   -> JUNGLE, MEGA_JUNGLE, RAINFOREST
+        //   ruined_portal_mountain -> MOUNTAIN, HILLS, DESERT_MOUNTAIN
+        //   ruined_portal_desert   -> DESERT_MOUNTAIN
+        //   ruined_portal_swamp    -> SWAMP
+        System.out.println("[BicBiomeCraft] Structure spawns: data-driven via 18 biome tags (1.18.2).");
     }
     private static boolean supportsHillsVariant(BiomeDefinition def) {
         if (def.type().hillsProfile()==null) return false;
