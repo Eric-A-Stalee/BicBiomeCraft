@@ -4,6 +4,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraftforge.client.event.ColorHandlerEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ModelRegistryEvent;
@@ -43,6 +44,11 @@ public class RegistrationHandler {
     @SubscribeEvent
     public void registerEntities(RegistryEvent.Register<EntityType<?>> event) {
         ModEntities.registerAll(event.getRegistry());
+    }
+
+    @SubscribeEvent
+    public void registerFeatures(RegistryEvent.Register<Feature<?>> event) {
+        ZoneWorldGenHandler.registerFeatures(event.getRegistry());
     }
 
     /**
