@@ -78,6 +78,12 @@ public class BicBiomeCraft {
         MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldLoad);
         MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldUnload);
 
+        // NOTE: BiomeSourceInjector exists but is NOT wired up.
+        // Forge 1.18.2-1.20.1 never implemented BiomeManager.addBiome() integration
+        // with MultiNoiseBiomeSource (there's a TODO in OverworldBiomes.java.patch).
+        // The injector uses reflection to work around this, but is shelved pending
+        // a cleaner solution (custom world type, or a Forge version that fixes it).
+
         ModWorldGen.register();
     }
 
