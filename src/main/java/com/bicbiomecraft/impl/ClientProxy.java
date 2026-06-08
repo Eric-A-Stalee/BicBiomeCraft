@@ -1,10 +1,17 @@
 package com.bicbiomecraft.impl;
 
+import com.bicbiomecraft.color.ChromaticColorProvider;
+import com.bicbiomecraft.data.BiomeDefinition;
+import com.bicbiomecraft.data.BiomeType;
+import com.bicbiomecraft.data.ColorScheme;
 import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
+import com.bicbiomecraft.data.ZoneType;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.color.BlockColors;
 import net.minecraft.client.renderer.color.IBlockColor;
 import net.minecraft.client.renderer.color.IItemColor;
@@ -12,6 +19,8 @@ import net.minecraft.client.renderer.color.ItemColors;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import net.minecraft.world.biome.Biome;
 import net.minecraftforge.fml.client.registry.IRenderFactory;
 import net.minecraftforge.fml.client.registry.RenderingRegistry;
 import net.minecraft.client.renderer.entity.model.BipedModel;
@@ -247,6 +256,73 @@ public class ClientProxy {
                 tintedSaplings.toArray(new Block[0])
             );
         }
+
+        // --- Zone-aware grass color handler ---
+        // In 1.16.5, Biome is final so we cannot override getGrassColor()/getFoliageColor().
+        // Instead, register a block color handler on grass blocks that checks the biome at
+        // the position and returns zone-appropriate color. This replaces the 1.15.2 override.
+        //
+        // worldIn is IBlockDisplayReader (not World), so we use Minecraft.getInstance().level
+        // to get the World for ZoneStorage access. Client-side seed is 0 (hashed seed not
+        // useful for zone resolution, but ZoneStorage is synced from server).
+        blockColors.register(
+            (state, worldIn, pos, tintIndex) -> {
+                if (pos == null) return 0x99FFFF;
+                World world = Minecraft.getInstance().level;
+                if (world == null) return 0x99FFFF;
+                Biome biome = world.getBiome(pos);
+                ParameterizedBiome pb = ParameterizedBiome.getByBiome(biome);
+                if (pb == null) {
+                    // Not our biome -- use vanilla grass color
+                    return biome.getGrassColor(pos.getX(), pos.getZ());
+                }
+                BiomeDefinition def = pb.getDefinition();
+
+                // Client-side seed is 0; zone resolution uses ZoneStorage (synced from server)
+                ZoneType zone = ParameterizedBiome.resolveZone(
+                    world, 0L, pos.getX(), pos.getZ(), def.type());
+
+                if (def.colorScheme() == ColorScheme.CHROMATIC && zone == ZoneType.TUNG) {
+                    return new ChromaticColorProvider(0.007).getGrassColor(
+                        0L, pos.getX(), pos.getZ());
+                }
+
+                int baseColor = ParameterizedBiome.getColorForZone(zone, def);
+                return ParameterizedBiome.applyBrightnessJitter(baseColor, pos.getX(), pos.getZ());
+            },
+            Blocks.GRASS_BLOCK
+        );
+
+        // --- Zone-aware foliage (leaves, vines) color handler ---
+        blockColors.register(
+            (state, worldIn, pos, tintIndex) -> {
+                if (pos == null) return 0x88DDDD;
+                World world = Minecraft.getInstance().level;
+                if (world == null) return 0x88DDDD;
+                Biome biome = world.getBiome(pos);
+                ParameterizedBiome pb = ParameterizedBiome.getByBiome(biome);
+                if (pb == null) {
+                    // Not our biome -- use vanilla foliage color
+                    return biome.getFoliageColor();
+                }
+                BiomeDefinition def = pb.getDefinition();
+
+                ZoneType zone = ParameterizedBiome.resolveZone(
+                    world, 0L, pos.getX(), pos.getZ(), def.type());
+
+                if (def.colorScheme() == ColorScheme.CHROMATIC && zone == ZoneType.TUNG) {
+                    return new ChromaticColorProvider(0.007).getFoliageColor(
+                        0L, pos.getX(), pos.getZ());
+                }
+
+                int baseColor = ParameterizedBiome.getColorForZone(zone, def);
+                baseColor = ParameterizedBiome.scaleColor(baseColor, 0.90);
+                return ParameterizedBiome.applyBrightnessJitter(baseColor, pos.getX(), pos.getZ());
+            },
+            Blocks.OAK_LEAVES, Blocks.BIRCH_LEAVES, Blocks.SPRUCE_LEAVES,
+            Blocks.JUNGLE_LEAVES, Blocks.ACACIA_LEAVES, Blocks.DARK_OAK_LEAVES,
+            Blocks.VINE
+        );
     }
 
     public static void registerItemColors(ItemColors itemColors) {

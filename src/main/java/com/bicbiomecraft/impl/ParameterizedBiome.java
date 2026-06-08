@@ -61,7 +61,14 @@ public class ParameterizedBiome {
     /** Maps Biome registry key to ParameterizedBiome metadata. */
     private static final Map<RegistryKey<Biome>, ParameterizedBiome> METADATA = new HashMap<>();
 
-    /** Maps Biome instance to ParameterizedBiome metadata (for runtime lookups). */
+    /** Maps registry name (ResourceLocation) to ParameterizedBiome metadata.
+     *  In 1.16.5, Biome instances in-world may differ from registered instances
+     *  due to dynamic registries (codecs). ResourceLocation-based lookup is stable. */
+    private static final Map<ResourceLocation, ParameterizedBiome> NAME_METADATA = new HashMap<>();
+
+    /** Maps Biome instance to ParameterizedBiome metadata (for runtime lookups).
+     *  Populated lazily as biomes are encountered, since dynamic registries create
+     *  different Biome instances than what we registered. Uses identity + name fallback. */
     private static final Map<Biome, ParameterizedBiome> BIOME_METADATA = new HashMap<>();
 
     public ParameterizedBiome(int biomeId, BiomeDefinition definition, TerrainProfile profile) {
@@ -78,6 +85,7 @@ public class ParameterizedBiome {
 
         METADATA.put(registryKey, this);
         BIOME_METADATA.put(biome, this);
+        NAME_METADATA.put(registryKey.location(), this);
     }
 
     private static Biome buildBiome(BiomeDefinition definition, TerrainProfile profile) {
@@ -368,8 +376,32 @@ public class ParameterizedBiome {
         return METADATA.get(key);
     }
 
-    /** Look up ParameterizedBiome metadata by Biome instance. */
+    /**
+     * Look up ParameterizedBiome metadata by Biome instance.
+     *
+     * In 1.16.5, dynamic registries may create different Biome instances than
+     * what we registered. This method first checks identity-based cache, then
+     * falls back to registry name lookup and caches the result.
+     */
     public static ParameterizedBiome getByBiome(Biome biome) {
-        return BIOME_METADATA.get(biome);
+        if (biome == null) return null;
+        ParameterizedBiome cached = BIOME_METADATA.get(biome);
+        if (cached != null) return cached;
+
+        // Fallback: look up by registry name (survives dynamic registry recreation)
+        ResourceLocation regName = biome.getRegistryName();
+        if (regName == null) {
+            // Try ForgeRegistries
+            regName = ForgeRegistries.BIOMES.getKey(biome);
+        }
+        if (regName != null) {
+            ParameterizedBiome found = NAME_METADATA.get(regName);
+            if (found != null) {
+                // Cache for future identity lookups
+                BIOME_METADATA.put(biome, found);
+                return found;
+            }
+        }
+        return null;
     }
 }
