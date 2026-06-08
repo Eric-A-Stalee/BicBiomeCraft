@@ -12,6 +12,8 @@ import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.DataSerializers;
 import net.minecraft.network.datasync.EntityDataManager;
+import net.minecraft.item.Items;
+import net.minecraft.util.DamageSource;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.vector.Vector3d;
 import net.minecraft.util.text.StringTextComponent;
@@ -155,9 +157,31 @@ public class EntityTungBoss extends MonsterEntity {
     }
 
     @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (source.isFire() || source.getDirectEntity() instanceof EntityTungFireball) {
+            return false;
+        }
+        return super.hurt(source, amount);
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
+        super.dropCustomDeathLoot(source, looting, recentlyHit);
+        this.spawnAtLocation(ModItems.get("tung_chops"));
+        this.spawnAtLocation(Items.ARROW);
+        if (this.random.nextInt(3) == 0) {
+            switch (this.random.nextInt(3)) {
+                case 0: this.spawnAtLocation(ModItems.get("tung_sword")); break;
+                case 1: this.spawnAtLocation(ModItems.get("tung_ingot")); break;
+                case 2: this.spawnAtLocation(Items.DIAMOND); break;
+            }
+        }
+    }
+
+    @Override
     protected net.minecraft.util.SoundEvent getAmbientSound() { return net.minecraft.util.SoundEvents.GHAST_AMBIENT; }
     @Override
-    protected net.minecraft.util.SoundEvent getHurtSound(net.minecraft.util.DamageSource src) { return net.minecraft.util.SoundEvents.GHAST_SCREAM; }
+    protected net.minecraft.util.SoundEvent getHurtSound(DamageSource src) { return net.minecraft.util.SoundEvents.GHAST_SCREAM; }
     @Override
     protected net.minecraft.util.SoundEvent getDeathSound() { return net.minecraft.util.SoundEvents.GHAST_DEATH; }
     @Override

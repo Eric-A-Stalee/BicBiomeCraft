@@ -59,6 +59,17 @@ public class ClientProxy {
      * Called from FMLClientSetupEvent.
      */
     public static void registerRenderLayers() {
+        // Glass logs are translucent (crystalline tree trunks)
+        int glassLogCount = 0;
+        if (ModBlocks.logBlocks != null) {
+            for (Block log : ModBlocks.logBlocks) {
+                if (log instanceof ParameterizedLogBlock
+                        && ((ParameterizedLogBlock) log).getTree().id().contains("glass")) {
+                    RenderTypeLookup.setRenderLayer(log, RenderType.translucent());
+                    glassLogCount++;
+                }
+            }
+        }
         int leafCount = 0, sapCount = 0;
         if (ModBlocks.leafBlocks != null) {
             for (Block leaf : ModBlocks.leafBlocks) {
@@ -112,7 +123,8 @@ public class ClientProxy {
                 }
             }
         }
-        System.out.println("[BicBiomeCraft] Render layers: " + leafCount + " leaves (cutoutMipped), "
+        System.out.println("[BicBiomeCraft] Render layers: " + glassLogCount + " glass logs (translucent), "
+            + leafCount + " leaves (cutoutMipped), "
             + sapCount + " saplings (cutout), " + cloudCount + " clouds (translucent), "
             + plantCount + " plants (cutout), " + mossCount + " moss (cutout), "
             + hugeSapCount + " huge saplings (cutout).");
