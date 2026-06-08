@@ -24,6 +24,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
 
 public class EntityTungBoss extends Monster {
     public static EntityType<EntityTungBoss> TYPE;
@@ -79,6 +82,24 @@ public class EntityTungBoss extends Monster {
     @Override protected SoundEvent getDeathSound() { return SoundEvents.GHAST_DEATH; }
     @Override protected float getSoundVolume() { return 10.0F; }
     @Override public boolean removeWhenFarAway(double d) { return false; }
+    @Override public boolean hurt(DamageSource source, float amount) {
+        if (source.isFire() || source.getDirectEntity() instanceof EntityTungFireball) {
+            return false;
+        }
+        return super.hurt(source, amount);
+    }
+    @Override protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
+        super.dropCustomDeathLoot(source, looting, recentlyHit);
+        this.spawnAtLocation(ModItems.get("tung_chops"));
+        this.spawnAtLocation(Items.ARROW);
+        if (this.random.nextInt(3) == 0) {
+            switch (this.random.nextInt(3)) {
+                case 0: this.spawnAtLocation(ModItems.get("tung_sword")); break;
+                case 1: this.spawnAtLocation(ModItems.get("tung_ingot")); break;
+                case 2: this.spawnAtLocation(Items.DIAMOND); break;
+            }
+        }
+    }
     @Override public void addAdditionalSaveData(CompoundTag tag) { super.addAdditionalSaveData(tag); tag.putInt("AttackTimer",attackTimer); tag.putInt("AttackCooldown",attackCooldown); }
     @Override public void readAdditionalSaveData(CompoundTag tag) { super.readAdditionalSaveData(tag); attackTimer=tag.getInt("AttackTimer"); attackCooldown=tag.getInt("AttackCooldown"); }
 }
