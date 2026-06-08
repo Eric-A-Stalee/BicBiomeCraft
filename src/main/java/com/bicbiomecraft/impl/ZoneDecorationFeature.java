@@ -27,7 +27,9 @@ import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.HugeMushroomFeatureConfiguration;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+import net.minecraft.world.level.levelgen.feature.stateproviders.SimpleStateProvider;
 
 import java.util.Optional;
 import java.util.Random;
@@ -185,7 +187,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         if (zoneVariationEnabled) {
             generateZoneFire(world, random, chunkX, chunkZ, worldSeed, archetype, storage);
             generateCrystalDecoration(world, random, chunkX, chunkZ, worldSeed, archetype, storage);
-            generateMushroomDecoration(world, random, chunkX, chunkZ, worldSeed, archetype, storage);
+            generateMushroomDecoration(world, random, chunkX, chunkZ, worldSeed, archetype, storage, context);
             generateCloudDecoration(world, random, chunkX, chunkZ, worldSeed, archetype, storage);
         } else if ("minecraft:netherrack".equals(definition.surfaceBlockA())) {
             // Non-zone Death biomes: fire + clouds
@@ -643,7 +645,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                     int z = chunkZ + random.nextInt(16) + 8;
                     int y = random.nextInt(128);
                     BlockPos mPos = new BlockPos(x, y, z);
-                    if (world.getBlockState(mPos).isAir()) {
+                    if (world.getBlockState(mPos).isAir()
+                            && world.getBlockState(mPos.below()).getMaterial().isSolid()) {
                         world.setBlock(mPos, Blocks.RED_MUSHROOM.defaultBlockState(), 2);
                     }
                 }
@@ -655,7 +658,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             int y = random.nextInt(128);
             int z = chunkZ + random.nextInt(16) + 8;
             BlockPos mPos = new BlockPos(x, y, z);
-            if (world.getBlockState(mPos).isAir()) {
+            if (world.getBlockState(mPos).isAir()
+                    && world.getBlockState(mPos.below()).getMaterial().isSolid()) {
                 world.setBlock(mPos, Blocks.BROWN_MUSHROOM.defaultBlockState(), 2);
             }
         }
@@ -664,7 +668,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             int y = random.nextInt(128);
             int z = chunkZ + random.nextInt(16) + 8;
             BlockPos mPos = new BlockPos(x, y, z);
-            if (world.getBlockState(mPos).isAir()) {
+            if (world.getBlockState(mPos).isAir()
+                    && world.getBlockState(mPos.below()).getMaterial().isSolid()) {
                 world.setBlock(mPos, Blocks.RED_MUSHROOM.defaultBlockState(), 2);
             }
         }
@@ -927,7 +932,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
     // =========================================================================
 
     private void generateMushroomDecoration(WorldGenLevel world, Random random, int chunkX, int chunkZ,
-            long worldSeed, BiomeType archetype, ZoneStorage storage) {
+            long worldSeed, BiomeType archetype, ZoneStorage storage,
+            FeaturePlaceContext<NoneFeatureConfiguration> outerContext) {
         if (storage == null) return;
 
         boolean hasMushroomZone = false;
@@ -960,9 +966,17 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
             BlockPos mushroomPos = new BlockPos(x, y, z);
             if (random.nextBoolean()) {
-                placeSimpleGiantMushroom(world, mushroomPos, Blocks.BROWN_MUSHROOM_BLOCK, random);
+                HugeMushroomFeatureConfiguration brownConfig = new HugeMushroomFeatureConfiguration(
+                    SimpleStateProvider.simple(Blocks.BROWN_MUSHROOM_BLOCK.defaultBlockState()),
+                    SimpleStateProvider.simple(Blocks.MUSHROOM_STEM.defaultBlockState()), 3);
+                Feature.HUGE_BROWN_MUSHROOM.place(new FeaturePlaceContext<>(
+                    Optional.empty(), world, outerContext.chunkGenerator(), random, mushroomPos, brownConfig));
             } else {
-                placeSimpleGiantMushroom(world, mushroomPos, Blocks.RED_MUSHROOM_BLOCK, random);
+                HugeMushroomFeatureConfiguration redConfig = new HugeMushroomFeatureConfiguration(
+                    SimpleStateProvider.simple(Blocks.RED_MUSHROOM_BLOCK.defaultBlockState()),
+                    SimpleStateProvider.simple(Blocks.MUSHROOM_STEM.defaultBlockState()), 2);
+                Feature.HUGE_RED_MUSHROOM.place(new FeaturePlaceContext<>(
+                    Optional.empty(), world, outerContext.chunkGenerator(), random, mushroomPos, redConfig));
             }
         }
 
@@ -977,29 +991,6 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             if (world.getBlockState(new BlockPos(x, y, z)).isAir()) {
                 Block mushroom = random.nextBoolean() ? Blocks.RED_MUSHROOM : Blocks.BROWN_MUSHROOM;
                 world.setBlock(new BlockPos(x, y, z), mushroom.defaultBlockState(), 2);
-            }
-        }
-    }
-
-    private void placeSimpleGiantMushroom(WorldGenLevel world, BlockPos pos, Block capBlock, Random random) {
-        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
-        int height = 5 + random.nextInt(3);
-
-        for (int i = 0; i < height + 1; i++) {
-            if (!world.getBlockState(new BlockPos(x, y + i, z)).isAir()) return;
-        }
-
-        for (int i = 0; i < height; i++) {
-            world.setBlock(new BlockPos(x, y + i, z), Blocks.MUSHROOM_STEM.defaultBlockState(), 2);
-        }
-
-        int capY = y + height;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                BlockPos capPos = new BlockPos(x + dx, capY, z + dz);
-                if (world.getBlockState(capPos).isAir()) {
-                    world.setBlock(capPos, capBlock.defaultBlockState(), 2);
-                }
             }
         }
     }
