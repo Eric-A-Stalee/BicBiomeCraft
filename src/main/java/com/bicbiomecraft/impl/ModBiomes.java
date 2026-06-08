@@ -27,15 +27,7 @@ public class ModBiomes {
     private static int nextId = FIRST_BIOME_ID;
     private static final float HILLS_WEIGHT_RATIO = 0.5f;
 
-    private static final BiomeDefinition[] ARCHETYPE_DEFINITIONS = {
-        BiomeDefinitions.TUNG_BASE, BiomeDefinitions.TUNG_JUNGLE, BiomeDefinitions.TUNG_MEGA_JUNGLE,
-        BiomeDefinitions.TUNG_SFOREST, BiomeDefinitions.TUNG_GSWAMP, BiomeDefinitions.TUNG_GHILLS,
-        BiomeDefinitions.TUNG_TMOUNTAIN, BiomeDefinitions.TUNG_DMOUNTAIN, BiomeDefinitions.TUNG_PILLAR,
-        BiomeDefinitions.TUNG_TRIANGLE, BiomeDefinitions.TUNG_DEATH, BiomeDefinitions.TUNG_FISLAND,
-        BiomeDefinitions.TUNG_MEADOW, BiomeDefinitions.TUNG_SAVANNA, BiomeDefinitions.TUNG_WLAND,
-        BiomeDefinitions.TUNG_GLACIER, BiomeDefinitions.TUNG_RAINFOREST, BiomeDefinitions.SALL_TREES,
-        BiomeDefinitions.SWINTER,
-    };
+    private static final BiomeDefinition[] ARCHETYPE_DEFINITIONS = BiomeDefinitions.REGISTERED_ARCHETYPES;
 
     public static void registerBiomes(IForgeRegistry<Biome> registry) {
         int baseCount=0, hillsCount=0;

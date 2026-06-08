@@ -2078,6 +2078,26 @@ public final class BiomeDefinitions {
     };
 
     /**
+     * The 19 archetype definitions that are actually registered as biomes.
+     * This is the single source of truth for which definitions produce biome
+     * registrations -- used by ModBiomes for registration and by
+     * StructureTagGenerator for tag file generation.
+     *
+     * Excludes zone-specific color variants (e.g. NETHER_MEGA_JUNGLE) and
+     * dead-code variants -- those exist in ALL for zone decoration lookup
+     * but are not registered as separate biomes.
+     */
+    public static final BiomeDefinition[] REGISTERED_ARCHETYPES = {
+        TUNG_BASE, TUNG_JUNGLE, TUNG_MEGA_JUNGLE,
+        TUNG_SFOREST, TUNG_GSWAMP, TUNG_GHILLS,
+        TUNG_TMOUNTAIN, TUNG_DMOUNTAIN, TUNG_PILLAR,
+        TUNG_TRIANGLE, TUNG_DEATH, TUNG_FISLAND,
+        TUNG_MEADOW, TUNG_SAVANNA, TUNG_WLAND,
+        TUNG_GLACIER, TUNG_RAINFOREST, SALL_TREES,
+        SWINTER,
+    };
+
+    /**
      * Look up a BiomeDefinition by its id.
      *
      * @param id the biome id (e.g. "bicbiome:tung_base")
