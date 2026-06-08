@@ -188,6 +188,8 @@ public class ClientProxy {
 
         RenderingRegistry.registerEntityRenderingHandler(ModEntities.TUNG_FIREBALL,
             (IRenderFactory) manager -> new RenderProjectile(manager));
+        RenderingRegistry.registerEntityRenderingHandler(ModEntities.PARAMETERIZED_PROJECTILE,
+            (IRenderFactory) manager -> new RenderProjectile(manager));
 
         MinecraftForge.EVENT_BUS.register(new SubBiomeOverlay());
     }

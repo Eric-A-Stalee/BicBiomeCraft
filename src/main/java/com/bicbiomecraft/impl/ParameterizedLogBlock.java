@@ -18,9 +18,9 @@ public class ParameterizedLogBlock extends RotatedPillarBlock {
     private final TreeDefinition tree;
 
     public ParameterizedLogBlock(TreeDefinition tree) {
-        super(Block.Properties.of(Material.WOOD, MaterialColor.WOOD)
-            .strength(2.0F)
-            .sound(SoundType.WOOD));
+        super(tree.id().contains("glass")
+            ? Block.Properties.of(Material.WOOD, MaterialColor.WOOD).strength(2.0F).sound(SoundType.WOOD).noOcclusion()
+            : Block.Properties.of(Material.WOOD, MaterialColor.WOOD).strength(2.0F).sound(SoundType.WOOD));
         this.tree = tree;
     }
 
