@@ -3,6 +3,7 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.BiomeDefinition;
 import com.bicbiomecraft.data.BiomeDefinitions;
 import com.bicbiomecraft.data.BiomeType;
+import com.bicbiomecraft.data.StructureAffinity;
 import com.bicbiomecraft.data.TerrainProfile;
 import net.minecraft.world.biome.Biome;
 import net.minecraftforge.common.BiomeDictionary;
@@ -283,50 +284,40 @@ public class ModBiomes {
     // -------------------------------------------------------------------------
 
     /**
-     * Registers our biomes with vanilla structure generators so that temples,
-     * pyramids, witch huts, and villages can spawn in BicBiomeCraft biomes.
+     * Registers our biomes with vanilla structure generators.
      *
-     * Temples (MapGenScatteredFeature): biomelist is private static, accessed
-     * via reflection in BicScatteredFeature. BicScatteredFeature overrides
-     * getStructureStart() to pick the right structure type based on BiomeType.
+     * Data-driven: uses BiomeType.structureAffinities() to determine which biomes
+     * are eligible for scattered features (temples). Structures are added per-biome
+     * via Biome.addStructure() in the ParameterizedBiome constructor, driven by the
+     * same StructureAffinity data.
      *
-     * Villages (MapGenVillage): villageSpawnBiomes is public static. Villages
-     * spawn in open/flat archetypes matching vanilla's Plains/Desert/Savanna.
+     * BicScatteredFeature still needs its biome list populated so that the scattered
+     * feature generator knows which biomes can host jungle temples, swamp huts, and
+     * desert pyramids.
      */
     @SuppressWarnings("unchecked")
     private static void registerStructureSpawns() {
         List<Biome> templeEligible = new ArrayList<Biome>();
-        List<Biome> villageEligible = new ArrayList<Biome>();
 
         for (Biome biome : ALL_BIOMES) {
             if (!(biome instanceof ParameterizedBiome)) continue;
             ParameterizedBiome pb = (ParameterizedBiome) biome;
             BiomeType type = pb.getDefinition().type();
 
-            // Temples: jungle temples in dense biomes, witch huts in swamps.
-            // No desert pyramids — mod has no sandy desert biome.
-            if (type == BiomeType.JUNGLE || type == BiomeType.MEGA_JUNGLE
-                    || type == BiomeType.RAINFOREST || type == BiomeType.ALL_TREES
-                    || type == BiomeType.SWAMP) {
+            // Temple-eligible: any biome whose archetype has jungle temple, swamp hut,
+            // or desert pyramid affinity (data-driven, no hardcoded type checks).
+            java.util.Set<StructureAffinity> affinities = type.structureAffinities();
+            if (affinities.contains(StructureAffinity.JUNGLE_TEMPLE)
+                    || affinities.contains(StructureAffinity.SWAMP_HUT)
+                    || affinities.contains(StructureAffinity.DESERT_PYRAMID)) {
                 templeEligible.add(biome);
-            }
-
-            // Villages: open/flat biomes (vanilla uses Plains, Desert, Savanna)
-            if (type == BiomeType.GRASSLAND || type == BiomeType.MEADOW
-                    || type == BiomeType.SAVANNA || type == BiomeType.HILLS) {
-                villageEligible.add(biome);
             }
         }
 
         BicScatteredFeature.addBiomesToList(templeEligible);
 
-        // MapGenVillage.VILLAGE_SPAWN_BIOMES removed in 1.13.2.
-        // In 1.13.2, village spawning is configured per-biome via
-        // Biome.addStructure(Feature.VILLAGE, ...) in the biome constructor.
-        // TODO: Move village structure registration into ParameterizedBiome.
-
         System.out.println("[BicBiomeCraft] Structure spawns: " + templeEligible.size()
-            + " temple biomes, " + villageEligible.size() + " village biomes (villages via per-biome config in 1.13.2).");
+            + " temple-eligible biomes. All structures registered per-biome via StructureAffinity data.");
     }
 
     // -------------------------------------------------------------------------

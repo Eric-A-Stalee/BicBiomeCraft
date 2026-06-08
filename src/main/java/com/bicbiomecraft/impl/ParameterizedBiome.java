@@ -5,6 +5,7 @@ import com.bicbiomecraft.data.BiomeDefinition;
 import com.bicbiomecraft.data.BiomeDefinitions;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.ColorScheme;
+import com.bicbiomecraft.data.StructureAffinity;
 import com.bicbiomecraft.data.TerrainProfile;
 import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
@@ -38,6 +39,10 @@ import net.minecraft.world.gen.feature.Feature;
 import net.minecraft.world.gen.feature.IFeatureConfig;
 import net.minecraft.world.gen.feature.NoFeatureConfig;
 import net.minecraft.world.gen.feature.SphereReplaceConfig;
+import net.minecraft.world.gen.feature.structure.MineshaftConfig;
+import net.minecraft.world.gen.feature.structure.MineshaftStructure;
+import net.minecraft.world.gen.feature.structure.PillagerOutpostConfig;
+import net.minecraft.world.gen.feature.structure.ShipwreckConfig;
 import net.minecraft.world.gen.feature.structure.VillageConfig;
 import net.minecraft.world.gen.surfacebuilders.SurfaceBuilder;
 import net.minecraft.world.gen.surfacebuilders.SurfaceBuilderConfig;
@@ -225,50 +230,72 @@ public class ParameterizedBiome extends Biome {
     }
 
     /**
-     * Registers vanilla structure features based on the BiomeType archetype.
+     * Registers vanilla structure features based on BiomeType.structureAffinities().
      * Called from the constructor after super() is complete.
      *
-     * Mapping (matching vanilla biome behavior):
-     *   JUNGLE, MEGA_JUNGLE, RAINFOREST -> jungle temples
-     *   SWAMP                           -> witch huts
-     *   GRASSLAND, MEADOW, HILLS        -> villages (plains style)
-     *   SAVANNA                         -> villages (savanna style)
-     *   DESERT_MOUNTAIN                 -> desert temples + villages (desert style)
+     * Data-driven: iterates the archetype's StructureAffinity set and adds each
+     * structure with its appropriate config. This replaces the old hardcoded switch
+     * statement and ensures every archetype gets exactly the structures defined in
+     * its data layer.
+     *
+     * Ruined portal affinities are skipped — ruined portals were added in 1.16.
      *
      * In 1.14.4, villages use Jigsaw-based VillageConfig(String startPool, int size)
      * instead of the 1.13.2 VillagePieces.Type enum. Pool paths match vanilla:
      *   "village/plains/town_centers", "village/savanna/town_centers",
-     *   "village/desert/town_centers". Size 6 matches vanilla defaults.
+     *   "village/desert/town_centers", "village/snowy/town_centers".
+     * Size 6 matches vanilla defaults.
      */
     private void registerStructuresForType(BiomeType type) {
-        switch (type) {
-            case JUNGLE:
-            case MEGA_JUNGLE:
-            case RAINFOREST:
-                this.addStructure(Feature.JUNGLE_TEMPLE, IFeatureConfig.NO_FEATURE_CONFIG);
-                break;
-
-            case SWAMP:
-                this.addStructure(Feature.SWAMP_HUT, IFeatureConfig.NO_FEATURE_CONFIG);
-                break;
-
-            case GRASSLAND:
-            case MEADOW:
-            case HILLS:
-                this.addStructure(Feature.VILLAGE, new VillageConfig("village/plains/town_centers", 6));
-                break;
-
-            case SAVANNA:
-                this.addStructure(Feature.VILLAGE, new VillageConfig("village/savanna/town_centers", 6));
-                break;
-
-            case DESERT_MOUNTAIN:
-                this.addStructure(Feature.DESERT_PYRAMID, IFeatureConfig.NO_FEATURE_CONFIG);
-                this.addStructure(Feature.VILLAGE, new VillageConfig("village/desert/town_centers", 6));
-                break;
-
-            default:
-                break;
+        for (StructureAffinity affinity : type.structureAffinities()) {
+            switch (affinity) {
+                case STRONGHOLD:
+                    this.addStructure(Feature.STRONGHOLD, IFeatureConfig.NO_FEATURE_CONFIG);
+                    break;
+                case MINESHAFT:
+                    this.addStructure(Feature.MINESHAFT, new MineshaftConfig(0.004D, MineshaftStructure.Type.NORMAL));
+                    break;
+                case JUNGLE_TEMPLE:
+                    this.addStructure(Feature.JUNGLE_TEMPLE, IFeatureConfig.NO_FEATURE_CONFIG);
+                    break;
+                case SWAMP_HUT:
+                    this.addStructure(Feature.SWAMP_HUT, IFeatureConfig.NO_FEATURE_CONFIG);
+                    break;
+                case DESERT_PYRAMID:
+                    this.addStructure(Feature.DESERT_PYRAMID, IFeatureConfig.NO_FEATURE_CONFIG);
+                    break;
+                case VILLAGE_PLAINS:
+                    this.addStructure(Feature.VILLAGE, new VillageConfig("village/plains/town_centers", 6));
+                    break;
+                case VILLAGE_SAVANNA:
+                    this.addStructure(Feature.VILLAGE, new VillageConfig("village/savanna/town_centers", 6));
+                    break;
+                case VILLAGE_DESERT:
+                    this.addStructure(Feature.VILLAGE, new VillageConfig("village/desert/town_centers", 6));
+                    break;
+                case VILLAGE_SNOWY:
+                    this.addStructure(Feature.VILLAGE, new VillageConfig("village/snowy/town_centers", 6));
+                    break;
+                case PILLAGER_OUTPOST:
+                    this.addStructure(Feature.PILLAGER_OUTPOST, new PillagerOutpostConfig(0.004D));
+                    break;
+                case WOODLAND_MANSION:
+                    this.addStructure(Feature.WOODLAND_MANSION, IFeatureConfig.NO_FEATURE_CONFIG);
+                    break;
+                case IGLOO:
+                    this.addStructure(Feature.IGLOO, IFeatureConfig.NO_FEATURE_CONFIG);
+                    break;
+                case SHIPWRECK_BEACHED:
+                    this.addStructure(Feature.SHIPWRECK, new ShipwreckConfig(true));
+                    break;
+                // Ruined portals do not exist in 1.14.4 (added in 1.16)
+                case RUINED_PORTAL_STANDARD:
+                case RUINED_PORTAL_JUNGLE:
+                case RUINED_PORTAL_MOUNTAIN:
+                case RUINED_PORTAL_DESERT:
+                case RUINED_PORTAL_SWAMP:
+                    break;
+            }
         }
     }
 
