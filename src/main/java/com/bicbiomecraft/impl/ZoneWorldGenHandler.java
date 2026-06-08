@@ -105,26 +105,29 @@ public class ZoneWorldGenHandler {
      * Fired when biomes are loaded. We inject our custom surface and
      * decoration features into biomes that belong to our mod.
      */
+    private static int biomeInjectionCount = 0;
+
     private static void onBiomeLoading(BiomeLoadingEvent event) {
         ResourceLocation biomeName = event.getName();
         if (biomeName == null) return;
 
-        // Only modify our own biomes
         if (!BicBiomeCraft.MODID.equals(biomeName.getNamespace())) return;
 
-        // Add our zone surface feature at LOCAL_MODIFICATIONS step
-        // (runs after vanilla surface rules, before vegetation)
         if (surfacePlacedHolder != null) {
             event.getGeneration().addFeature(
                 GenerationStep.Decoration.LOCAL_MODIFICATIONS,
                 surfacePlacedHolder);
         }
 
-        // Add our zone decoration feature at VEGETAL_DECORATION step
         if (decorationPlacedHolder != null) {
             event.getGeneration().addFeature(
                 GenerationStep.Decoration.VEGETAL_DECORATION,
                 decorationPlacedHolder);
+        }
+        biomeInjectionCount++;
+        if (biomeInjectionCount <= 5) {
+            org.apache.logging.log4j.LogManager.getLogger("BicBiomeCraft")
+                .info("BiomeLoadingEvent: injected zone features into {}", biomeName);
         }
     }
 }

@@ -19,6 +19,7 @@ import net.minecraft.client.resources.model.SimpleBakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.ModelBakeEvent;
+import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.ArrayList;
@@ -209,6 +210,14 @@ public class TintedBlockModelLoader {
      * This fires during resource reload (including texture pack changes), ensuring
      * models are always regenerated with the correct textures.
      */
+    @SubscribeEvent
+    public void onTextureStitch(TextureStitchEvent.Pre event) {
+        if (!event.getAtlas().location().equals(InventoryMenu.BLOCK_ATLAS)) return;
+        for (ResourceLocation tex : hugeSaplingTextures.values()) {
+            event.addSprite(tex);
+        }
+    }
+
     @SubscribeEvent
     public void onModelBake(ModelBakeEvent event) {
         Map<ResourceLocation, BakedModel> registry = event.getModelRegistry();

@@ -5,12 +5,16 @@ import com.bicbiomecraft.data.MaterialDefinitions;
 import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
+import com.bicbiomecraft.data.ZoneType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraftforge.registries.IForgeRegistry;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ModBlocks {
@@ -23,6 +27,8 @@ public class ModBlocks {
     public static Block[] plantBlocks;
     public static Block[] mossBlocks;
     public static Block[] cloudBlocks;
+    public static Block[] tintedGrassBlocks;
+    public static Map<String, Block> tintedGrassMap;
 
     public static void registerAll(IForgeRegistry<Block> registry) {
         registerOreBlocks(registry);
@@ -31,6 +37,7 @@ public class ModBlocks {
         registerPlantBlocks(registry);
         registerMossBlocks(registry);
         registerCloudBlocks(registry);
+        registerTintedGrassBlocks(registry);
     }
     private static void registerOreBlocks(IForgeRegistry<Block> registry) {
         MaterialDefinition[] mats = MaterialDefinitions.ALL;
@@ -147,6 +154,31 @@ public class ModBlocks {
         registry.register(cloudPendulum);
         REGISTRY.put("bicbiome:cloud_pendulum", cloudPendulum);
         cloudBlocks[2] = cloudPendulum;
+    }
+
+    /**
+     * Zones that get tinted grass blocks. Exotic zones (NETHER, GLASS, CRYSTAL, MUSHROOM)
+     * use non-grass surfaces and are excluded. Hybrid zones share the TUNG grass block.
+     */
+    private static final ZoneType[] GRASS_ZONES = {
+        ZoneType.TUNG, ZoneType.BLUE, ZoneType.GREEN, ZoneType.ORANGE,
+        ZoneType.PURPLE, ZoneType.RED, ZoneType.YELLOW, ZoneType.WHITE
+    };
+
+    private static void registerTintedGrassBlocks(IForgeRegistry<Block> registry) {
+        tintedGrassMap = new LinkedHashMap<>();
+        List<Block> grassList = new ArrayList<>();
+        for (ZoneType zone : GRASS_ZONES) {
+            String zoneName = zone.name().toLowerCase();
+            String blockName = zoneName + "_grass_block";
+            ParameterizedGrassBlock grass = new ParameterizedGrassBlock(zoneName, zone.grassColor());
+            grass.setRegistryName(BicBiomeCraft.MODID, blockName);
+            registry.register(grass);
+            REGISTRY.put("bicbiome:" + blockName, grass);
+            tintedGrassMap.put(zoneName, grass);
+            grassList.add(grass);
+        }
+        tintedGrassBlocks = grassList.toArray(new Block[0]);
     }
 
     private static String stripNamespace(String id) { int c = id.indexOf(':'); return c >= 0 ? id.substring(c + 1) : id; }

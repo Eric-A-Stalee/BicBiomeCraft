@@ -22,6 +22,9 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 import java.util.Optional;
 import java.util.Random;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 /**
  * Zone-aware surface replacement feature for 1.18.2.
  *
@@ -39,6 +42,9 @@ import java.util.Random;
  */
 public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
 
+    private static final Logger LOGGER = LogManager.getLogger("BicBiomeCraft");
+    private static boolean loggedOnce = false;
+
     public ZoneSurfaceFeature(Codec<NoneFeatureConfiguration> codec) {
         super(codec);
     }
@@ -48,14 +54,18 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         WorldGenLevel world = context.level();
         BlockPos pos = context.origin();
 
-        // Determine which biome we're in
-        Holder<Biome> biomeHolder = world.getBiome(pos);
-        Biome biome = biomeHolder.value();
-        ParameterizedBiome pb = ParameterizedBiome.getByBiome(biome);
+        int chunkX = (pos.getX() >> 4) << 4;
+        int chunkZ = (pos.getZ() >> 4) << 4;
+
+        // Try origin first, then center, then grid. Our biome may be fragmented.
+        // Probe at surface height — 1.18.2 biomes are 3D, y=64 may miss on high/low terrain.
+        ParameterizedBiome pb = lookupPB(world, new BlockPos(pos.getX(), world.getHeight(Heightmap.Types.WORLD_SURFACE, pos.getX(), pos.getZ()), pos.getZ()));
+        if (pb == null) pb = lookupPB(world, new BlockPos(chunkX + 8, world.getHeight(Heightmap.Types.WORLD_SURFACE, chunkX + 8, chunkZ + 8), chunkZ + 8));
         if (pb == null) {
-            Optional<ResourceKey<Biome>> keyOpt = biomeHolder.unwrapKey();
-            if (keyOpt.isPresent()) {
-                pb = ParameterizedBiome.getByKey(keyOpt.get());
+            for (int gx = 2; gx < 16 && pb == null; gx += 4) {
+                for (int gz = 2; gz < 16 && pb == null; gz += 4) {
+                    pb = lookupPB(world, new BlockPos(chunkX + gx, world.getHeight(Heightmap.Types.WORLD_SURFACE, chunkX + gx, chunkZ + gz), chunkZ + gz));
+                }
             }
         }
         if (pb == null) return false;
@@ -63,11 +73,11 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         BiomeDefinition definition = pb.getDefinition();
 
         if (!pb.isZoneVariationEnabled()) {
-            // Non-zone biomes: use definition's surface blocks if specified
             Block top = resolveBlock(definition.surfaceBlockA());
             Block filler = resolveBlock(definition.surfaceBlockB());
             if (top != null && filler != null) {
-                replaceSurfaceUniform(world, pos, top.defaultBlockState(), filler.defaultBlockState());
+                replaceSurfaceUniform(world, new BlockPos(chunkX, pos.getY(), chunkZ),
+                    top.defaultBlockState(), filler.defaultBlockState());
             }
             return true;
         }
@@ -81,10 +91,6 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         if (worldSeed == 0) worldSeed = world.getSeed();
         ZoneStorage storage = ZoneStorage.getServerInstance();
 
-        int chunkX = pos.getX();
-        int chunkZ = pos.getZ();
-
-        // Process each column in the chunk
         for (int dx = 0; dx < 16; dx++) {
             for (int dz = 0; dz < 16; dz++) {
                 int blockX = chunkX + dx;
@@ -103,13 +109,13 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
                         topBlock = exotic[0];
                         fillerBlock = exotic[1];
                     } else {
-                        topBlock = getTungOrNativeTop(definition, tungGrass);
+                        topBlock = getZoneGrassTop(effectiveZone, definition, tungGrass);
                         fillerBlock = getTungOrNativeFiller(definition, tungDirt);
                     }
                 } else {
                     BlockState[] zoneBlocks = getBlocksForPureZone(effectiveZone, tungGrass, tungDirt);
                     if (zoneBlocks[0] == tungGrass.defaultBlockState()) {
-                        topBlock = getTungOrNativeTop(definition, tungGrass);
+                        topBlock = getZoneGrassTop(effectiveZone, definition, tungGrass);
                         fillerBlock = getTungOrNativeFiller(definition, tungDirt);
                     } else {
                         topBlock = zoneBlocks[0];
@@ -166,6 +172,30 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         }
     }
 
+    static ParameterizedBiome findParameterizedBiome(WorldGenLevel world, BlockPos origin) {
+        int ox = origin.getX();
+        int oz = origin.getZ();
+        int[][] probes = {{0, 0}, {8, 8}, {15, 0}, {0, 15}, {15, 15}};
+        for (int[] p : probes) {
+            int px = ox + p[0];
+            int pz = oz + p[1];
+            ParameterizedBiome pb = lookupPB(world, new BlockPos(px, world.getHeight(Heightmap.Types.WORLD_SURFACE, px, pz), pz));
+            if (pb != null) return pb;
+        }
+        return null;
+    }
+
+    static ParameterizedBiome lookupPB(WorldGenLevel world, BlockPos pos) {
+        Holder<Biome> holder = world.getBiome(pos);
+        ParameterizedBiome pb = ParameterizedBiome.getByBiome(holder.value());
+        if (pb != null) return pb;
+        Optional<ResourceKey<Biome>> keyOpt = holder.unwrapKey();
+        if (keyOpt.isPresent()) {
+            return ParameterizedBiome.getByKey(keyOpt.get());
+        }
+        return null;
+    }
+
     private static boolean isSurfaceReplaceable(BlockState state) {
         Block block = state.getBlock();
         return block == Blocks.GRASS_BLOCK || block == Blocks.DIRT
@@ -192,7 +222,7 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
     private static boolean isModSurfaceBlock(Block block) {
         Block tungGrass = ZoneDecorationFeature.getCachedTungGrass();
         Block tungDirt = ZoneDecorationFeature.getCachedTungDirt();
-        return block == tungGrass || block == tungDirt;
+        return block == tungGrass || block == tungDirt || block instanceof ParameterizedGrassBlock;
     }
 
     private static ZoneType resolveEffectiveZone(long worldSeed, int blockX, int blockZ,
@@ -245,6 +275,21 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
             default:
                 return new BlockState[]{tungGrass.defaultBlockState(), tungDirt.defaultBlockState()};
         }
+    }
+
+    /**
+     * Returns the per-zone tinted grass block for cosmetic zones.
+     * Falls back to tungGrass / native surface if no tinted grass is registered.
+     */
+    private static BlockState getZoneGrassTop(ZoneType zone, BiomeDefinition definition, Block tungGrass) {
+        if (ModBlocks.tintedGrassMap != null) {
+            String zoneName = zone.name().toLowerCase();
+            // For hybrid zones, use the tung grass variant
+            if (zone.isHybrid()) zoneName = "tung";
+            Block tintedGrass = ModBlocks.tintedGrassMap.get(zoneName);
+            if (tintedGrass != null) return tintedGrass.defaultBlockState();
+        }
+        return getTungOrNativeTop(definition, tungGrass);
     }
 
     private static BlockState getTungOrNativeTop(BiomeDefinition definition, Block tungGrass) {

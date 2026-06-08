@@ -80,6 +80,30 @@ Instead of hard zone boundaries, blend zone properties at edges. 70% Crystal + 3
 
 Implementation: sample zone at current position AND neighboring positions. If they differ, blend properties.
 
+## Gameplay Hooks (zone content as crafting inputs)
+
+### Dye Extractor
+Tinted leaves (the 10 zone-colored leaf variants from ParameterizedLeafBlock) feed a crafting chain:
+
+1. **Harvest tinted leaves** — silk touch on zone-specific leaf blocks
+2. **Craft leaf bundles** → 9 leaves → 1 leaf bundle (compressed intermediate)
+3. **Extract dye** → leaf bundle + water bucket in TungConverter → zone-specific dye
+   - The 10 zone colors (TUNG, NETHER, GLASS, PURPLE, WHITE, YELLOW, BLUE, GREEN, RED, ORANGE)
+     map 1:1 to existing Minecraft dyes or new mod dyes
+4. **Use** — standard dye recipes (wool, concrete, banners) plus BicBiomeCraft-specific uses
+   (tint turret skins, recolor cloud blocks, etc.)
+
+Motivation: makes zone exploration economically meaningful — a Nether zone gives you a unique
+red-orange dye unavailable elsewhere. Encourages cross-zone travel.
+
+Implementation notes:
+- The TungConverter machine (currently not yet ported) is the natural processor
+- As a simpler interim: direct crafting (4 tinted leaves → 1 dye, no machine required)
+- Zone colors that overlap vanilla dyes (e.g., GREEN → lime dye) should yield the vanilla item
+  for recipe compatibility; novel colors (TUNG cyan, GLASS aqua) get new dye items
+
+---
+
 ## Math
 - 18 archetypes × 8 zone types × 2 terrain variants = 288 base sub-biomes
 - Add archetype-aware zones: 288 × unique-expression-factor ≈ 500+

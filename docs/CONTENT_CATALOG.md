@@ -4,6 +4,60 @@ Definitive reference for all content extracted from the original BicBiomeCraft m
 
 ---
 
+## Migration State (as of 2026-06-08, mc/1.18.2)
+
+This section tracks which original content is implemented in the 1.18.2 branch.
+
+### Blocks
+
+| Category | Original Count | 1.18.2 Status | Notes |
+|----------|:---:|---|---|
+| Tree blocks (logs, leaves, saplings) | 18 | IMPLEMENTED | ParameterizedLogBlock, ParameterizedLeafBlock, ParameterizedSaplingBlock |
+| Huge saplings | 8 | IMPLEMENTED | ParameterizedHugeSaplingBlock (6 families) |
+| Colored grass | 6 | IMPLEMENTED (variant) | ParameterizedGrassBlock — 10 zone colors (not 6) replacing the original 6-block approach; DH-compatible |
+| Ore blocks | 8 | IMPLEMENTED | ParameterizedOreBlock |
+| Plants | 4 | IMPLEMENTED | BicPlantBlock (yamariki, hamuraika, sajamila, reyuki) |
+| Moss | 2 | IMPLEMENTED | BicMossBlock |
+| Clouds | 3 | IMPLEMENTED | CloudBlock (Cloud, RedCloud, PendulumCloud); height y=192–232, density 0.2–0.5 |
+| Portal blocks | 2 | NOT YET | PeniumPortal, PeniumFrame pending |
+| TungPillar (12 metadata variants) | 1 | NOT YET | Complex metadata block; deferred |
+| TungConverter | 2 | NOT YET | TungConverterIdle, TungConverterActive (machine block) |
+| PeniumGrass | 1 | NOT YET | |
+
+### Items
+
+| Category | Original Count | 1.18.2 Status |
+|----------|:---:|---|
+| Tool sets (7 materials × 5 tools) | 35 | IMPLEMENTED |
+| Armor sets (7 materials × 4 pieces) | 28 | IMPLEMENTED |
+| Ingots/crystals | 7 | IMPLEMENTED (ParameterizedIngot) |
+| Tung set (tools + armor + special) | 12 | IMPLEMENTED |
+| Staffs | 12 | IMPLEMENTED (ParameterizedStaff) |
+| Turret items | 19 | IMPLEMENTED |
+
+### Entities
+
+| Category | 1.18.2 Status | Notes |
+|---|---|---|
+| TungMonster | IMPLEMENTED | Extends EntityEvilMob |
+| TungSoulEater | IMPLEMENTED | Extends EntityEvilMob |
+| EntityTung (boss) | IMPLEMENTED | Custom EntityTungFireball |
+| EntityWonderer | IMPLEMENTED | |
+| EntityNinja | IMPLEMENTED | |
+| EntityGiantNinja | NOT YET | |
+| Turret entities (12) | IMPLEMENTED | EntityTungTurret |
+| Projectiles (14+) | IMPLEMENTED | ParameterizedProjectile |
+
+### Ore Generation (1.18.2 corrections)
+
+Original had 30 veins/chunk for all overworld ores — grossly overpowered (Bug #8 in Known Bugs).
+1.18.2 corrects to: **10 veins/chunk, vein size 5, Y range -64 to 72** for standard ores.
+Nether-only ores (Whlopmore, Crevbura, Penoium) remain biome-gated.
+
+---
+
+---
+
 ## Table of Contents
 
 1. [Material Stats](#material-stats)

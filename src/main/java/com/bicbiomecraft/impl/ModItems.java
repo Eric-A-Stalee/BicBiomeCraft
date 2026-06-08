@@ -23,7 +23,9 @@ public class ModItems {
     }
     private static void registerBlockItems(IForgeRegistry<Item> registry) {
         Block[][] arrays = { ModBlocks.oreBlocks, ModBlocks.logBlocks, ModBlocks.leafBlocks, ModBlocks.saplingBlocks,
-                             ModBlocks.hugeSaplingBlocks, ModBlocks.cloudBlocks };
+                             ModBlocks.hugeSaplingBlocks, ModBlocks.cloudBlocks,
+                             ModBlocks.plantBlocks, ModBlocks.mossBlocks,
+                             ModBlocks.tintedGrassBlocks };
         for (Block[] blocks : arrays) {
             if (blocks == null) continue;
             for (Block block : blocks) {

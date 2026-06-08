@@ -13,6 +13,8 @@ import com.bicbiomecraft.data.ZoneBlendResult;
 import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
 import com.mojang.serialization.Codec;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
@@ -51,6 +53,8 @@ import java.util.Random;
  */
 public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
 
+    private static final Logger LOGGER = LogManager.getLogger("BicBiomeCraft");
+    private static int decorationMissCount = 0;
     private static final ChromaticColorProvider CHROMATIC_PROVIDER = new ChromaticColorProvider(0.007);
 
     // Cloud block caches
@@ -77,15 +81,24 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         Random random = context.random();
         BlockPos pos = context.origin();
 
-        // Determine which biome we're decorating
-        Holder<Biome> biomeHolder = world.getBiome(pos);
-        Biome biome = biomeHolder.value();
-        ParameterizedBiome pb = ParameterizedBiome.getByBiome(biome);
+        int chunkX = (pos.getX() >> 4) << 4;
+        int chunkZ = (pos.getZ() >> 4) << 4;
+
+        // Try origin first (where the feature was triggered — should be near our biome),
+        // then chunk center, then grid search. Our biome may only occupy part of the chunk.
+        // Probe at surface height, not y=64 — 1.18.2 biomes are 3D and y=64 may resolve
+        // to a different biome than the actual surface on high/low terrain.
+        ParameterizedBiome pb = ZoneSurfaceFeature.lookupPB(world,
+            new BlockPos(pos.getX(), world.getHeight(Heightmap.Types.WORLD_SURFACE, pos.getX(), pos.getZ()), pos.getZ()));
+        if (pb == null) pb = ZoneSurfaceFeature.lookupPB(world,
+            new BlockPos(chunkX + 8, world.getHeight(Heightmap.Types.WORLD_SURFACE, chunkX + 8, chunkZ + 8), chunkZ + 8));
         if (pb == null) {
-            // Try by registry key
-            Optional<ResourceKey<Biome>> keyOpt = biomeHolder.unwrapKey();
-            if (keyOpt.isPresent()) {
-                pb = ParameterizedBiome.getByKey(keyOpt.get());
+            // Grid search: 4x4 probe across the chunk
+            for (int gx = 2; gx < 16 && pb == null; gx += 4) {
+                for (int gz = 2; gz < 16 && pb == null; gz += 4) {
+                    pb = ZoneSurfaceFeature.lookupPB(world,
+                        new BlockPos(chunkX + gx, world.getHeight(Heightmap.Types.WORLD_SURFACE, chunkX + gx, chunkZ + gz), chunkZ + gz));
+                }
             }
         }
         if (pb == null) return false;
@@ -93,9 +106,6 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         BiomeDefinition definition = pb.getDefinition();
         BiomeType archetype = definition.type();
         boolean zoneVariationEnabled = pb.isZoneVariationEnabled();
-
-        int chunkX = pos.getX();
-        int chunkZ = pos.getZ();
 
         ensureZoneBlocksCached();
 
@@ -115,7 +125,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         }
         ModWorldGen.generateOres(world, random, chunkX, chunkZ, isNetherZone);
 
-        // --- Tree generation with zone-aware variant selection ---
+        // --- Tree generation with per-position biome check ---
         int zoneTrees = definition.treesPerChunk();
         if (zoneVariationEnabled && storage != null) {
             ZoneType chunkZone = storage.getOrAssignZone(worldSeed,
@@ -137,23 +147,31 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
 
         if (treeCount > 0) {
             for (int i = 0; i < treeCount; i++) {
-                int x = chunkX + random.nextInt(16) + 8;
-                int z = chunkZ + random.nextInt(16) + 8;
+                int x = chunkX + random.nextInt(16);
+                int z = chunkZ + random.nextInt(16);
+
+                // Per-position biome check: only place tree if our biome is here
                 int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+                ParameterizedBiome posPb = ZoneSurfaceFeature.lookupPB(world, new BlockPos(x, y, z));
+                if (posPb == null) continue;
+
+                // Use this position's PB for definition/archetype (handles chunk borders)
+                BiomeDefinition posDef = posPb.getDefinition();
+                BiomeType posArchetype = posDef.type();
 
                 ZoneType treeZone;
-                if (zoneVariationEnabled && storage != null) {
-                    treeZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage);
-                } else if (zoneVariationEnabled) {
-                    treeZone = ZoneResolver.getZone(worldSeed, x, z, archetype);
+                if (posPb.isZoneVariationEnabled() && storage != null) {
+                    treeZone = resolveZoneThreadSafe(worldSeed, x, z, posArchetype, storage);
+                } else if (posPb.isZoneVariationEnabled()) {
+                    treeZone = ZoneResolver.getZone(worldSeed, x, z, posArchetype);
                 } else {
                     treeZone = ZoneType.TUNG;
                 }
 
                 TreeDefinition treeDef = getTreeDefinitionForZone(
-                    treeZone, worldSeed, x, z, random, definition);
+                    treeZone, worldSeed, x, z, random, posDef);
 
-                int hugeChance = archetype.hugeTreeChance();
+                int hugeChance = posArchetype.hugeTreeChance();
                 if (hugeChance > 0 && random.nextInt(hugeChance) == 0) {
                     TreeDefinition hugeDef = getHugeVariant(treeDef);
                     if (hugeDef != null) {
@@ -165,8 +183,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                     ParameterizedTreeGenerator generator = new ParameterizedTreeGenerator(treeDef);
                     generator.generateTree(world, random, new BlockPos(x, y, z));
                 } catch (Exception e) {
-                    System.err.println("[BicBiomeCraft] Tree gen failed at " + x + "," + y + "," + z
-                        + " def=" + treeDef.id() + ": " + e.getMessage());
+                    LOGGER.warn("Tree gen failed at {},{},{} def={}: {}",
+                        x, y, z, treeDef.id(), e.getMessage());
                 }
             }
         }
@@ -192,8 +210,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         } else if ("minecraft:netherrack".equals(definition.surfaceBlockA())) {
             // Non-zone Death biomes: fire + clouds
             for (int attempt = 0; attempt < 24; attempt++) {
-                int x = chunkX + random.nextInt(16) + 8;
-                int z = chunkZ + random.nextInt(16) + 8;
+                int x = chunkX + random.nextInt(16);
+                int z = chunkZ + random.nextInt(16);
                 int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                 if (world.getBlockState(new BlockPos(x, y - 1, z)).getBlock() == Blocks.NETHERRACK
                         && world.getBlockState(new BlockPos(x, y, z)).isAir()) {
@@ -203,17 +221,17 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             ensureCloudBlocksCached();
             if (cachedCloudRedBlock != null) {
                 for (int i = 0; i < 2; i++) {
-                    int originX = chunkX + random.nextInt(16) + 10;
+                    int originX = chunkX + random.nextInt(16);
                     int originY = 80 + random.nextInt(100);
-                    int originZ = chunkZ + random.nextInt(16) + 10;
+                    int originZ = chunkZ + random.nextInt(16);
                     generateCloudScatter(world, random, originX, originY, originZ,
                         cachedCloudRedBlock, 10, 10, 2, 3);
                 }
             }
             if (cachedCloudBlock != null) {
-                int originX = chunkX + random.nextInt(16) + 10;
+                int originX = chunkX + random.nextInt(16);
                 int originY = 80 + random.nextInt(100);
-                int originZ = chunkZ + random.nextInt(16) + 10;
+                int originZ = chunkZ + random.nextInt(16);
                 generateCloudScatter(world, random, originX, originY, originZ,
                     cachedCloudBlock, 10, 10, 3, 2);
             }
@@ -503,8 +521,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         int flowers = vegDef.flowersPerChunk();
         if (flowers != -999 && flowers > 0) {
             for (int i = 0; i < flowers; i++) {
-                int x = chunkX + random.nextInt(16) + 8;
-                int z = chunkZ + random.nextInt(16) + 8;
+                int x = chunkX + random.nextInt(16);
+                int z = chunkZ + random.nextInt(16);
                 int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                 BlockPos flowerPos = new BlockPos(x, y, z);
                 if (world.getBlockState(flowerPos).isAir()) {
@@ -516,8 +534,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                     }
                 }
                 if (random.nextInt(4) == 0) {
-                    x = chunkX + random.nextInt(16) + 8;
-                    z = chunkZ + random.nextInt(16) + 8;
+                    x = chunkX + random.nextInt(16);
+                    z = chunkZ + random.nextInt(16);
                     y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                     flowerPos = new BlockPos(x, y, z);
                     if (world.getBlockState(flowerPos).isAir()) {
@@ -537,8 +555,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         if (grass != -999 && grass > 0) {
             BlockState grassState = Blocks.GRASS.defaultBlockState();
             for (int i = 0; i < grass; i++) {
-                int x = chunkX + random.nextInt(16) + 8;
-                int z = chunkZ + random.nextInt(16) + 8;
+                int x = chunkX + random.nextInt(16);
+                int z = chunkZ + random.nextInt(16);
                 int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                 BlockPos grassPos = new BlockPos(x, y, z);
                 if (world.getBlockState(grassPos).isAir()) {
@@ -557,8 +575,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         if (deadBush > 0) {
             BlockState deadBushState = Blocks.DEAD_BUSH.defaultBlockState();
             for (int i = 0; i < deadBush; i++) {
-                int x = chunkX + random.nextInt(16) + 8;
-                int z = chunkZ + random.nextInt(16) + 8;
+                int x = chunkX + random.nextInt(16);
+                int z = chunkZ + random.nextInt(16);
                 int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                 BlockPos bushPos = new BlockPos(x, y, z);
                 if (world.getBlockState(bushPos).isAir()) {
@@ -578,8 +596,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         if (reeds != -999 && reeds > 0) {
             BlockState reedState = Blocks.SUGAR_CANE.defaultBlockState();
             for (int i = 0; i < reeds; i++) {
-                int x = chunkX + random.nextInt(16) + 8;
-                int z = chunkZ + random.nextInt(16) + 8;
+                int x = chunkX + random.nextInt(16);
+                int z = chunkZ + random.nextInt(16);
                 int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                 BlockPos reedPos = new BlockPos(x, y, z);
                 if (world.getBlockState(reedPos).isAir()) {
@@ -596,8 +614,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         {
             BlockState reedState = Blocks.SUGAR_CANE.defaultBlockState();
             for (int i = 0; i < 10; i++) {
-                int x = chunkX + random.nextInt(16) + 8;
-                int z = chunkZ + random.nextInt(16) + 8;
+                int x = chunkX + random.nextInt(16);
+                int z = chunkZ + random.nextInt(16);
                 int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                 BlockPos reedPos = new BlockPos(x, y, z);
                 if (world.getBlockState(reedPos).isAir()) {
@@ -615,8 +633,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         int waterLily = vegDef.waterLilyPerChunk();
         if (waterLily > 0) {
             for (int i = 0; i < waterLily; i++) {
-                int x = chunkX + random.nextInt(16) + 8;
-                int z = chunkZ + random.nextInt(16) + 8;
+                int x = chunkX + random.nextInt(16);
+                int z = chunkZ + random.nextInt(16);
                 int y = random.nextInt(128);
                 while (y > 0 && world.getBlockState(new BlockPos(x, y - 1, z)).isAir()) y--;
                 BlockPos lilyPos = new BlockPos(x, y, z);
@@ -632,8 +650,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         if (mushrooms > 0) {
             for (int i = 0; i < mushrooms; i++) {
                 if (random.nextInt(4) == 0) {
-                    int x = chunkX + random.nextInt(16) + 8;
-                    int z = chunkZ + random.nextInt(16) + 8;
+                    int x = chunkX + random.nextInt(16);
+                    int z = chunkZ + random.nextInt(16);
                     int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                     BlockPos mPos = new BlockPos(x, y, z);
                     if (world.getBlockState(mPos).isAir()) {
@@ -641,8 +659,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                     }
                 }
                 if (random.nextInt(8) == 0) {
-                    int x = chunkX + random.nextInt(16) + 8;
-                    int z = chunkZ + random.nextInt(16) + 8;
+                    int x = chunkX + random.nextInt(16);
+                    int z = chunkZ + random.nextInt(16);
                     int y = random.nextInt(128);
                     BlockPos mPos = new BlockPos(x, y, z);
                     if (world.getBlockState(mPos).isAir()
@@ -654,9 +672,9 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         }
         // Bonus scattered mushrooms
         if (random.nextInt(4) == 0) {
-            int x = chunkX + random.nextInt(16) + 8;
+            int x = chunkX + random.nextInt(16);
             int y = random.nextInt(128);
-            int z = chunkZ + random.nextInt(16) + 8;
+            int z = chunkZ + random.nextInt(16);
             BlockPos mPos = new BlockPos(x, y, z);
             if (world.getBlockState(mPos).isAir()
                     && world.getBlockState(mPos.below()).getMaterial().isSolid()) {
@@ -664,9 +682,9 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             }
         }
         if (random.nextInt(8) == 0) {
-            int x = chunkX + random.nextInt(16) + 8;
+            int x = chunkX + random.nextInt(16);
             int y = random.nextInt(128);
-            int z = chunkZ + random.nextInt(16) + 8;
+            int z = chunkZ + random.nextInt(16);
             BlockPos mPos = new BlockPos(x, y, z);
             if (world.getBlockState(mPos).isAir()
                     && world.getBlockState(mPos.below()).getMaterial().isSolid()) {
@@ -679,8 +697,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         if (cacti > 0) {
             BlockState cactusState = Blocks.CACTUS.defaultBlockState();
             for (int i = 0; i < cacti; i++) {
-                int x = chunkX + random.nextInt(16) + 8;
-                int z = chunkZ + random.nextInt(16) + 8;
+                int x = chunkX + random.nextInt(16);
+                int z = chunkZ + random.nextInt(16);
                 int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                 BlockPos cactusPos = new BlockPos(x, y, z);
                 if (world.getBlockState(cactusPos).isAir()
@@ -702,9 +720,9 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                 if (plantBlock == null) continue;
                 BlockState plantState = plantBlock.defaultBlockState();
                 for (int i = 0; i < plantCounts[p]; i++) {
-                    int baseX = chunkX + random.nextInt(16) + 8;
+                    int baseX = chunkX + random.nextInt(16);
                     int baseY = random.nextInt(150);
-                    int baseZ = chunkZ + random.nextInt(16) + 8;
+                    int baseZ = chunkZ + random.nextInt(16);
                     for (int attempt = 0; attempt < 64; attempt++) {
                         int px = baseX + random.nextInt(8) - random.nextInt(8);
                         int py = baseY + random.nextInt(4) - random.nextInt(4);
@@ -730,9 +748,9 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                 if (mossBlock == null) continue;
                 BlockState mossState = mossBlock.defaultBlockState();
                 for (int i = 0; i < mossCounts[m]; i++) {
-                    int baseX = chunkX + random.nextInt(16) + 10;
+                    int baseX = chunkX + random.nextInt(16);
                     int baseY = random.nextInt(150);
-                    int baseZ = chunkZ + random.nextInt(16) + 10;
+                    int baseZ = chunkZ + random.nextInt(16);
                     for (int attempt = 0; attempt < 64; attempt++) {
                         int mx = baseX + random.nextInt(8) - random.nextInt(8);
                         int my = baseY + random.nextInt(4) - random.nextInt(4);
@@ -753,8 +771,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         // --- Vines ---
         if (vegDef.hasVines()) {
             for (int i = 0; i < 50; i++) {
-                int x = chunkX + random.nextInt(16) + 8;
-                int z = chunkZ + random.nextInt(16) + 8;
+                int x = chunkX + random.nextInt(16);
+                int z = chunkZ + random.nextInt(16);
                 int y = 64;
                 for (int attempt = 0; attempt < 20; attempt++) {
                     int vy = y + random.nextInt(64) - 32;
@@ -787,9 +805,9 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
 
         // Bonus water lily
         if (random.nextInt(32) == 0) {
-            int x = chunkX + random.nextInt(16) + 8;
+            int x = chunkX + random.nextInt(16);
             int y = random.nextInt(128);
-            int z = chunkZ + random.nextInt(16) + 8;
+            int z = chunkZ + random.nextInt(16);
             BlockPos lilyPos = new BlockPos(x, y, z);
             if (world.getBlockState(lilyPos).isAir()
                     && world.getBlockState(lilyPos.below()).getBlock() == Blocks.WATER) {
@@ -849,8 +867,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         if (!hasFireZone && hasBlendFire) fireAttempts = 2;
 
         for (int attempt = 0; attempt < fireAttempts; attempt++) {
-            int x = chunkX + random.nextInt(16) + 8;
-            int z = chunkZ + random.nextInt(16) + 8;
+            int x = chunkX + random.nextInt(16);
+            int z = chunkZ + random.nextInt(16);
 
             ZoneType posZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage);
 
@@ -909,8 +927,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
 
         int attempts = isPure ? 48 : 12;
         for (int attempt = 0; attempt < attempts; attempt++) {
-            int x = chunkX + random.nextInt(16) + 8;
-            int z = chunkZ + random.nextInt(16) + 8;
+            int x = chunkX + random.nextInt(16);
+            int z = chunkZ + random.nextInt(16);
 
             ZoneType posZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage);
             if (posZone != ZoneType.CRYSTAL && posZone != ZoneType.CRYSTAL_HYBRID) continue;
@@ -957,8 +975,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         int scatterAttempts = isPure ? 32 : 10;
 
         for (int attempt = 0; attempt < giantAttempts; attempt++) {
-            int x = chunkX + random.nextInt(16) + 8;
-            int z = chunkZ + random.nextInt(16) + 8;
+            int x = chunkX + random.nextInt(16);
+            int z = chunkZ + random.nextInt(16);
 
             ZoneType posZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage);
             if (posZone != ZoneType.MUSHROOM && posZone != ZoneType.MUSHROOM_HYBRID) continue;
@@ -981,8 +999,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         }
 
         for (int attempt = 0; attempt < scatterAttempts; attempt++) {
-            int x = chunkX + random.nextInt(16) + 8;
-            int z = chunkZ + random.nextInt(16) + 8;
+            int x = chunkX + random.nextInt(16);
+            int z = chunkZ + random.nextInt(16);
 
             ZoneType posZone = resolveZoneThreadSafe(worldSeed, x, z, archetype, storage);
             if (posZone != ZoneType.MUSHROOM && posZone != ZoneType.MUSHROOM_HYBRID) continue;
@@ -1025,42 +1043,42 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         if (tclAttempts == 0 && ptclAttempts == 0 && ttpclAttempts == 0 && trclAttempts == 0) return;
 
         double cloudNoise = sampleCloudNoise(worldSeed, chunkX + 8, chunkZ + 8);
-        int baseY = 90 + (int)(cloudNoise * 60);
-        int altJitter = 10 + (int)(cloudNoise * 20);
-        double densityScale = 0.6 + cloudNoise * 0.8;
+        int baseY = 192 + (int)(cloudNoise * 40);
+        int altJitter = 8 + (int)(cloudNoise * 12);
+        double densityScale = 0.2 + cloudNoise * 0.3;
 
         for (int i = 0; i < tclAttempts; i++) {
             if (random.nextDouble() > densityScale) continue;
-            int originX = chunkX + random.nextInt(16) + 10;
+            int originX = chunkX + random.nextInt(16);
             int originY = baseY + random.nextInt(altJitter) - random.nextInt(altJitter);
-            int originZ = chunkZ + random.nextInt(16) + 10;
+            int originZ = chunkZ + random.nextInt(16);
             generateCloudScatter(world, random, originX, originY, originZ,
                 cachedCloudBlock, 10, 10, 3, 2);
         }
 
         for (int i = 0; i < ptclAttempts; i++) {
             if (random.nextDouble() > densityScale) continue;
-            int originX = chunkX + random.nextInt(16) + 10;
+            int originX = chunkX + random.nextInt(16);
             int originY = baseY + random.nextInt(altJitter) - random.nextInt(altJitter);
-            int originZ = chunkZ + random.nextInt(16) + 10;
+            int originZ = chunkZ + random.nextInt(16);
             generateCloudScatter(world, random, originX, originY, originZ,
                 cachedCloudPendulumBlock, 1, 1, 6, 6);
         }
 
         for (int i = 0; i < ttpclAttempts; i++) {
             if (random.nextDouble() > densityScale) continue;
-            int originX = chunkX + random.nextInt(16) + 10;
+            int originX = chunkX + random.nextInt(16);
             int originY = baseY + 10 + random.nextInt(altJitter);
-            int originZ = chunkZ + random.nextInt(16) + 10;
+            int originZ = chunkZ + random.nextInt(16);
             generateCloudScatter(world, random, originX, originY, originZ,
                 cachedCloudPendulumBlock, 10, 10, 6, 2);
         }
 
         for (int i = 0; i < trclAttempts; i++) {
             if (random.nextDouble() > densityScale) continue;
-            int originX = chunkX + random.nextInt(16) + 10;
+            int originX = chunkX + random.nextInt(16);
             int originY = baseY - 10 + random.nextInt(altJitter);
-            int originZ = chunkZ + random.nextInt(16) + 10;
+            int originZ = chunkZ + random.nextInt(16);
             generateCloudScatter(world, random, originX, originY, originZ,
                 cachedCloudRedBlock, 10, 10, 2, 3);
         }
@@ -1128,8 +1146,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
 
     private static void spawnModEntity(WorldGenLevel world, EntityType<?> type,
             int chunkX, int chunkZ, Random random) {
-        int x = chunkX + random.nextInt(16) + 8;
-        int z = chunkZ + random.nextInt(16) + 8;
+        int x = chunkX + random.nextInt(16);
+        int z = chunkZ + random.nextInt(16);
         int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
         Entity entity = type.create(world.getLevel());
         if (entity != null) {

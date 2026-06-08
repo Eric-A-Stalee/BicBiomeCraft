@@ -1,5 +1,20 @@
 # Biome Injection Plan: Fixing Forge's Broken addBiome()
 
+## Status: IMPLEMENTED (2026-06-08, mc/1.18.2)
+
+The coremod approach described in this document is in production on the `mc/1.18.2` branch.
+
+**Actual files created:**
+- `src/main/java/com/bicbiomecraft/impl/BiomeInjectionHook.java` — static hook, all 19 archetypes with `Climate.ParameterPoint` assignments
+- `src/main/resources/coremods/biome_injection_transformer.js` — JS coremod patching `OverworldBiomeBuilder.addBiomes()` at method tail
+- `src/main/resources/META-INF/coremods.json` — coremod registration
+
+`BiomeSourceInjector.java` (the reflection approach) is retained as a reference but not wired.
+
+**Portability note:** The `OverworldBiomeBuilder.addBiomes()` target method and the JS coremod body are identical across 1.18.2 → 1.20.1. Only the SRG/intermediary name for the method changes per version — update `biome_injection_transformer.js` with the correct mapping for each target version.
+
+---
+
 ## The Problem
 
 Forge's `BiomeManager.addBiome()` has been broken since 1.18.2. The method

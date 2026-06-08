@@ -19,8 +19,8 @@ import net.minecraft.server.level.ServerLevel;
  * - SimpleChannel/NetworkRegistry: net.minecraftforge.fml.network -> net.minecraftforge.network
  * - Entity attributes: GlobalEntityTypeAttributes removed -> EntityAttributeCreationEvent
  * - World height: y=0-256 -> y=-64 to 320
- * - NO terrain coremod: NoiseRouter-based terrain on 1.18+ replaces depth/scale coremod.
- *   BicTerrainNoise retained for F3 display only.
+ * - Terrain noise: TerrainNoiseInjector wraps NoiseRouter finalDensity at world load.
+ *   BicTerrainNoise provides 3-octave fractal noise via DensityFunction wrapper.
  *
  * Original reference: com.tung.bicbiomecraft.Bicbiome (PoisenFox-1.7.10)
  */
@@ -71,6 +71,14 @@ public class BicBiomeCraft {
         ModRecipes.registerAll();
         ModDictionaries.registerOreDictionary();
 
+        // Register tinted grass blocks as shovel-flattenable via BlockToolModificationEvent
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.world.BlockEvent.BlockToolModificationEvent e) -> {
+            if (e.getToolAction() == net.minecraftforge.common.ToolActions.SHOVEL_FLATTEN
+                    && e.getState().getBlock() instanceof ParameterizedGrassBlock) {
+                e.setFinalState(net.minecraft.world.level.block.Blocks.DIRT_PATH.defaultBlockState());
+            }
+        });
+
         MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
         MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
@@ -78,11 +86,12 @@ public class BicBiomeCraft {
         MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldLoad);
         MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldUnload);
 
-        // NOTE: BiomeSourceInjector exists but is NOT wired up.
-        // Forge 1.18.2-1.20.1 never implemented BiomeManager.addBiome() integration
-        // with MultiNoiseBiomeSource (there's a TODO in OverworldBiomes.java.patch).
-        // The injector uses reflection to work around this, but is shelved pending
-        // a cleaner solution (custom world type, or a Forge version that fixes it).
+        // Terrain noise injection into NoiseRouter finalDensity
+        MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldLoad);
+        MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldUnload);
+
+        // Biome injection into MultiNoiseBiomeSource handled by JS coremod
+        // (biome_injection_transformer.js -> BiomeInjectionHook.injectBiomes)
 
         ModWorldGen.register();
     }

@@ -52,6 +52,7 @@ public class CloudBlock extends Block {
         super(BlockBehaviour.Properties.of(Material.WOOL)
             .strength(0.0F)
             .sound(SoundType.WOOL)
+            .noOcclusion()
         );
         this.cloudType = cloudType;
     }
