@@ -188,6 +188,8 @@ public class ParameterizedTreeGenerator {
         Block soil = world.getBlockState(pos).getBlock();
         if (soil instanceof CloudBlock) return false;
         if (soil == Blocks.GRASS_BLOCK || soil == Blocks.DIRT || soil == Blocks.NETHERRACK || soil == Blocks.SOUL_SAND || soil == Blocks.MYCELIUM || soil == Blocks.QUARTZ_BLOCK || soil == Blocks.GLASS) return true;
+        Block tungGrass = ModBlocks.get("tung_grass"); Block tungDirt = ModBlocks.get("tung_dirt");
+        if ((tungGrass != null && soil == tungGrass) || (tungDirt != null && soil == tungDirt)) return true;
         if (soil == Blocks.SAND || soil == Blocks.SANDSTONE) return true;
         return soil.canSustainPlant(world.getBlockState(pos), world, pos, Direction.UP, (net.minecraftforge.common.IPlantable) Blocks.OAK_SAPLING);
     }

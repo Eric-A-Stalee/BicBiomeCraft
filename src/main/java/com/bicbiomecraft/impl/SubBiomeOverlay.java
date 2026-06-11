@@ -7,6 +7,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
@@ -14,13 +16,17 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.core.BlockPos;
 import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
 
+import java.util.Optional;
+
 /**
  * Debug overlay for Forge 1.19.4.
  *
  * Migrated from 1.18.2:
  * - RenderGameOverlayEvent.Text removed -> CustomizeGuiOverlayEvent.DebugText
- * - mc.options.renderDebug -> mc.getDebugOverlay().showDebugScreen() (but we just check
- *   if the event fires, since DebugText only fires when F3 is showing)
+ *   (fires only while the F3 screen is showing, so no renderDebug check needed)
+ * - Biome probe at surface height band (y=64) — 1.18+ biomes are 3D
+ * - Key-based ParameterizedBiome lookup (JSON biomes can't match by identity)
+ * - Terrain readout uses the cached world seed (matches server noise)
  */
 @OnlyIn(Dist.CLIENT)
 public class SubBiomeOverlay {
@@ -30,12 +36,13 @@ public class SubBiomeOverlay {
         if (mc.player!=null && mc.level!=null) {
             Player player=mc.player; Level world=mc.level;
             int x=Mth.floor(player.getX()),y=Mth.floor(player.getY()),z=Mth.floor(player.getZ());
-            Biome biome=world.getBiome(new BlockPos(x,0,z)).value();
-            ParameterizedBiome paramBiome=ParameterizedBiome.getByBiome(biome);
+            Holder<Biome> holder=world.getBiome(new BlockPos(x,64,z));
+            ParameterizedBiome paramBiome=null;
+            Optional<ResourceKey<Biome>> keyOpt=holder.unwrapKey();
+            if (keyOpt.isPresent()) paramBiome=ParameterizedBiome.getByKey(keyOpt.get());
             if (paramBiome!=null) {
                 String displayName=paramBiome.getDefinition().displayName();
                 BiomeType archetype=paramBiome.getDefinition().type();
-                long worldSeed=0L;
                 int cx=x>>4,cz=z>>4;
                 ZoneStorage storage=ZoneStorage.get(world);
                 ZoneType effectiveZone=storage.getOrAssignZone(world,cx,cz,archetype);
@@ -50,6 +57,7 @@ public class SubBiomeOverlay {
                 if (effectiveZone.isHybrid()) overlay.append(" [MIXED]");
                 if (effectiveZone.spawnsMooshrooms()) overlay.append(" [MOOSHROOMS]");
                 event.getLeft().add(overlay.toString());
+                long worldSeed=ZoneStorage.getCachedWorldSeed();
                 float[] terrain=new float[2]; BicTerrainNoise.getTerrainValues(worldSeed,x,z,terrain);
                 event.getLeft().add(String.format("Terrain: h=%.2f v=%.2f",terrain[0],terrain[1]));
             }

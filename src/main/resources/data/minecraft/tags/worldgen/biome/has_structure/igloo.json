@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "bicbiomecraft:tung_glacier_surface",
+    "bicbiomecraft:tung_glacier_hills_moderate",
+    "bicbiomecraft:swinter_surface",
+    "bicbiomecraft:swinter_hills_moderate"
+  ]
+}

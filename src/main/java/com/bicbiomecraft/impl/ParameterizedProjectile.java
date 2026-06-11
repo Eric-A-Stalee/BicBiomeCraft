@@ -35,16 +35,16 @@ public class ParameterizedProjectile extends Arrow {
             (Mth.cos(this.getYRot()/180F*(float)Math.PI)*Mth.cos(this.getXRot()/180F*(float)Math.PI)), velocity*1.5F, 1.0F);
     }
     @Override protected void onHit(HitResult result) {
-        super.onHit(result); if (definition==null||this.level().isClientSide) return;
+        super.onHit(result); if (definition==null||this.level.isClientSide) return;
         switch (definition.onHitEffect()) {
             case EXPLOSION: case CUSTOM_EXPLOSION:
-                this.level().explode(this, this.getX(), this.getY(), this.getZ(), definition.effectSize(), Level.ExplosionInteraction.BLOCK);
+                this.level.explode(this, this.getX(), this.getY(), this.getZ(), definition.effectSize(), Level.ExplosionInteraction.BLOCK);
                 this.discard(); break;
             case FIRE: break;
             case PLACE_BLOCK:
                 if (result.getType()==HitResult.Type.BLOCK) {
                     BlockPos pos = BlockPos.containing(this.getX(), this.getY(), this.getZ());
-                    if (this.level().isEmptyBlock(pos)) this.level().setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState());
+                    if (this.level.isEmptyBlock(pos)) this.level.setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState());
                     this.discard();
                 } break;
             case TELEPORT: case DESTROY_AND_REPLACE: case SUMMON_ENTITY: break;

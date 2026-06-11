@@ -16,9 +16,12 @@ import net.minecraftforge.network.simple.SimpleChannel;
  *
  * Migrated from 1.18.2:
  * - FMLJavaModLoadingContext constructor param pattern (1.19.4+)
- * - WorldEvent.Load/Unload -> LevelEvent.Load/Unload
- * - NO terrain coremod: NoiseRouter-based terrain on 1.18+ replaces depth/scale coremod.
- *   BicTerrainNoise retained for F3 display only.
+ * - WorldEvent.Load/Unload -> LevelEvent.Load/Unload (package net.minecraftforge.event.level)
+ * - BlockEvent moved: net.minecraftforge.event.world -> net.minecraftforge.event.level
+ * - Terrain noise: TerrainNoiseInjector wraps NoiseRouter finalDensity at world load.
+ *   BicTerrainNoise provides 3-octave fractal noise via DensityFunction wrapper.
+ * - Biome injection into MultiNoiseBiomeSource handled by JS coremod
+ *   (biome_injection_transformer.js -> BiomeInjectionHook.injectBiomes)
  *
  * Original reference: com.tung.bicbiomecraft.Bicbiome (PoisenFox-1.7.10)
  */
@@ -31,6 +34,7 @@ public class BicBiomeCraft {
 
     public static BicBiomeCraft instance;
     public static SimpleChannel NETWORK;
+    public static IEventBus MOD_BUS;
 
     private static final String PROTOCOL_VERSION = "1";
 
@@ -38,6 +42,7 @@ public class BicBiomeCraft {
         instance = this;
 
         IEventBus modBus = context.getModEventBus();
+        MOD_BUS = modBus;
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::clientSetup);
 
@@ -60,7 +65,15 @@ public class BicBiomeCraft {
         // (GlobalEntityTypeAttributes.put() removed in 1.17+)
 
         ModRecipes.registerAll();
-        ModDictionaries.registerOreDictionary();
+
+        // Register tinted grass blocks as shovel-flattenable via BlockToolModificationEvent
+        // (1.19.4: BlockEvent lives in net.minecraftforge.event.level)
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.level.BlockEvent.BlockToolModificationEvent e) -> {
+            if (e.getToolAction() == net.minecraftforge.common.ToolActions.SHOVEL_FLATTEN
+                    && e.getState().getBlock() instanceof ParameterizedGrassBlock) {
+                e.setFinalState(net.minecraft.world.level.block.Blocks.DIRT_PATH.defaultBlockState());
+            }
+        });
 
         MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
         MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
@@ -68,6 +81,13 @@ public class BicBiomeCraft {
         // LevelEvent.Load/Unload for ZoneStorage caching
         MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldLoad);
         MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldUnload);
+
+        // Terrain noise injection into NoiseRouter finalDensity
+        MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldLoad);
+        MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldUnload);
+
+        // Biome injection into MultiNoiseBiomeSource handled by JS coremod
+        // (biome_injection_transformer.js -> BiomeInjectionHook.injectBiomes)
 
         ModWorldGen.register();
     }

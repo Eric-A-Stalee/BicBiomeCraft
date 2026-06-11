@@ -22,8 +22,14 @@ import net.minecraftforge.event.entity.living.MobSpawnEvent;
  * - LivingSpawnEvent.CheckSpawn -> MobSpawnEvent.FinalizeSpawn
  *   (CheckSpawn removed; use FinalizeSpawn with setSpawnCancelled)
  * - event.getWorld() -> event.getLevel()
+ * - Key-based ParameterizedBiome lookup (JSON biomes can't match by identity)
  */
 public class SubBiomeSpawnHandler {
+    private static ParameterizedBiome lookupPB(net.minecraft.core.Holder<Biome> holder) {
+        var keyOpt = holder.unwrapKey();
+        return keyOpt.isPresent() ? ParameterizedBiome.getByKey(keyOpt.get()) : null;
+    }
+
     @SubscribeEvent
     public void onFinalizeSpawn(MobSpawnEvent.FinalizeSpawn event) {
         if (event.getEntity()==null||event.getLevel()==null) return;
@@ -31,8 +37,7 @@ public class SubBiomeSpawnHandler {
         if (!(iworld instanceof Level)) return;
         Level world=(Level)iworld;
         int x=Mth.floor(event.getX()),z=Mth.floor(event.getZ());
-        Biome biome=world.getBiome(new BlockPos(x,0,z)).value();
-        ParameterizedBiome pb=ParameterizedBiome.getByBiome(biome);
+        ParameterizedBiome pb=lookupPB(world.getBiome(new BlockPos(x,64,z)));
         if (pb==null) return;
         int cx=x>>4,cz=z>>4; ZoneStorage storage=ZoneStorage.get(world);
         ZoneType zone=storage.getOrAssignZone(world,cx,cz,pb.getDefinition().type());
@@ -55,8 +60,7 @@ public class SubBiomeSpawnHandler {
         if (event.getLevel()==null||event.getLevel().isClientSide) return;
         if (!(event.getEntity() instanceof MushroomCow)) return;
         int x=Mth.floor(event.getEntity().getX()),z=Mth.floor(event.getEntity().getZ());
-        Biome biome=event.getLevel().getBiome(new BlockPos(x,0,z)).value();
-        ParameterizedBiome pb=ParameterizedBiome.getByBiome(biome);
+        ParameterizedBiome pb=lookupPB(event.getLevel().getBiome(new BlockPos(x,64,z)));
         if (pb==null||!pb.isZoneVariationEnabled()) return;
         int cx=x>>4,cz=z>>4; ZoneStorage storage=ZoneStorage.get(event.getLevel());
         ZoneType zone=storage.getOrAssignZone(event.getLevel(),cx,cz,pb.getDefinition().type());

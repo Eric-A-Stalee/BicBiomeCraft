@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "bicbiomecraft:tung_jungle_surface",
+    "bicbiomecraft:tung_jungle_hills_jungle",
+    "bicbiomecraft:tung_mega_jungle_surface",
+    "bicbiomecraft:tung_mega_jungle_hills_jungle",
+    "bicbiomecraft:tung_rainforest_surface",
+    "bicbiomecraft:tung_rainforest_hills_jungle"
+  ]
+}

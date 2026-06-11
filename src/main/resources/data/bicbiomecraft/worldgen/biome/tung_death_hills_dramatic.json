@@ -1,0 +1,31 @@
+{
+  "has_precipitation": false,
+  "temperature": 1.6,
+  "downfall": 3.0,
+  "effects": {
+    "fog_color": 12638463,
+    "water_color": 4159204,
+    "water_fog_color": 329011,
+    "sky_color": 7450367,
+    "grass_color": 10092543,
+    "foliage_color": 9037285
+  },
+  "carvers": {},
+  "features": [],
+  "spawners": {
+    "monster": [
+      {"type": "minecraft:zombified_piglin", "weight": 30, "minCount": 4, "maxCount": 4},
+      {"type": "minecraft:ghast", "weight": 30, "minCount": 4, "maxCount": 4},
+      {"type": "minecraft:magma_cube", "weight": 5, "minCount": 4, "maxCount": 4},
+      {"type": "minecraft:blaze", "weight": 30, "minCount": 4, "maxCount": 4}
+    ],
+    "creature": [],
+    "ambient": [],
+    "axolotls": [],
+    "underground_water_creature": [],
+    "water_creature": [],
+    "water_ambient": [],
+    "misc": []
+  },
+  "spawn_costs": {}
+}

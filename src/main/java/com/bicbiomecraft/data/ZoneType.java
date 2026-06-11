@@ -10,9 +10,7 @@ package com.bicbiomecraft.data;
  * Three categories of zone:
  *
  * Cosmetic zones (TUNG through RED) share tung grass surface but have distinct
- * grass/foliage colors and may use different tree color families. The original V7.0
- * had 6 active colors (tung/nether/glass/purple/white/yellow) and 4 dead-code colors
- * (blue/green/orange/red). All 10 are represented here.
+ * grass/foliage colors and may use different tree color families.
  *
  * Exotic surface zones (NETHER, GLASS, CRYSTAL, MUSHROOM) replace the ground with
  * non-standard blocks (netherrack, glass, quartz, mycelium).
@@ -23,9 +21,6 @@ package com.bicbiomecraft.data;
  * Cloud generation attempts per chunk are data-driven via the 4 cloud fields
  * (tclAttempts, ptclAttempts, ttpclAttempts, trclAttempts), matching V7.0's
  * per-biome cloud mapping. See docs/CLOUD_SYSTEM_INVESTIGATION.md.
- *
- * The zone at any position is determined by {@link ZoneResolver} using large-scale
- * smooth noise that produces ~2000-block organic blob regions.
  */
 public enum ZoneType {
 

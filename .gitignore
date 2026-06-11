@@ -40,3 +40,4 @@ tools/
 
 # Claude Code
 .claude/plans/
+.claude/worktrees/

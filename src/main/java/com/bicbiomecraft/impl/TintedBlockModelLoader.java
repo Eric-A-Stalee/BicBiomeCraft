@@ -252,7 +252,16 @@ public class TintedBlockModelLoader {
             }
 
             if (sapSprite == null) {
-                System.out.println("[BicBiomeCraft] WARN: Could not get sapling sprite for " + saplingPath);
+                if (hugeSaplingTextures.containsKey(saplingPath)) {
+                    // Known 1.19.3+ quirk: getAtlas() is stale during ModifyBakingResult.
+                    // Custom-art huge saplings have static JSON blockstate+model fallbacks
+                    // (assets/bicbiomecraft/models/block/huge_*_sapling.json), so the
+                    // JSON-baked model in the registry is kept as-is.
+                    System.out.println("[BicBiomeCraft] " + saplingPath
+                        + ": atlas sprite unavailable at bake time — using static JSON model.");
+                } else {
+                    System.out.println("[BicBiomeCraft] WARN: Could not get sapling sprite for " + saplingPath);
+                }
                 continue;
             }
 

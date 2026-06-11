@@ -643,13 +643,59 @@ public record TreeDefinition(
 - JSON model generation system
 - Working mod on 1.8.9
 
+### Phase 6b: 1.18.2 World Generation Overhaul (COMPLETE as of 2026-06-08)
+
+**Status: Implemented. Pending in-game production verification.**
+
+The 1.18.2 worldgen cliff was navigated without TerraBlender:
+
+**Biome Injection (JS Coremod)**
+- `BiomeInjectionHook.java` — static hook for all 19 archetypes with Climate.ParameterPoint assignments
+- `biome_injection_transformer.js` — JS coremod patching `OverworldBiomeBuilder.addBiomes()` at method tail
+- `coremods.json` — coremod registration
+- Approach: TerraBlender rejected (incompatible with TerraForged). Direct coremod patch works with any BiomeSource.
+
+**Terrain Noise (NoiseRouter Wrapping)**
+- `TerrainNoiseInjector.java` — wraps `NoiseRouter.finalDensity` via reflection + Unsafe
+- `BicTerrainDensityFunction` — tanh surface shaping, trimodal distribution (22% flat / 41% rolling / 36% mountainous)
+- `BicTerrainNoise.java` — updated thresholds and abs(noise) mapping
+
+**Zone System (Per-Position Decoration)**
+- `ZoneSurfaceFeature.java` — per-column surface replacement using heightmap probes
+- `ZoneDecorationFeature.java` — per-position biome check for trees; chunk-level for vegetation
+- Biome check at surface height (not hardcoded y=64) — fixes multi-threaded worldgen race
+- `ZoneWorldGenHandler.java` — BiomeLoadingEvent feature + structure injection
+
+**Tinted Grass Blocks (DH Compatibility)**
+- `ParameterizedGrassBlock.java` — extends GrassBlock with zone tint + MaterialColor
+- Surface feature places zone-specific grass block instead of vanilla `grass_block`
+- Blockstate JSONs and loot tables (silk touch → self; otherwise → dirt)
+- Motivation: Distant Horizons renders far chunks from biome data only; zone-colored grass ensures
+  DH colors match in-game appearance without requiring chunk data.
+
+**Structures**
+- 12 structure tag JSON files in `data/minecraft/tags/worldgen/biome/has_structure/`
+- `StructureAffinity.java` data enum; `StructureTagGenerator.java`
+- Structure backport also complete on 1.14.4 and 1.15.2 (addStructure call); 1.16.5 (BiomeLoadingEvent)
+
+**Fixes applied in 1.18.2**
+- Ore generation: 10 veins/chunk, size 5, Y -64 to 72 (down from original's 30/chunk bug)
+- Leaf loot tables: `any_of` → `alternative` (31 files)
+- Far-chunk decoration offset bug: removed erroneous +8 offset from all decoration positions
+- Cloud height raised to y=192–232, density reduced to 0.2–0.5 (original was sky-obscuring)
+
+**Production Testing Environment**
+- Prism Launcher (1.18.2 instance) + Distant Horizons mod
+- Verification checklist: biome injection log "injected 36 biomes", terrain noise log, F3 biome names,
+  zone surfaces, grass color, entity rendering, clouds at high altitude, structure spawning
+
 ### Subsequent Phases
 
 Continue the pattern:
 - **1.8.9 → 1.12.2**: Incremental, document each change
 - **1.12.2 → 1.13+**: Major effort (The Flattening), likely several weeks
 - **1.13 → 1.18**: Incremental until world gen cliff
-- **1.18+**: Major world gen reimplementation
+- **1.18.2 → 1.19.4 → 1.20.1**: Diff-based forward port (NEXT STEP). Run `git diff mc/1.19.4..mc/1.18.2` for each version, port each changed file, build + in-game verify before proceeding to next version. Known API changes: `RenderGameOverlayEvent` → `RegisterGuiOverlaysEvent`, `ItemBlockRenderTypes` deprecated, SRG name for `OverworldBiomeBuilder.addBiomes()` differs, `ResourceLocation` constructor changes in 1.20.1.
 
 ---
 

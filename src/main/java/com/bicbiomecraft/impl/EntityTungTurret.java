@@ -27,7 +27,7 @@ public class EntityTungTurret extends Monster {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 6.0D).add(Attributes.MOVEMENT_SPEED, 0.0D).add(Attributes.FOLLOW_RANGE, 32.0D).add(Attributes.KNOCKBACK_RESISTANCE, 1.0D);
     }
     @Override public void aiStep() {
-        super.aiStep(); if (this.level().isClientSide) return;
+        super.aiStep(); if (this.level.isClientSide) return;
         if (fireCooldown > 0) { fireCooldown--; return; }
         LivingEntity target = findNearestHostile();
         if (target == null) return;
@@ -38,7 +38,7 @@ public class EntityTungTurret extends Monster {
     }
     private LivingEntity findNearestHostile() {
         double range = definition.targetRange();
-        List<LivingEntity> candidates = this.level().getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(range, range, range));
+        List<LivingEntity> candidates = this.level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(range, range, range));
         LivingEntity nearest = null; double nearestDist = Double.MAX_VALUE;
         for (LivingEntity entity : candidates) {
             if (entity==this||entity instanceof Player||entity instanceof EntityTungTurret||entity instanceof EntityNinja) continue;
@@ -49,11 +49,11 @@ public class EntityTungTurret extends Monster {
         return nearest;
     }
     private void fireAt(LivingEntity target, double dx, double dy, double dz) {
-        Arrow arrow = new Arrow(this.level(), this);
+        Arrow arrow = new Arrow(this.level, this);
         double speed = Math.sqrt(dx*dx+dy*dy+dz*dz);
         arrow.setDeltaMovement((dx/speed)*1.6D,(dy/speed)*1.6D+0.2D,(dz/speed)*1.6D);
         if (definition.type() == TurretDefinition.TurretType.FIRE) arrow.setSecondsOnFire(100);
-        this.level().addFreshEntity(arrow);
+        this.level.addFreshEntity(arrow);
         this.playSound(SoundEvents.ARROW_SHOOT, 1.0F, 1.0F/(this.random.nextFloat()*0.4F+0.8F));
     }
     @Override protected SoundEvent getAmbientSound() { return null; }

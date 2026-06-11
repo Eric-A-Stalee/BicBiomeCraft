@@ -1,23 +1,23 @@
 package com.bicbiomecraft.impl;
 
 /**
- * Recipe registration for Forge 1.19.4.
+ * Recipe registration -- STUBBED for 1.13.2.
  *
- * All recipes are JSON-based in data/bicbiomecraft/recipes/:
- * - 79 tool/armor shaped crafting recipes (8 materials x ~10 items)
- * - 31 plank shapeless crafting recipes (all log types -> planks)
- * - 8 ore smelting recipes (ore -> ingot)
+ * In 1.13.2, all recipes (including smelting) must be JSON files in
+ * data/bicbiomecraft/recipes/. GameRegistry.addSmelting() is removed.
  *
- * Total: 118 recipe JSON files.
+ * Smelting recipe JSON format:
+ *   { "type": "minecraft:smelting",
+ *     "ingredient": { "item": "bicbiomecraft:harmura_ore" },
+ *     "result": "bicbiomecraft:harmura_ingot",
+ *     "experience": 1.0, "cookingtime": 200 }
  *
- * In 1.13+, recipes must be in data/ (not assets/). The JSON datapack system
- * handles discovery and loading automatically -- no programmatic registration needed.
+ * TODO: Generate smelting JSON files for all 8 materials.
  */
 public class ModRecipes {
 
     public static void registerAll() {
-        // All recipes are JSON-based in data/bicbiomecraft/recipes/.
-        // 79 crafting + 31 plank + 8 smelting = 118 recipe files.
-        System.out.println("[BicBiomeCraft] Recipe registration: 118 JSON recipes in data/bicbiomecraft/recipes/.");
+        // All recipes are now JSON-based in 1.13.2.
+        System.out.println("[BicBiomeCraft] Recipe registration skipped (1.13.2 uses JSON recipes).");
     }
 }
