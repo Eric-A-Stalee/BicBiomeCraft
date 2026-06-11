@@ -203,3 +203,95 @@ Every remaining hunk falls in one of these justified categories:
 5. RandomSource-vs-Random signatures and other 1.19.4 API forms already present in
    the baseline (1.18.2 files use the older API for the same logic).
 No unexplained leftovers.
+
+## Follow-up: runtime-generated biome data pack (replaces static biome JSONs)
+
+The 36 committed biome JSONs were a drift point: data-layer changes would not
+reach the shipped files. They are now generated **at every startup** by the
+running mod — the data layer is the runtime source of truth again, as it was on
+1.18.2 via code registration.
+
+**Mechanism (in-memory, no disk fallback needed):**
+- `impl/RuntimeDataPack.java` — a `PackResources` serving, from memory, the 36
+  biome JSONs (`data/bicbiomecraft/worldgen/biome/*.json`) plus the
+  `has_zone_features` biome tag (also definition-derived, so its static copy was
+  deleted too). Content comes from `BiomeJsonGenerator.generateEntries()` — the
+  generator gained an in-memory mode returning relative-path → JSON
+  (`generate(Path)` file mode retained; still pure Java, zero MC imports;
+  generated VALUES unchanged).
+- Registered via `AddPackFindersEvent` (mod bus) for `PackType.SERVER_DATA` in
+  `BicBiomeCraft.addPackFinders`. Forge 45.4.3 posts this event from its
+  `ServerPacksSource.createPackRepository` patch
+  (`ModLoader.get().postEvent(new AddPackFindersEvent(PackType.SERVER_DATA,
+  packRepository::addPackFinder))`) — i.e. for every server-data PackRepository:
+  create-world screen, singleplayer load, dedicated server. Content is therefore
+  regenerated per repository construction.
+- The static `data/bicbiomecraft/worldgen/biome/*.json` (36 files) and
+  `data/bicbiomecraft/tags/worldgen/biome/has_zone_features.json` were deleted.
+  Biome modifiers / configured_feature / placed_feature / structure tags stay
+  static (structural, not value-bearing).
+
+**Auto-enable (no datapack-screen action), verified against Forge 1.19.x
+sources and the 45.4.3 jar:**
+- `Pack.create(id, title, required=true, supplier, info, SERVER_DATA,
+  Position.TOP, fixedPosition=false, PackSource.BUILT_IN)`.
+- `required=true` → vanilla `PackRepository.rebuildSelected` force-inserts
+  required packs into the selected list on every `setSelected`/`reload`. This
+  covers Forge's initMode branch of `MinecraftServer.configurePackRepository`
+  (create-world screen selects only vanilla + `mod:` packs) and existing worlds
+  whose level.dat predates the pack. Forge's own always-on `mod_resources` pack
+  uses the same flag. The selection UI cannot deselect required packs.
+- `PackSource.BUILT_IN` → `shouldAddAutomatically()` adds the pack to the
+  enabled list in `configurePackRepository` for existing worlds (persisted to
+  level.dat).
+- `Pack.Info` uses the Forge-patched 5-arg ctor `(description, dataFormat,
+  resourceFormat, requestedFeatures, hidden=false)`.
+
+**pack_format:** not hardcoded — `SharedConstants.getCurrentVersion()
+.getPackVersion(PackType.SERVER_DATA)` (the API Forge itself uses in
+ClientModLoader), which is 12 on 1.19.4 — verified in DetectedVersion bytecode
+(`dataPackVersion = 12`, `resourcePackVersion = 13`); matches the mod's own
+pack.mcmeta `forge:server_data_pack_format: 12`. The resolved value is logged
+at pack registration.
+
+**Verification (all on forge-1.19.4-45.4.3_mapped_official via javap + dev
+workspace build):**
+- API signatures: `Pack.create(String, Component, boolean, ResourcesSupplier,
+  Info, PackType, Position, boolean, PackSource)`, Forge `Pack.Info(Component,
+  int, int, FeatureFlagSet, boolean)`, `PackSource.BUILT_IN` +
+  `shouldAddAutomatically()`, `RepositorySource.loadPacks(Consumer<Pack>)`,
+  `AbstractPackResources.getMetadataFromStream`, `FeatureFlagSet.of()`,
+  `WorldVersion.getPackVersion(PackType)` — all match.
+- `PackRepository.rebuildSelected` bytecode: `isRequired()` →
+  `Position.insert(...)` force-include loop confirmed. `MinecraftServer`
+  bytecode references `shouldAddAutomatically` (auto-add loop) confirmed.
+- `compileJava` + full `build`: BUILD SUCCESSFUL, zero errors (29 deprecation
+  warnings, same set as the baseline port).
+- Jar: contains RuntimeDataPack.class; contains NO
+  data/bicbiomecraft/worldgen/biome/*.json and NO has_zone_features.json;
+  biome modifiers + configured/placed features still present.
+- **Byte parity**: BiomeJsonGenerator run standalone against the built classes
+  — all 36 generated biome JSONs hash-identical (git hash-object) to the
+  deleted committed files, and the generated has_zone_features.json is
+  hash-identical to the deleted static tag (19cd026a). Values unchanged.
+- runClient (foreground, killed after main menu): client reached main menu
+  (Sound engine started, atlases created), no crash; startup log line fired at
+  mod construction:
+  `[BicBiomeCraft] Runtime data pack finder registered:
+  'bicbiomecraft_runtime_data' will serve 36 biome JSONs + has_zone_features
+  tag generated from BiomeDefinitions (37 entries total; regenerated per world
+  create/load)`.
+- NOT verified in-game (needs interactive world creation): the
+  SERVER_DATA-repository registration line from makePack() (fires when the
+  create-world screen / world load builds the server pack repo) and biome
+  parsing/coremod key resolution against the runtime pack. The Forge event
+  wiring for those paths was verified at source/bytecode level only.
+
+**Pre-existing bug found while attempting a headless dedicated-server
+verification:** the mod cannot boot a DEDICATED server on this branch at all —
+`RuntimeDistCleaner: Attempted to load class net/minecraft/client/color/block/
+BlockColors for invalid dist DEDICATED_SERVER` during CONSTRUCT (mod-bus
+reflection over RegistrationHandler's client-only @SubscribeEvent event types:
+RegisterColorHandlersEvent/EntityRenderersEvent/ModelEvent). Unrelated to the
+runtime datapack change (same crash path exists in the baseline); needs a
+client/common handler split in a follow-up.
