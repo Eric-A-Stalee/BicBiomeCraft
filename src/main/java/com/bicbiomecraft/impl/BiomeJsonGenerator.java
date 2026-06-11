@@ -8,7 +8,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Generates the 36 biome JSON files for 1.19.3+ data-driven biomes.
@@ -37,33 +40,86 @@ import java.util.List;
  * run standalone against the data layer:
  *   java -cp <classes> com.bicbiomecraft.impl.BiomeJsonGenerator [outputDir]
  * Default outputDir: src/main/resources
+ *
+ * Two delivery modes:
+ *   - generateEntries(): in-memory Map of resource-root-relative path -> JSON text.
+ *     Consumed by RuntimeDataPack so the running mod serves freshly generated
+ *     biome data at every startup (the data layer is the runtime source of truth;
+ *     no committed JSON files that could drift).
+ *   - generate(Path): writes the same entries to disk (standalone/inspection mode).
  */
 public final class BiomeJsonGenerator {
 
     private static final String BIOME_DIR = "data/bicbiomecraft/worldgen/biome";
+    /** Tag gating the zone-feature biome modifiers — derives from the same definitions. */
+    private static final String ZONE_TAG_PATH = "data/bicbiomecraft/tags/worldgen/biome/has_zone_features.json";
+    private static final String MOD_ID = "bicbiomecraft";
 
     private BiomeJsonGenerator() {}
 
-    public static int generate(Path resourceRoot) throws IOException {
-        Path biomeDir = resourceRoot.resolve(BIOME_DIR);
-        Files.createDirectories(biomeDir);
+    /**
+     * Generates all data-pack entries from BiomeDefinitions, in memory.
+     *
+     * @return ordered map of resource-root-relative path (e.g.
+     *         "data/bicbiomecraft/worldgen/biome/tung_base_surface.json") -> JSON text.
+     *         Contains the 36 biome JSONs plus the has_zone_features biome tag.
+     */
+    public static Map<String, String> generateEntries() {
+        Map<String, String> entries = new LinkedHashMap<>();
+        List<String> zoneTagValues = new ArrayList<>();
 
-        int written = 0;
         for (BiomeDefinition def : BiomeDefinitions.REGISTERED_ARCHETYPES) {
             BiomeType type = def.type();
             String baseName = def.id().replace("bicbiome:", "");
 
             String baseRegName = baseName + "_" + type.baseProfile().id();
-            Files.writeString(biomeDir.resolve(baseRegName + ".json"), biomeJson(def));
-            written++;
+            entries.put(BIOME_DIR + "/" + baseRegName + ".json", biomeJson(def));
+            zoneTagValues.add(MOD_ID + ":" + baseRegName);
 
             if (type.hillsProfile() != null && hasHillsProfile(def)) {
                 String hillsRegName = baseName + "_" + type.hillsProfile().id();
-                Files.writeString(biomeDir.resolve(hillsRegName + ".json"), biomeJson(def));
-                written++;
+                entries.put(BIOME_DIR + "/" + hillsRegName + ".json", biomeJson(def));
+                zoneTagValues.add(MOD_ID + ":" + hillsRegName);
             }
         }
+
+        entries.put(ZONE_TAG_PATH, tagJson(zoneTagValues));
+        return entries;
+    }
+
+    /** Number of biome JSON entries in a generateEntries() result (excludes tags). */
+    public static int countBiomeEntries(Map<String, String> entries) {
+        int n = 0;
+        for (String path : entries.keySet()) {
+            if (path.startsWith(BIOME_DIR + "/")) n++;
+        }
+        return n;
+    }
+
+    public static int generate(Path resourceRoot) throws IOException {
+        int written = 0;
+        for (Map.Entry<String, String> entry : generateEntries().entrySet()) {
+            Path target = resourceRoot.resolve(entry.getKey());
+            Files.createDirectories(target.getParent());
+            Files.writeString(target, entry.getValue());
+            written++;
+        }
         return written;
+    }
+
+    private static String tagJson(List<String> values) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\n");
+        sb.append("  \"replace\": false,\n");
+        sb.append("  \"values\": [\n");
+        for (int i = 0; i < values.size(); i++) {
+            sb.append("    \"").append(values.get(i)).append("\"");
+            if (i < values.size() - 1) sb.append(",");
+            sb.append("\n");
+        }
+        sb.append("  ]\n");
+        sb.append("}\n");
+        return sb.toString();
     }
 
     private static String biomeJson(BiomeDefinition def) {
@@ -185,7 +241,7 @@ public final class BiomeJsonGenerator {
         String resourceDir = args.length > 0 ? args[0] : "src/main/resources";
         Path resourceRoot = Paths.get(resourceDir);
         int count = generate(resourceRoot);
-        System.out.println("[BiomeJsonGenerator] Wrote " + count + " biome JSON files to "
-            + resourceRoot.resolve(BIOME_DIR));
+        System.out.println("[BiomeJsonGenerator] Wrote " + count + " JSON files (biomes + zone tag) under "
+            + resourceRoot);
     }
 }

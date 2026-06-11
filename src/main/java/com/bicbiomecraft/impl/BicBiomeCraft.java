@@ -2,7 +2,10 @@ package com.bicbiomecraft.impl;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.AddPackFindersEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -45,8 +48,25 @@ public class BicBiomeCraft {
         MOD_BUS = modBus;
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::clientSetup);
+        modBus.addListener(this::addPackFinders);
 
         modBus.register(new RegistrationHandler());
+
+        RuntimeDataPack.logStartup();
+    }
+
+    /**
+     * Registers the runtime-generated data pack (36 biome JSONs + has_zone_features
+     * tag from BiomeDefinitions). Fires once per PackRepository construction —
+     * Forge's ServerPacksSource patch posts this for PackType.SERVER_DATA on every
+     * world create/load and on dedicated server start, so the served content is
+     * regenerated from the data layer each time. The pack is required + BUILT_IN,
+     * which auto-enables it with no user action (see RuntimeDataPack javadoc).
+     */
+    private void addPackFinders(AddPackFindersEvent event) {
+        if (event.getPackType() != PackType.SERVER_DATA) return;
+        Pack pack = RuntimeDataPack.makePack();
+        event.addRepositorySource(consumer -> consumer.accept(pack));
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
