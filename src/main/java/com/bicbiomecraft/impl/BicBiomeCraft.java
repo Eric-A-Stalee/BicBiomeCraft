@@ -69,7 +69,6 @@ public class BicBiomeCraft {
         // (GlobalEntityTypeAttributes.put() removed in 1.17+)
 
         ModRecipes.registerAll();
-        ModDictionaries.registerOreDictionary();
 
         // Register tinted grass blocks as shovel-flattenable via BlockToolModificationEvent
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.world.BlockEvent.BlockToolModificationEvent e) -> {
