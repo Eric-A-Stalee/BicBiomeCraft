@@ -115,7 +115,9 @@ public class ZoneStorage extends SavedData {
             if (existing != null) return existing;
             int blockX = chunkX * 16 + 8;
             int blockZ = chunkZ * 16 + 8;
-            return ZoneResolver.getZone(0L, blockX, blockZ, archetype);
+            // Temporary fallback until server zone sync arrives; cached seed keeps
+            // it consistent with the server's Voronoi seeding (0L diverged).
+            return ZoneResolver.getZone(getCachedWorldSeed(), blockX, blockZ, archetype);
         }
 
         long seed = world instanceof ServerLevel
