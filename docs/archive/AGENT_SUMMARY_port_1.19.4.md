@@ -396,3 +396,101 @@ Visual confirmation needs in-game eyes (client-side rendering).
 - Runtime datapack served 36 biome JSONs + tag on the SERVER_DATA path
   (previously only source-verified — now exercised for real).
 - `[BicTerrain] Injected terrain noise into NoiseRouter finalDensity`.
+
+## Zone grass block system fixes (2026-06-12, session 8)
+
+Playtest finding: "grass does NOT behave like separate registered blocks —
+looks like plain render-tinted grass", later refined by the user to: blocks
+must render their REGISTERED per-zone color (never the overarching biome
+definition/archetype color), blending must be the native Minecraft render
+path, plus "name cosmetic issues".
+
+### Placement audit (hypothesis: lookups broken like the tree-soil bug)
+
+**REFUTED for the main path.** `ZoneSurfaceFeature.getZoneGrassTop` resolves
+through `ModBlocks.tintedGrassMap` (keyed by zone name) which always worked;
+all 8 `ParameterizedGrassBlock` variants are registered on 1.19.4 identically
+to 1.18.2. The "single block" impression came from (a) 265eb79's handler
+painting every grass block with the position-based zone color, erasing block
+identity, (b) missing lang entries (all 8 showed raw
+`block.bicbiomecraft.*_grass_block` keys), and (c) TUNG-dominant zone weights
+making most terrain genuinely tung-only.
+
+**Dead lookups found (same never-matching-id class as 49694ea), fixed in
+`5c0bcd4`:**
+- `ZoneDecorationFeature.ensureZoneBlocksCached()` looked up
+  `"bicbiome:tung_grass"` / `"bicbiome:tung_dirt"`; REGISTRY keys are
+  `"bicbiome:<zone>_grass_block"` and no tung dirt exists at all (1.18.2
+  identical) → cached vanilla GRASS_BLOCK/DIRT silently. ModBlocks now
+  aliases the canonical data-layer id `bicbiome:tung_grass` → TUNG variant.
+  `bicbiome:tung_dirt` intentionally stays vanilla DIRT (no such block was
+  ever registered; documented).
+- All 7 vegetation soil checks (`belowBlock == tungGrass`) and
+  `BicPlantBlock.mayPlaceOn` compared against the single cached block while
+  zone surfaces are per-zone variants → vegetation/plants never spawned on
+  zone ground. Now accept any `ParameterizedGrassBlock`.
+
+### Color design (commit `d1ada18`)
+
+- Tinted grass blocks: dedicated BlockColor handler returns
+  `getTintColor()` — the registered ZoneType.grassColor() — always
+  (user-specified; replaces 265eb79). No jitter; DH MaterialColor matches.
+- Vanilla grass/plants: zone color through the NATIVE pipeline — custom
+  `ColorResolver` registered via `RegisterColorHandlersEvent.ColorResolvers`,
+  sampled with `BlockAndTintGetter.getBlockTint` (ClientLevel tint cache +
+  player's Biome Blend radius — the BiomeColors mechanism), then 1.18.2
+  brightness jitter. Zone borders smooth natively; interiors flat.
+- Known trade-off (per user direction): in TUNG zones of biomes with custom
+  `grassColor`, the tung block (0x99FFFF) and handler-colored plants
+  (definition color) can differ — flag in playtest if it reads wrong.
+- Added 8 missing `en_us.json` names ("Blue Grass Block" etc.).
+
+### Runtime client resources (commit `1b05a9c`)
+
+- New pure-Java `ClientResourceJsonGenerator` (map mode + file mode + main),
+  zone list derived from ZoneType; `RuntimeDataPack` generalized over
+  PackType; second in-memory pack on
+  `AddPackFindersEvent(CLIENT_RESOURCES)`, id
+  `bicbiomecraft_runtime_resources`.
+- pack_format from `SharedConstants.getCurrentVersion().getPackVersion(type)`:
+  **CLIENT_RESOURCES = 13, SERVER_DATA = 12** on 1.19.4 (log-confirmed).
+- Generated JSONs verified **byte-identical** (sha1 `25f02e50…` blockstates,
+  `0d37b421…` item models) to the 16 static files, then the static files were
+  deleted.
+- `DebugWorldGenDriver` (env-gated `BBC_FORCEGEN="x,z,r[;…]"`): the Gradle
+  harness has no server console TTY (stdin-fed locate/forceload never
+  arrives — discovered this session), so the driver self-locates our biomes
+  and generates fresh chunks, then halts cleanly. Helper:
+  `drive-server-grass.sh` (untracked).
+
+### Evidence
+
+Dedicated server (runServer exit 0, clean self-stop, no new crash reports):
+```
+[zone_surface] chunk 494,496 biome=bicbiomecraft:tung_ghills_surface placed={TUNG=bicbiomecraft:tung_grass_block=248}
+[zone_surface] chunk -474,504 biome=bicbiomecraft:tung_sforest_surface placed={YELLOW=bicbiomecraft:yellow_grass_block=239}
+[zone_surface] chunk 498,-503 biome=bicbiomecraft:tung_sforest_hills_moderate placed={NETHER_HYBRID=bicbiomecraft:tung_grass_block=1, NETHER_HYBRID=minecraft:netherrack=213}
+```
+Totals: TUNG=tung_grass_block ×275 chunks, CRYSTAL_HYBRID=tung_grass_block
+×75 (+quartz mix), NETHER_HYBRID=tung_grass_block ×34 (+netherrack mix),
+YELLOW=yellow_grass_block ×21.
+
+runClient (foreground, ~2.5 min to world + clean `Stopping!`):
+```
+Runtime resource pack 'bicbiomecraft_runtime_resources' registered: 16 tinted grass blockstate/item-model JSONs generated from ZoneType (resource pack_format 13)
+[BicBiomeCraft] Zone grass color resolver registered (native tint blend).
+[zone_surface] chunk 1,0 biome=bicbiomecraft:tung_savanna_hills_moderate placed={WHITE=bicbiomecraft:white_grass_block=232}
+```
+Zero missing-model/blockstate errors for any `*_grass_block` (the remaining
+log/leaf/sapling ModelBakery warnings are the pre-existing dynamic-model
+bakes handled by TintedBlockModelLoader). Jar copied to the Prism 1.19.4
+instance.
+
+### Needs in-game eyes
+
+- 8 distinct ground colors per zone; block identity when picking/breaking
+  (names now display); silk touch → self, otherwise dirt; shovel flatten.
+- Native smoothing of vanilla plant colors across zone borders; whether the
+  TUNG-block-vs-plant color trade-off above reads acceptably.
+- Vegetation (flowers/tall grass/plants/reeds) now actually spawning on
+  zone-tinted ground (was silently impossible before `5c0bcd4`).
