@@ -125,24 +125,78 @@ public final class BiomePrevalenceFilter extends BiomeSource {
     /** Fraction of 1024-block cells reserved for the gated archetypes (task #40). */
     private static final double RESERVE_RATIO = 0.04;
 
-    /** Registered biome ids reserved cells resolve to (surface variants). */
+    /**
+     * Registered biome ids reserved cells resolve to. WASTELAND and DEATH
+     * register two terrain variants each (surface + hills); both are listed
+     * so the reservation rotates them — without this the hills variants
+     * could never occur anywhere (wland is climate-shadowed by savanna
+     * everywhere; death's natural climate box is near-zero-measure in the
+     * real noise field).
+     */
     private static final String[] RESERVED_BIOME_IDS = {
-        "tung_wland_surface", "tung_pillar_surface", "tung_triangle_surface", "tung_death_surface"
+        "tung_wland_surface", "tung_wland_hills_moderate",
+        "tung_pillar_surface", "tung_triangle_surface",
+        "tung_death_surface", "tung_death_hills_dramatic"
     };
 
-    /** V7.0 generation weights of the reserved archetypes (same order as ids). */
+    /**
+     * V7.0 generation weights, same order as RESERVED_BIOME_IDS. Each
+     * archetype's weight is split evenly across its registered variants at a
+     * x2 integer scale so the ARCHETYPE proportions stay exactly 10:2:2:1
+     * (wland 10+10, pillar 4, triangle 4, death 1+1 — total 30).
+     */
     private static final int[] RESERVED_WEIGHTS = {
         com.bicbiomecraft.data.BiomeType.WASTELAND.generationWeight(),
-        com.bicbiomecraft.data.BiomeType.GEOMETRIC_PILLAR.generationWeight(),
-        com.bicbiomecraft.data.BiomeType.GEOMETRIC_TRIANGLE.generationWeight(),
+        com.bicbiomecraft.data.BiomeType.WASTELAND.generationWeight(),
+        2 * com.bicbiomecraft.data.BiomeType.GEOMETRIC_PILLAR.generationWeight(),
+        2 * com.bicbiomecraft.data.BiomeType.GEOMETRIC_TRIANGLE.generationWeight(),
+        com.bicbiomecraft.data.BiomeType.DEATH.generationWeight(),
         com.bicbiomecraft.data.BiomeType.DEATH.generationWeight()
     };
+
+    // ------------------------------------------------------------------
+    // Variant rotation: de-duplication fix for the pairs whose climate
+    // boxes must NOT be touched.
+    //
+    // BBC_BIOMEDIAG found seven variant pairs declaring IDENTICAL
+    // ParameterPoints (a no-isHills-branch bug in BiomeInjectionHook's
+    // 1.18.2-era mapping) — equal fitness everywhere, so the RTree tie-break
+    // permanently silences one member of each pair. For boxes inside the
+    // crowded moderate-erosion / coastal bands, fixing the points themselves
+    // (disjoint weirdness partition) was MEASURED to reshuffle UNRELATED
+    // biomes by whole percentage points, because the rebuilt RTree resolves
+    // exact-fitness-0 ties by structure, not by distance (swinter_hills
+    // 2.59->4.55%, gswamp_hills 1.08->3.29%, sforest_hills 3.22->0.23%,
+    // fisland pair total 0.10->0.04% lost to vanilla).
+    //
+    // So those pairs are fixed HERE instead: the climate list stays
+    // bit-for-bit identical (zero RTree impact, the tuned distribution is
+    // untouchable by construction), and after the delegate resolves a biome,
+    // a seeded per-1024-block-cell hash swaps VARIANT_SPLIT of the winning
+    // twin's cells to its silenced sibling. The pair's combined share is
+    // exactly the winner's old share; the split is exactly the configured
+    // ratio. 50/50 follows the V7.0 weight provenance (FOREST=3 vs MEADOW=3
+    // are equal; surface-vs-hills tiers of one biome had no distinct V7.0
+    // weights). TUNE HERE: VARIANT_SPLIT.
+    // ------------------------------------------------------------------
+
+    /** winner id -> silenced sibling id (both bicbiomecraft paths). */
+    private static final String[][] VARIANT_ROTATION = {
+        { "tung_ghills_surface", "tung_ghills_hills_moderate" },     // HILLS: base/hills duplicate
+        { "tung_sforest_hills_moderate", "tung_meadow_hills_moderate" }, // FOREST-hills == MEADOW-hills
+        { "tung_fisland_island", "tung_fisland_hills_gentle" },      // ISLAND: base/hills duplicate
+    };
+
+    /** Fraction of the winning twin's cells handed to its silenced sibling. */
+    private static final double VARIANT_SPLIT = 0.5;
 
     private final BiomeSource delegate;
     /** Set on LevelEvent.Load (not known at codec-decode time). */
     private volatile MultiNoiseBiomeSource vanillaOnly;
     /** Reserved-archetype holders, same order as RESERVED_BIOME_IDS; null until initialized. */
     private volatile Holder<Biome>[] reservedBiomes;
+    /** Rotation winner key -> sibling holder; null until initialized. */
+    private volatile java.util.Map<ResourceKey<Biome>, Holder<Biome>> rotationSiblings;
     private volatile long worldSeed;
 
     private BiomePrevalenceFilter(BiomeSource delegate) {
@@ -171,6 +225,21 @@ public final class BiomePrevalenceFilter extends BiomeSource {
         if (fallback != null && isThinned(chosen) && !cellKept(qx, qz)) {
             chosen = fallback.getNoiseBiome(qx, qy, qz, sampler);
         }
+        // Variant rotation (duplicate-point fix): if the SURVIVING pick is a
+        // twin that permanently shadows its sibling, hand half its cells to
+        // the sibling. Runs after thinning so culled cells are not
+        // resurrected; only ever swaps a biome for its own sibling variant,
+        // so no other biome's share can move.
+        java.util.Map<ResourceKey<Biome>, Holder<Biome>> rotation = this.rotationSiblings;
+        if (rotation != null) {
+            Optional<ResourceKey<Biome>> keyOpt = chosen.unwrapKey();
+            if (keyOpt.isPresent()) {
+                Holder<Biome> sibling = rotation.get(keyOpt.get());
+                if (sibling != null && rotateToSibling(qx, qz)) {
+                    chosen = sibling;
+                }
+            }
+        }
         // Task #40: reserved rare cells override replaceable VANILLA land
         // picks with one of the gated archetypes (never bicbiomecraft picks,
         // never ocean/river/beach/cave — keeps coasts, cave layers and the
@@ -181,6 +250,16 @@ public final class BiomePrevalenceFilter extends BiomeSource {
             if (idx >= 0) return reserved[idx];
         }
         return chosen;
+    }
+
+    /** Seeded per-1024-block-cell coin flip at VARIANT_SPLIT (third salt, uncorrelated). */
+    private boolean rotateToSibling(int qx, int qz) {
+        long cellX = qx >> CELL_SHIFT_QUARTS;
+        long cellZ = qz >> CELL_SHIFT_QUARTS;
+        long h = (worldSeed - 0x61C8864680B583EBL) ^ (cellX * 0xD1342543DE82EF95L) ^ (cellZ * 0xAF251AF3B0F025B5L);
+        h = h * 0xD1342543DE82EF95L + 0xB504F32DL;
+        h ^= (h >>> 32);
+        return Math.floorMod(h, 10000) < (int) (VARIANT_SPLIT * 10000);
     }
 
     /** Vanilla land biomes only; oceans/rivers/beaches/caves stay as-is. */
@@ -245,6 +324,9 @@ public final class BiomePrevalenceFilter extends BiomeSource {
         if (this.reservedBiomes == null) {
             resolveReservedBiomes();
         }
+        if (this.rotationSiblings == null) {
+            resolveRotationSiblings();
+        }
         if (this.vanillaOnly != null) return;
         if (!(delegate instanceof MultiNoiseBiomeSource)) {
             LOGGER.warn("[prevalence] delegate is {} (not MultiNoiseBiomeSource); filter inactive (passthrough)",
@@ -293,12 +375,40 @@ public final class BiomePrevalenceFilter extends BiomeSource {
         if (found == RESERVED_BIOME_IDS.length) {
             this.reservedBiomes = resolved;
             LOGGER.info("[prevalence] reserved rare cells active: {}% of 1024-block cells assigned to"
-                + " wland/pillar/triangle/death (V7.0 weights {}:{}:{}:{}).",
-                RESERVE_RATIO * 100, RESERVED_WEIGHTS[0], RESERVED_WEIGHTS[1],
-                RESERVED_WEIGHTS[2], RESERVED_WEIGHTS[3]);
+                + " wland/pillar/triangle/death incl. terrain variants (weights {}).",
+                RESERVE_RATIO * 100, java.util.Arrays.toString(RESERVED_WEIGHTS));
         } else {
             LOGGER.warn("[prevalence] reserved-cell assignment disabled: only {}/{} reserved biomes"
                 + " resolved from the delegate biome set.", found, RESERVED_BIOME_IDS.length);
+        }
+    }
+
+    /** Resolves the winner->sibling rotation map from the delegate's biome set. */
+    private void resolveRotationSiblings() {
+        java.util.Map<String, Holder<Biome>> byPath = new java.util.HashMap<>();
+        for (Holder<Biome> holder : delegate.possibleBiomes()) {
+            holder.unwrapKey().ifPresent(k -> {
+                if (BicBiomeCraft.MODID.equals(k.location().getNamespace())) {
+                    byPath.put(k.location().getPath(), holder);
+                }
+            });
+        }
+        java.util.Map<ResourceKey<Biome>, Holder<Biome>> map = new java.util.HashMap<>();
+        for (String[] pair : VARIANT_ROTATION) {
+            Holder<Biome> winner = byPath.get(pair[0]);
+            Holder<Biome> sibling = byPath.get(pair[1]);
+            if (winner != null && sibling != null && winner.unwrapKey().isPresent()) {
+                map.put(winner.unwrapKey().get(), sibling);
+            } else {
+                LOGGER.warn("[prevalence] variant rotation pair {} -> {} not resolved; skipping",
+                    pair[0], pair[1]);
+            }
+        }
+        if (!map.isEmpty()) {
+            this.rotationSiblings = map;
+            LOGGER.info("[prevalence] variant rotation active: {} duplicate-point pairs split"
+                + " {}/{} per 1024-block cell (climate list untouched).",
+                map.size(), (int) ((1 - VARIANT_SPLIT) * 100), (int) (VARIANT_SPLIT * 100));
         }
     }
 

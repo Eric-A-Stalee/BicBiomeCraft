@@ -784,3 +784,84 @@ filter decoded from level.dat each time, zero ERROR lines, clean
 - RESERVE_RATIO (BiomePrevalenceFilter) is the single tuning knob:
   0.04 of cells ≈ 1.4% surfaced combined share (~1/3 of cells are
   replaceable vanilla land). Per-archetype mix follows the V7.0 weights.
+
+## Duplicate climate points: every variant pair now generates (2026-06-12, session 8 cont.)
+
+Follow-up to task #40: BBC_BIOMEDIAG had flagged seven variant pairs that
+declare IDENTICAL ParameterPoints, so the RTree fitness tie silences one
+member of each pair forever (dead registered content). Root cause is a
+systematic bug in the 1.18.2-era getClimateParameters mapping: five
+archetype cases (HILLS, MOUNTAIN, ISLAND, DEATH, WASTELAND) never branch
+on isHills, GEOMETRIC_PILLAR/TRIANGLE shared one case, and FOREST-hills /
+MEADOW-hills coincidentally resolve to the same (T,H,C,E=moderate,W=full)
+tuple.
+
+### What was tried first, and what the census measured
+
+The "honest" fix — partition each duplicated box into two disjoint
+weirdness halves whose union is exactly the original box — is
+share-conserving on paper (min of the halves' fitness == the original
+box's fitness at every target). Applied to ALL seven pairs it passed the
+probe diagnosis (every dead variant started winning its half) but the
+census showed the rebuilt RTree had reshuffled exact-fitness-0 ties among
+UNRELATED biomes in the crowded erosion=moderate band: swinter_hills
+2.59→4.55%, gswamp_hills 1.08→3.29%, base_hills 0.30→1.27%, while
+sforest_hills collapsed 3.22→0.23% and ghills 1.87→0.19% total; the
+coastal fisland pair lost most of its ties to vanilla (0.10→0.04%).
+Conclusion: partitions are only safe for boxes whose fitness-0 ties are
+with themselves or sparse vanilla regions.
+
+### Shipped hybrid
+
+1. **Climate partitions kept** for the isolated boxes — MOUNTAIN
+   (surface W[-1..0] / hills W[0..1]), DEATH (W[-1..-0.7] / [-0.7..-0.4]),
+   WASTELAND (W[-1..-0.6] / [-0.6..-0.2]), and GEOMETRIC split into two
+   real cases (PILLAR W[0.4..0.7], TRIANGLE W[0.7..1.0]). These give
+   organic, noise-shaped variant boundaries.
+2. **VARIANT_ROTATION (new, in BiomePrevalenceFilter)** for the contested
+   pairs — ghills surface↔hills, sforest_hills↔meadow_hills,
+   fisland island↔hills_gentle. The climate list stays bit-for-bit
+   unchanged (zero RTree impact possible, by construction); after the
+   delegate resolves a biome (and after thinning), a third seeded
+   per-1024-block-cell hash swaps VARIANT_SPLIT=50% of the winning twin's
+   cells to its silenced sibling. 50/50 follows V7.0 provenance
+   (FOREST=3 vs MEADOW=3 equal; profile tiers of one biome carry no
+   distinct V7.0 weights).
+3. **Reservation now rotates terrain variants** for wland/death
+   (weights [10,10,4,4,1,1] — archetype proportions still exactly
+   10:2:2:1), so wland_hills_moderate and tung_death_hills_dramatic also
+   occur in reserved cells.
+
+### Census proof (same world/seed, matched windows, post-#40 baseline)
+
+±12.8k step 64: sforest_hills 5178 → 2687 + meadow_hills 2491 (**sum
+5178, exact**); ghills 3015 → 1535 + 1480 (**3015, exact**); fisland
+158 → 58 + 100 (**158, exact**); tmountain 335 → 172 + 142 (314, −6%);
+wland 1119 → 711 + 507. Previously-reshuffled biomes byte-identical
+again: swinter_hills 4157, gswamp_hills 1736, base_hills 480,
+savanna_hills 1024, jungle_hills 513, all the rest unchanged.
+±25.6k step 128: sforest+meadow 2562+2608 = 5170 (exact), ghills
+1449+1473 = 2922 (exact), fisland 86+138 = 224 (exact), pillar 357 and
+triangle 280 exact, death total 202 vs 203, tmountain 415 vs 487
+(−0.04pp), wland 1520 vs 1420 (+0.06pp), savanna_surface 765 vs 800
+(−0.02pp); ours total 21.8% unchanged. Zero ERROR lines; clean
+"All dimensions are saved" on every cycle.
+
+Residual (documented in code): the three rotation pairs still declare
+duplicate points in the climate list BY DESIGN (BBC_BIOMEDIAG still
+prints 3 DUPLICATE lines for them — expected); the de-dup is delivered
+post-selection. Remaining containment-shadowed singles (mega_jungle both
+variants, rainforest_hills, sall_trees_hills, dmountain_surface — losers
+to a CONTAINING box of a different biome, not duplicates) are a separate
+follow-up with the same two options.
+
+### Needs in-game eyes (variants)
+
+- Former tung_sforest_hills areas: half are now Tung Meadow hills
+  (sparse-tree meadow vs forest) in 1024-block patches.
+- ghills areas: half now use the hills_moderate terrain profile —
+  same ORANGE biome, hillier ground, square patch borders.
+- tmountain/death/wland variant borders follow weirdness noise
+  (organic shapes, no grid).
+- VARIANT_SPLIT (BiomePrevalenceFilter) tunes the rotation ratio;
+  RESERVE_RATIO and KEEP_RATIO unchanged.
