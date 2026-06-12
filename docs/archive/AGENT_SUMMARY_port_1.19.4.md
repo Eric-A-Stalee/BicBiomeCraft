@@ -549,3 +549,70 @@ No new crash reports; clean self-stop. Jar rebuilt and rsynced to the Prism
   touch there yields white_grass_block.
 - Chromatic biome TUNG ground stays cyan tung grass (plants stay chromatic) —
   pre-existing, unchanged by this fix.
+
+## Playtest follow-ups: white means white + biome border ring (2026-06-12)
+
+In-game report (F3 `Sub-biome: White Forest [Tung]`,
+`bicbiomecraft:tung_sforest_surface`): (a) white grass rendered BLUE inside
+the biome (white outside / in inventory) — confirmed working-as-implemented
+(tier-1 custom grassColor 0x0033FF), but REJECTED by the user: "I do indeed
+want the grass to actually be white for that zone. we'll pass on the blue
+tinted grass in a white zone." (b) the biome is not ringed by vanilla grass —
+confirmed a real bug.
+
+### USER DECISION: scheme-variant color wins over custom grassColor int
+
+`getColorForZone(TUNG, def)` now returns the inherited variant's REGISTERED
+block color (ZoneType.grassColor(), e.g. WHITE 0xBBCCEE) whenever the scheme
+maps to a real variant — the definition's custom grassColor int no longer
+overrides it. Ground and plants still match (both use getColorForZone); the
+ClientProxy block override becomes a no-op for scheme variants (block renders
+its intrinsic color everywhere — biome, outside, inventory all consistent).
+Tung-variant biomes (TUNG/NETHER/GLASS/DEAD/CHROMATIC schemes) keep the
+original 3-tier fallback, so e.g. tung_meadow (TUNG scheme, 0x006600) still
+renders its custom green on ground + plants. **Deliberate, user-approved
+deviation from the extracted 1.18.2 tier order.** Affected scheme-variant
+biomes with custom ints (now variant-colored in TUNG zones): sforest
+(0x0033FF→white), btforest (0x9900FF→purple 0xAA00FF), dmountain
+(0x00FFFF→yellow 0xFFFF00). grassColor stays in F3/biome JSON.
+
+### Border bug: per-column biome gating in ZoneSurfaceFeature
+
+`place()` resolved ONE ParameterizedBiome per chunk (probe) and replaced all
+256 columns — paving tinted grass up to 15 blocks into neighboring vanilla
+biomes, exactly the strip where vanilla grass would render its native blend
+ring. Now every column resolves ITS OWN biome at surface height: vanilla
+columns are skipped (counted as `foreignCols` in the debug line), our columns
+use their own definition (also fixes chunks straddling two of our biomes —
+previously the whole chunk used whichever biome the probe hit). The
+non-zone-variation (uniform surface) path got the same per-column gating;
+`replaceSurfaceUniform` removed as dead code. Additionally the vanilla-biome
+branch of the grass BlockColor now blends through ZONE_GRASS_RESOLVER instead
+of BiomeColors, so the ring outside our borders averages the ACTUAL zone
+colors rendered inside (white), not the JSON grassColorOverride (blue).
+
+### Evidence (drive-server-grass.sh, fresh areas, runServer exit 0, no new crashes)
+
+Border chunks leave vanilla columns untouched (gradient into the interior):
+```
+[zone_surface] chunk -2027,2018 biome=bicbiomecraft:tung_jungle_surface foreignCols=254 placed={TUNG=bicbiomecraft:tung_grass_block=2}
+[zone_surface] chunk 2514,516 biome=bicbiomecraft:swinter_hills_moderate foreignCols=126 placed={TUNG=bicbiomecraft:white_grass_block=5}
+[zone_surface] chunk -2028,2020 biome=bicbiomecraft:tung_jungle_surface foreignCols=0 placed={TUNG=bicbiomecraft:tung_grass_block=243}
+```
+Multi-our-biome chunk, per-column definitions:
+```
+[zone_surface] chunk -2028,2028 biome=bicbiomecraft:tung_rainforest_surface foreignCols=0 placed={TUNG=bicbiomecraft:purple_grass_block=183, TUNG=bicbiomecraft:tung_grass_block=6}
+```
+Totals: TUNG=white ×118 chunks, TUNG=tung ×78, TUNG=purple ×3,
+PURPLE=purple ×100, CRYSTAL=quartz ×91 — all zones intact. Jar redeployed to
+the Prism instance.
+
+### Needs in-game eyes (updated)
+
+- tung_sforest TUNG zones: ground AND plants now icy white 0xBBCCEE; white
+  grass block looks identical in-biome / outside / in inventory.
+- Biome borders: vanilla grass now survives up to the boundary and should
+  blend toward the zone colors over the Biome Blend radius.
+- Known residual bleed: ZoneDecorationFeature (trees/vegetation) is still
+  chunk-granular — our trees can root on vanilla columns in border chunks
+  (and vanilla features on ours). Separate follow-up if it reads badly.

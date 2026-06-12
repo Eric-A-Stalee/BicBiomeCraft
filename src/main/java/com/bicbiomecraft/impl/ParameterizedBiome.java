@@ -44,6 +44,18 @@ public class ParameterizedBiome {
 
     public static int getColorForZone(ZoneType zone, BiomeDefinition def) {
         if (zone == ZoneType.TUNG) {
+            // USER DECISION (playtest 2026-06-12): when the TUNG zone inherits a
+            // real scheme variant (the placed block is e.g. white_grass_block),
+            // the identity color is that variant's REGISTERED block color — the
+            // definition's custom grassColor int does NOT override it ("we'll
+            // pass on the blue tinted grass in a white zone"). Ground and plants
+            // both use this color, so they keep matching. Deliberate deviation
+            // from the extracted 1.18.2 3-tier order for scheme-variant biomes.
+            ZoneType variant = getTungGrassZone(def);
+            if (variant != ZoneType.TUNG) return variant.grassColor();
+            // Tung-variant biomes (TUNG/NETHER/GLASS/DEAD/CHROMATIC schemes):
+            // original 1.18.2 3-tier fallback unchanged — custom grassColor
+            // (e.g. tung_meadow's green) -> scheme baseColor -> tung cyan.
             if (def.grassColor()!=-1) return def.grassColor();
             ColorScheme scheme = def.colorScheme();
             if (scheme!=null&&!scheme.isDynamic()&&scheme.baseColor()!=-1) return scheme.baseColor();
@@ -54,25 +66,29 @@ public class ParameterizedBiome {
     /**
      * TUNG zones inherit the biome's color identity (same principle as
      * ZoneDecorationFeature's getDefinitionTreeFamily for TUNG-zone trees):
-     * maps the definition's ColorScheme to the registered grass block variant
-     * key used in ModBlocks.tintedGrassMap, so TUNG-zone surfaces in a
-     * scheme-colored biome place that scheme's grass block instead of cyan
-     * tung grass. Schemes with no grass variant (TUNG, NETHER, GLASS, DEAD,
-     * CHROMATIC) keep the "tung" variant.
+     * maps the definition's ColorScheme to the matching registered grass zone,
+     * so TUNG-zone surfaces in a scheme-colored biome place that scheme's
+     * grass block instead of cyan tung grass. Schemes with no grass variant
+     * (TUNG, NETHER, GLASS, DEAD, CHROMATIC) keep TUNG.
      */
-    public static String getTungGrassVariant(BiomeDefinition def) {
+    public static ZoneType getTungGrassZone(BiomeDefinition def) {
         ColorScheme scheme = def.colorScheme();
-        if (scheme == null) return "tung";
+        if (scheme == null) return ZoneType.TUNG;
         switch (scheme) {
-            case PURPLE: return "purple";
-            case BLUE:   return "blue";
-            case GREEN:  return "green";
-            case ORANGE: return "orange";
-            case RED:    return "red";
-            case YELLOW: return "yellow";
-            case WHITE:  return "white";
-            default:     return "tung";
+            case PURPLE: return ZoneType.PURPLE;
+            case BLUE:   return ZoneType.BLUE;
+            case GREEN:  return ZoneType.GREEN;
+            case ORANGE: return ZoneType.ORANGE;
+            case RED:    return ZoneType.RED;
+            case YELLOW: return ZoneType.YELLOW;
+            case WHITE:  return ZoneType.WHITE;
+            default:     return ZoneType.TUNG;
         }
+    }
+
+    /** Registered-block map key for {@link #getTungGrassZone}. */
+    public static String getTungGrassVariant(BiomeDefinition def) {
+        return getTungGrassZone(def).name().toLowerCase();
     }
     public static int applyBrightnessJitter(int color, int x, int z) {
         long hash=((long)x*6364136223846793005L)^((long)z*1442695040888963407L);

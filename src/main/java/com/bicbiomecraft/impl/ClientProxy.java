@@ -254,14 +254,16 @@ public class ClientProxy {
         //
         // USER-SPECIFIED amendment (TUNG inherits biome identity): inside the
         // cosmetic TUNG zone, the surface block IS the biome definition's
-        // scheme variant (ZoneSurfaceFeature.getZoneGrassTop), and it renders
-        // the 1.18.2 3-tier TUNG color (definition.grassColor -> scheme
-        // baseColor -> zone color, ParameterizedBiome.getColorForZone) so a
-        // custom grassColor int renders exactly and ground matches plants.
-        // Only the block matching the definition's resolved TUNG variant gets
-        // this override — blend-scattered foreign variants (d1ada18 boundary
-        // blending) keep their own registered zone color, and non-TUNG zones
-        // are untouched.
+        // scheme variant (ZoneSurfaceFeature.getZoneGrassTop), rendered with
+        // ParameterizedBiome.getColorForZone(TUNG, def). Per the playtest
+        // decision ("white grass should actually be white") that resolves to
+        // the variant's REGISTERED block color for scheme variants (this
+        // override is then a no-op) and to the original 3-tier fallback for
+        // tung-variant biomes — so e.g. tung_meadow's custom green still
+        // paints the tung ground to match its plants. Only the block matching
+        // the definition's resolved TUNG variant gets this override —
+        // blend-scattered foreign variants (d1ada18 boundary blending) keep
+        // their own registered zone color, and non-TUNG zones are untouched.
         if (ModBlocks.tintedGrassBlocks != null && ModBlocks.tintedGrassBlocks.length > 0) {
             blockColors.register(
                 (state, worldIn, pos, tintIndex) -> {
@@ -301,13 +303,20 @@ public class ClientProxy {
                 if (pos == null) return 0x99FFFF;
                 ClientLevel world = Minecraft.getInstance().level;
                 if (world == null) return 0x99FFFF;
+                net.minecraft.world.level.BlockAndTintGetter tintSource =
+                    worldIn != null ? worldIn : world;
                 Holder<Biome> holder = world.getBiome(pos);
                 ParameterizedBiome pb = lookupPB(holder);
                 if (pb == null) {
-                    return net.minecraft.client.renderer.BiomeColors.getAverageGrassColor(world, pos);
+                    // Vanilla-biome position: blend through OUR resolver too, so
+                    // the ring of vanilla grass just outside our borders averages
+                    // the ACTUAL per-position zone colors rendered inside (e.g.
+                    // white TUNG ground), not the biome JSON's static
+                    // grassColorOverride. Away from our biomes the resolver
+                    // falls through to vanilla colors — identical to
+                    // BiomeColors.getAverageGrassColor. No jitter on vanilla grass.
+                    return tintSource.getBlockTint(pos, ZONE_GRASS_RESOLVER);
                 }
-                net.minecraft.world.level.BlockAndTintGetter tintSource =
-                    worldIn != null ? worldIn : world;
                 int blended = tintSource.getBlockTint(pos, ZONE_GRASS_RESOLVER);
                 return ParameterizedBiome.applyBrightnessJitter(blended, pos.getX(), pos.getZ());
             };
