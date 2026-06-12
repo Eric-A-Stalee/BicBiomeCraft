@@ -57,36 +57,10 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         int chunkX = (pos.getX() >> 4) << 4;
         int chunkZ = (pos.getZ() >> 4) << 4;
 
-        // Try origin first, then center, then grid. Our biome may be fragmented.
-        // Probe at surface height — 1.18.2 biomes are 3D, y=64 may miss on high/low terrain.
-        ParameterizedBiome pb = lookupPB(world, new BlockPos(pos.getX(), world.getHeight(Heightmap.Types.WORLD_SURFACE, pos.getX(), pos.getZ()), pos.getZ()));
-        if (pb == null) pb = lookupPB(world, new BlockPos(chunkX + 8, world.getHeight(Heightmap.Types.WORLD_SURFACE, chunkX + 8, chunkZ + 8), chunkZ + 8));
-        if (pb == null) {
-            for (int gx = 2; gx < 16 && pb == null; gx += 4) {
-                for (int gz = 2; gz < 16 && pb == null; gz += 4) {
-                    pb = lookupPB(world, new BlockPos(chunkX + gx, world.getHeight(Heightmap.Types.WORLD_SURFACE, chunkX + gx, chunkZ + gz), chunkZ + gz));
-                }
-            }
-        }
-        if (pb == null) return false;
-
-        BiomeDefinition definition = pb.getDefinition();
-
-        if (!pb.isZoneVariationEnabled()) {
-            Block top = resolveBlock(definition.surfaceBlockA());
-            Block filler = resolveBlock(definition.surfaceBlockB());
-            if (top != null && filler != null) {
-                replaceSurfaceUniform(world, new BlockPos(chunkX, pos.getY(), chunkZ),
-                    top.defaultBlockState(), filler.defaultBlockState());
-            }
-            return true;
-        }
-
         ZoneDecorationFeature.ensureZoneBlocksCached();
         Block tungGrass = ZoneDecorationFeature.getCachedTungGrass();
         Block tungDirt = ZoneDecorationFeature.getCachedTungDirt();
 
-        BiomeType archetype = definition.type();
         long worldSeed = ZoneStorage.getCachedWorldSeed();
         if (worldSeed == 0) worldSeed = world.getSeed();
         ZoneStorage storage = ZoneStorage.getServerInstance();
@@ -94,49 +68,81 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         // DEBUG counters: per-chunk zone=block-id placement breakdown (debug.log),
         // proving WHICH registered blocks the surface feature actually places.
         java.util.Map<String, Integer> placedCounts = new java.util.TreeMap<>();
+        int foreignColumns = 0;
+        ParameterizedBiome firstPb = null;
 
+        // PER-COLUMN biome gating. This feature runs for every chunk that
+        // contains at least one of our biomes, but border chunks also contain
+        // vanilla-biome columns. The old chunk-level lookup resolved ONE biome
+        // and replaced all 256 columns, paving our tinted grass up to 15 blocks
+        // into the neighboring vanilla biome — exactly the strip where vanilla
+        // grass would otherwise render its native blend ring toward our biome
+        // color. Each column now uses ITS OWN biome (also fixing chunks that
+        // straddle two of our biomes); vanilla columns are left untouched.
         for (int dx = 0; dx < 16; dx++) {
             for (int dz = 0; dz < 16; dz++) {
                 int blockX = chunkX + dx;
                 int blockZ = chunkZ + dz;
 
-                ZoneType effectiveZone = resolveEffectiveZone(
-                    worldSeed, blockX, blockZ, archetype, storage);
+                ParameterizedBiome colPb = lookupPB(world, new BlockPos(blockX,
+                    world.getHeight(Heightmap.Types.WORLD_SURFACE, blockX, blockZ), blockZ));
+                if (colPb == null) {
+                    foreignColumns++;
+                    continue;
+                }
+                if (firstPb == null) firstPb = colPb;
+                BiomeDefinition definition = colPb.getDefinition();
 
                 BlockState topBlock;
                 BlockState fillerBlock;
+                String countKey;
 
-                if (effectiveZone.isHybrid()) {
-                    double mixValue = ZoneResolver.sampleMixNoise(worldSeed, blockX, blockZ);
-                    if (mixValue < effectiveZone.secondaryMixRate()) {
-                        BlockState[] exotic = getBlocksForPureZone(effectiveZone.pureVariant(), tungGrass, tungDirt);
-                        topBlock = exotic[0];
-                        fillerBlock = exotic[1];
-                    } else {
-                        topBlock = getZoneGrassTop(effectiveZone, definition, tungGrass);
-                        fillerBlock = getTungOrNativeFiller(definition, tungDirt);
-                    }
+                if (!colPb.isZoneVariationEnabled()) {
+                    Block top = resolveBlock(definition.surfaceBlockA());
+                    Block filler = resolveBlock(definition.surfaceBlockB());
+                    if (top == null || filler == null) continue;
+                    topBlock = top.defaultBlockState();
+                    fillerBlock = filler.defaultBlockState();
+                    countKey = "UNIFORM";
                 } else {
-                    BlockState[] zoneBlocks = getBlocksForPureZone(effectiveZone, tungGrass, tungDirt);
-                    if (zoneBlocks[0] == tungGrass.defaultBlockState()) {
-                        topBlock = getZoneGrassTop(effectiveZone, definition, tungGrass);
-                        fillerBlock = getTungOrNativeFiller(definition, tungDirt);
+                    ZoneType effectiveZone = resolveEffectiveZone(
+                        worldSeed, blockX, blockZ, definition.type(), storage);
+
+                    if (effectiveZone.isHybrid()) {
+                        double mixValue = ZoneResolver.sampleMixNoise(worldSeed, blockX, blockZ);
+                        if (mixValue < effectiveZone.secondaryMixRate()) {
+                            BlockState[] exotic = getBlocksForPureZone(effectiveZone.pureVariant(), tungGrass, tungDirt);
+                            topBlock = exotic[0];
+                            fillerBlock = exotic[1];
+                        } else {
+                            topBlock = getZoneGrassTop(effectiveZone, definition, tungGrass);
+                            fillerBlock = getTungOrNativeFiller(definition, tungDirt);
+                        }
                     } else {
-                        topBlock = zoneBlocks[0];
-                        fillerBlock = zoneBlocks[1];
+                        BlockState[] zoneBlocks = getBlocksForPureZone(effectiveZone, tungGrass, tungDirt);
+                        if (zoneBlocks[0] == tungGrass.defaultBlockState()) {
+                            topBlock = getZoneGrassTop(effectiveZone, definition, tungGrass);
+                            fillerBlock = getTungOrNativeFiller(definition, tungDirt);
+                        } else {
+                            topBlock = zoneBlocks[0];
+                            fillerBlock = zoneBlocks[1];
+                        }
                     }
+                    countKey = effectiveZone.name();
                 }
 
                 if (replaceColumnSurface(world, blockX, blockZ, topBlock, fillerBlock)) {
                     net.minecraft.resources.ResourceLocation placedId =
                         net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(topBlock.getBlock());
-                    placedCounts.merge(effectiveZone.name() + "=" + placedId, 1, Integer::sum);
+                    placedCounts.merge(countKey + "=" + placedId, 1, Integer::sum);
                 }
             }
         }
 
-        LOGGER.debug("[zone_surface] chunk {},{} biome={} placed={}",
-            chunkX >> 4, chunkZ >> 4, pb.getRegistryKey().location(), placedCounts);
+        if (firstPb == null) return false;
+
+        LOGGER.debug("[zone_surface] chunk {},{} biome={} foreignCols={} placed={}",
+            chunkX >> 4, chunkZ >> 4, firstPb.getRegistryKey().location(), foreignColumns, placedCounts);
 
         return true;
     }
