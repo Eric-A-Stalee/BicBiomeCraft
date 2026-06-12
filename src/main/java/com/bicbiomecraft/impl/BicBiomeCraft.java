@@ -64,17 +64,24 @@ public class BicBiomeCraft {
     }
 
     /**
-     * Registers the runtime-generated data pack (36 biome JSONs + has_zone_features
-     * tag from BiomeDefinitions). Fires once per PackRepository construction —
-     * Forge's ServerPacksSource patch posts this for PackType.SERVER_DATA on every
-     * world create/load and on dedicated server start, so the served content is
-     * regenerated from the data layer each time. The pack is required + BUILT_IN,
-     * which auto-enables it with no user action (see RuntimeDataPack javadoc).
+     * Registers the runtime-generated packs. Fires once per PackRepository
+     * construction — Forge's ServerPacksSource/ClientPackSource patches post this
+     * for the matching PackType on every world create/load, dedicated server start
+     * and client resource reload, so the served content is regenerated from the
+     * data layer each time. Both packs are required + BUILT_IN, which auto-enables
+     * them with no user action (see RuntimeDataPack javadoc).
+     *  - SERVER_DATA: 36 biome JSONs + has_zone_features tag (BiomeDefinitions).
+     *  - CLIENT_RESOURCES: 8 tinted grass blockstates + item models (ZoneType);
+     *    client-only repository, never fires on the dedicated server.
      */
     private void addPackFinders(AddPackFindersEvent event) {
-        if (event.getPackType() != PackType.SERVER_DATA) return;
-        Pack pack = RuntimeDataPack.makePack();
-        event.addRepositorySource(consumer -> consumer.accept(pack));
+        if (event.getPackType() == PackType.SERVER_DATA) {
+            Pack pack = RuntimeDataPack.makePack();
+            event.addRepositorySource(consumer -> consumer.accept(pack));
+        } else if (event.getPackType() == PackType.CLIENT_RESOURCES) {
+            Pack pack = RuntimeDataPack.makeClientResourcesPack();
+            event.addRepositorySource(consumer -> consumer.accept(pack));
+        }
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
@@ -113,6 +120,10 @@ public class BicBiomeCraft {
         // Terrain noise injection into NoiseRouter finalDensity
         MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldLoad);
         MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldUnload);
+
+        // Headless worldgen verification driver — inert unless the BBC_FORCEGEN
+        // environment variable is set (see DebugWorldGenDriver javadoc).
+        MinecraftForge.EVENT_BUS.addListener(DebugWorldGenDriver::onServerStarted);
 
         // Biome injection into MultiNoiseBiomeSource handled by JS coremod
         // (biome_injection_transformer.js -> BiomeInjectionHook.injectBiomes)
