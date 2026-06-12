@@ -96,5 +96,160 @@ forge-1.20.1-47.4.20 mapped jar via javap)
 | Vanilla preset file | ships multi_noise_biome_source_parameter_list/overworld.json | SAME | zip entry list of minecraft_repo/versions/1.20.1/client-extra.jar |
 | Loot condition | `minecraft:alternative` | `minecraft:any_of` | baseline loot tables already renamed; 1.19.4 sources use `alternative` in exactly the 31 leaf tables |
 
-(Sections below — API adaptation table, build/server/census/client results,
-backwards-diff audit, verification status — filled in as the port executes.)
+## API adaptations (1.19.4 mechanism → 1.20.1 mechanism)
+
+The full compile-error list after the verbatim bulk port was 60 errors falling in
+EXACTLY four categories (no surprises beyond the predicted cliffs):
+
+| Area | 1.19.4 | 1.20.1 | Files |
+|---|---|---|---|
+| Block materials | `Properties.of(Material.X[, MaterialColor.Y])` | `Properties.of().mapColor(MapColor.Y)` (Material removed in 1.20; mirrors the baseline's existing adaptation; MapColor constants name-identical to MaterialColor — DH LOD mapping unchanged) | BicMossBlock, BicPlantBlock, CloudBlock (WOOL→mapColor SNOW per baseline), ParameterizedGrassBlock, ParameterizedHugeSaplingBlock, ParameterizedLeafBlock (LEAVES→PLANT per baseline), ParameterizedLogBlock, ParameterizedOreBlock, ParameterizedSaplingBlock |
+| Entity level access | `this.level` / `player.level` (public field) | `this.level()` / `player.level()` (field private since 1.20) | EntityEvilMob, EntityTungBoss, EntityTungMonster, EntityTungSoulEater, EntityTungTurret, ParameterizedProjectile, ZoneSyncEventHandler |
+| Creative tabs | `CreativeModeTabEvent.BuildContents` + `event.getTab() == CreativeModeTabs.X` | `BuildCreativeModeTabContentsEvent` + `event.getTabKey() == CreativeModeTabs.X` (tab constants are ResourceKeys in 1.20.1) — same tab contents incl. tinted grass in NATURAL_BLOCKS | RegistrationHandler |
+| Material on BlockState | `state.getMaterial().isSolid()` | `state.isSolid()` | ZoneDecorationFeature (3 sites) |
+
+**Confirmed NO adaptation needed (compiled + ran verbatim):** RuntimeDataPack
+(Pack/Pack.Info/AddPackFindersEvent shape-identical), TerrainNoiseInjector +
+BiomePrevalenceFilter + DebugWorldGenDriver (all SRG ids unchanged, record shapes
+identical), BiomeInjectionHook (Climate.ParameterPoint unchanged), coremod JS
+(m_187175_ unchanged; addBiomes keeps the debug-early-return + final-return shape),
+BiomeJsonGenerator (`has_precipitation` landed in 1.19.4 itself — already correct
+for 1.20.1), TintedBlockModelLoader, ClientProxy/ClientRegistrationHandler/
+ClientZoneSync (dist split), SubBiomeOverlay (CustomizeGuiOverlayEvent.DebugText
+exists on 1.20.1), ZoneSurfaceFeature, ParameterizedTreeGenerator, ModWorldGen,
+ModBiomes, ModBlocks, ModItems, BicBiomeCraft, ZoneStorage, ZoneSyncHandler.
+
+## Build result (VERIFIED in /home/eas/BicBiomeCraft-1.20.1-dev)
+
+- `compileJava`: zero errors. Full `./build-dev.sh build`: **BUILD SUCCESSFUL**.
+- Jar `bicbiomecraft-8.0.0-1.20.1.jar` verified to contain: META-INF/coremods.json,
+  META-INF/biome_injection_transformer.js, BiomeInjectionHook.class,
+  BiomePrevalenceFilter.class, RuntimeDataPack.class, TerrainNoiseInjector.class,
+  atlases/blocks.json, both biome_modifier JSONs; contains **zero** static
+  data/bicbiomecraft/worldgen/biome JSONs, **no** static has_zone_features.json,
+  **zero** assets/recipes (127 recipes under data/); pack.mcmeta pack_format 15.
+
+## Dedicated server verification (runServer, fresh world, seed 3856978937433817112)
+
+Boot 1 (fresh world creation) — `Done (8.671s)!`, **0 ERROR/FATAL lines**:
+
+```
+[BicBiomeCraft] Runtime data pack 'bicbiomecraft_runtime_data' registered: 36 biome JSONs + has_zone_features tag generated from BiomeDefinitions (data pack_format 15)
+[BicBiomeCraft] Patching OverworldBiomeBuilder.addBiomes for biome injection
+[BicBiomeCraft] Biome injection hook applied to OverworldBiomeBuilder.addBiomes
+Coremod hook: injected 36 biomes into OverworldBiomeBuilder
+[BicTerrain] Injected terrain noise into NoiseRouter finalDensity (seed=3856978937433817112, sharpness=0.15, intensity=0.6).
+[BicTerrain] Percentiles: p22=0.400 p63=1.206 | flat=25% mod=37% dram=36% | range=[0.050, 4.000] | avg Y-offset=13.8 blocks
+[prevalence] reserved rare cells active: 4.0% ... [prevalence] variant rotation active: 3 duplicate-point pairs ... [prevalence] shadow rotation active: 4 containment groups ...
+[prevalence] BiomePrevalenceFilter active: plain TUNG/ORANGE biome cells kept at 35% ...; vanilla-only fallback list has 7593 entries
+[zone_surface] chunk 1,0 biome=bicbiomecraft:tung_sforest_surface foreignCols=6 placed={TUNG=bicbiomecraft:white_grass_block=244}
+[trees] chunk 1,0 biome=bicbiome:tung_sforest target=9 attempts=9 pbMiss=1 placed=6 failed=2
+```
+
+318 `[zone_surface]` chunk lines + 656 `[trees]` lines in debug.log during spawn
+generation; spawn landed in tung_sforest exactly as on 1.19.4 with this seed; TUNG
+zones place white_grass_block (grass-identity inheritance carried). pack_format 15
+resolved from SharedConstants at runtime (quoted above) — matches the bytecode
+verification.
+
+Boot 2 (existing world + BBC_BIOMEDIAG + BBC_BIOMECENSUS): clean self-halt via the
+driver, `All dimensions are saved`, 0 errors. Boot 3 (decode of the gracefully
+saved level.dat): `Done (1.789s)!`, prevalence filter + terrain noise active again,
+no ClassCastException — registered-codec round-trip confirmed on 1.20.1.
+
+## Census (BBC_BIOMEDIAG + BBC_BIOMECENSUS, same seed and windows as 1.19.4)
+
+Diag: live parameter list has **7629 entries** (same count as 1.19.4); the 3
+expected DUPLICATE lines for the by-design rotation pairs printed; containment
+relationships unchanged.
+
+**±12.8k step 64 (160801 samples): ours = 35793 (22.3%) — and every single
+per-biome count is BYTE-IDENTICAL to the documented 1.19.4 numbers.** All 36
+biomes present with nonzero counts in the two windows combined. Spot table
+(1.19.4 documented → 1.20.1 measured):
+
+| Biome | 1.19.4 | 1.20.1 |
+|---|---|---|
+| swinter_surface | 7525 | 7525 |
+| swinter_hills_moderate | 4157 | 4157 |
+| sforest_hills + meadow_hills (rotation pair) | 2687 + 2491 | 2687 + 2491 |
+| ghills surface + hills (rotation pair) | 1535 + 1480 | 1535 + 1480 |
+| fisland island + hills_gentle (rotation pair) | 58 + 100 | 58 + 100 |
+| gswamp_hills + sall_trees_hills (shadow group) | 1572 + 164 | 1572 + 164 |
+| savanna_hills + dmountain_surface (shadow group) | 980 + 44 | 980 + 44 |
+| jungle + mega_jungle surface (shadow group) | 124 + 93 | 124 + 93 |
+| jungle_hills + mega_hills + rainforest_hills | 390 + 62 + 61 | 390 + 62 + 61 |
+
+Four rare archetypes (reserved cells):
+
+| Archetype | 1.19.4 ±12.8k/64 | 1.20.1 ±12.8k/64 | 1.19.4 ±25.6k/128 | 1.20.1 ±25.6k/128 |
+|---|---|---|---|---|
+| wland (surface+hills) | 0.70% (711+507) | 0.76% (711+507) | 1520 | 817+703 = 1520 |
+| triangle | 0.31% | 506 (0.31%) | 280 | 280 |
+| pillar | 0.09% | 137 (0.09%) | 357 | 357 |
+| death (surface+hills) | 0.04% | 54+6 (0.04%) | 202 | 175+27 = 202 |
+
+±25.6k step 128: ours = 35019 (21.8%) — also exactly the 1.19.4 value. The
+byte-identical distribution proves the vanilla 1.20.1 overworld parameter list and
+noise are tie-compatible with 1.19.4 for every one of our entries, and that the
+filter's seeded hashes behave identically.
+
+## runClient verification (foreground to main menu, console captured)
+
+- Client reached the main menu (`Sound engine started`, all atlases created,
+  Realms availability check fired); zero crash reports, zero FATAL lines.
+- `[BicBiomeCraft] Runtime resource pack 'bicbiomecraft_runtime_resources'
+  registered: 16 tinted grass blockstate/item-model JSONs generated from
+  ZoneType (resource pack_format 15)` — and the pack appears in
+  `Reloading ResourceManager: vanilla, mod_resources,
+  bicbiomecraft_runtime_resources`.
+- `[BicBiomeCraft] ModelEvent.ModifyBakingResult: generated 25 log models
+  (x3 axes), 25 leaf models, 29 sapling models -- all with tintindex=0.`
+  — exactly the 1.19.4 final counts (29 saplings = 35 minus the 6 custom-art
+  V7.0 saplings served by static JSON models).
+- `Render layers: 1 glass logs (translucent), 31 leaves (cutoutMipped), 31
+  saplings (cutout), 3 clouds (translucent), 4 plants (cutout), 2 moss
+  (cutout), 6 huge saplings (cutout), 8 tinted grass` — matches 1.19.4.
+- `Zone grass color resolver registered (native tint blend).`; block/item
+  color registration complete; 8 entity types registered.
+- **Zero** missing-model/blockstate errors for any `*_grass_block` (runtime
+  resource pack serving correctly). The remaining `Unable to load model:
+  ...#inventory` ModelBakery warnings are exactly the pre-existing
+  expected set for tinted log/leaf/sapling dynamic bakes that
+  TintedBlockModelLoader replaces in ModifyBakingResult (same on 1.19.4).
+
+## Backwards diff audit (`git diff <HEAD>..mc/1.19.4` after the port commits)
+
+52 files remain different; every hunk audited and justified:
+1. **KEEP files**: pack.mcmeta (pack_format 15 vs 13/12), 31 leaf loot tables
+   (`any_of` vs `alternative`).
+2. **API translations**: 18 impl java files — a category-filtered diff (excluding
+   level()/MapColor/creative-tab/isSolid/comment lines) leaves only the
+   `Properties.of()` line-halves of the mapColor edits. Zero unexplained hunks.
+3. **1.20.1-only archive docs**: docs/archive/AGENT_SUMMARY_forward_port_1.20.1.md
+   (moved from docs/), docs/archive/AGENT_SUMMARY_port_1.20.1.md (this file).
+
+## Verification status
+
+- **VERIFIED (dev)**: compile + full build, jar contents, dedicated server boots
+  fresh + existing world, coremod patch + injection of all 36 biomes, terrain
+  noise injection + trimodal percentiles, runtime SERVER_DATA pack (format 15),
+  BiomePrevalenceFilter all four mechanisms + level.dat codec round-trip, census
+  distribution byte-identical to 1.19.4, zone surfaces + grass identity + trees
+  on the server worldgen path, zero ERROR lines in all three boots, data layer
+  zero MC imports, backwards diff fully justified.
+- **VERIFIED (dev, client)**: see client section below.
+- **UNVERIFIED — needs production Prism testing** (dev runs CANNOT catch SRG
+  breaks because dev remaps MC to official names):
+  1. TerrainNoiseInjector reflection under production SRG names — grep the Prism
+     latest.log for `[BicTerrain] Injected terrain noise into NoiseRouter
+     finalDensity`; failure mode is `[BicTerrain] Terrain noise injection FAILED`.
+     (Dual-name fallback ships f_64318_/f_209353_/f_205752_, all re-verified in
+     the 1.20.1 tsrg — but production is the only true test.)
+  2. Coremod SRG target `m_187175_` in production — grep for `Patching
+     OverworldBiomeBuilder` + `Coremod hook: injected 36 biomes`.
+  3. BiomePrevalenceFilter's ObfuscationReflectionHelper names `m_274409_` /
+     `f_62137_` — grep for `[prevalence] BiomePrevalenceFilter active`.
+  4. In-game rendering: 8 zone grass colors, sapling V7.0 art, clouds, entity
+     textures, DH LOD colors (MapColor rename is name-only — same constants).
+  5. Structures per affinity tags; mob spawns; F3 overlay zone line.
