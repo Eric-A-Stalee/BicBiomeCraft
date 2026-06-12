@@ -42,6 +42,18 @@ public class ClientRegistrationHandler {
         System.out.println("[BicBiomeCraft] Block color registration complete.");
     }
 
+    /**
+     * Registers the per-position zone grass ColorResolver into ClientLevel's
+     * native tint cache, so the grass BlockColor handler can blend zone colors
+     * through vanilla's own Biome Blend machinery (getBlockTint). Calling
+     * getBlockTint with an unregistered resolver crashes the tint cache lookup.
+     */
+    @SubscribeEvent
+    public void registerColorResolvers(RegisterColorHandlersEvent.ColorResolvers event) {
+        event.register(ClientProxy.ZONE_GRASS_RESOLVER);
+        System.out.println("[BicBiomeCraft] Zone grass color resolver registered (native tint blend).");
+    }
+
     @SubscribeEvent
     public void registerItemColors(RegisterColorHandlersEvent.Item event) {
         ClientProxy.registerItemColors(event.getItemColors());

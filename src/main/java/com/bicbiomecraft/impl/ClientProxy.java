@@ -169,6 +169,59 @@ public class ClientProxy {
         return keyOpt.isPresent() ? ParameterizedBiome.getByKey(keyOpt.get()) : null;
     }
 
+    /** Zone at a block position: synced chunk storage first, Voronoi fallback. */
+    private static ZoneType resolveClientZone(ClientLevel level, int bx, int bz, BiomeDefinition def) {
+        ZoneStorage storage = ZoneStorage.get(level);
+        ZoneType zone = storage != null ? storage.getZone(bx >> 4, bz >> 4) : null;
+        if (zone == null) {
+            zone = ZoneResolver.getZone(ZoneStorage.getCachedWorldSeed(), bx, bz, def.type());
+        }
+        return zone;
+    }
+
+    /** Un-jittered per-position zone grass color (chromatic TUNG handled). */
+    private static int zoneGrassColorAt(ClientLevel level, BiomeDefinition def, int bx, int bz) {
+        ZoneType zone = resolveClientZone(level, bx, bz, def);
+        return zoneGrassColor(def, zone, bx, bz);
+    }
+
+    private static int zoneGrassColor(BiomeDefinition def, ZoneType zone, int bx, int bz) {
+        if (def.colorScheme() == ColorScheme.CHROMATIC && zone == ZoneType.TUNG) {
+            return new ChromaticColorProvider(0.007).getGrassColor(0L, bx, bz);
+        }
+        return ParameterizedBiome.getColorForZone(zone, def);
+    }
+
+    /**
+     * Per-position zone grass color resolver, fed into vanilla's NATIVE tint
+     * pipeline (ClientLevel tint cache + the player's Biome Blend radius
+     * averaging) via BlockAndTintGetter.getBlockTint — exactly the mechanism
+     * BiomeColors.getAverageGrassColor uses for vanilla grass. Registered in
+     * ClientRegistrationHandler via RegisterColorHandlersEvent.ColorResolvers
+     * (an unregistered resolver crashes ClientLevel's tint cache lookup).
+     *
+     * For positions in vanilla biomes it falls through to the vanilla grass
+     * color, so blending across our-biome/vanilla-biome borders also smooths
+     * natively.
+     */
+    public static final net.minecraft.world.level.ColorResolver ZONE_GRASS_RESOLVER = (biome, x, z) -> {
+        int bx = (int) Math.floor(x);
+        int bz = (int) Math.floor(z);
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null) {
+            var keyOpt = level.registryAccess()
+                .registryOrThrow(net.minecraft.core.registries.Registries.BIOME)
+                .getResourceKey(biome);
+            if (keyOpt.isPresent()) {
+                ParameterizedBiome pb = ParameterizedBiome.getByKey(keyOpt.get());
+                if (pb != null) {
+                    return zoneGrassColorAt(level, pb.getDefinition(), bx, bz);
+                }
+            }
+        }
+        return biome.getGrassColor(x, z);
+    };
+
     public static void registerBlockColors(BlockColors blockColors) {
         java.util.List<Block> tintedLogs=new java.util.ArrayList<>(),tintedLeaves=new java.util.ArrayList<>(),tintedSaplings=new java.util.ArrayList<>();
         java.util.Set<String> seen=new java.util.HashSet<>();
@@ -191,47 +244,49 @@ public class ClientProxy {
         // and returns the zone-appropriate color, overriding the static grassColorOverride.
         // worldIn (BlockAndTintGetter) cannot provide biome data reliably; use Minecraft.getInstance().level.
         //
-        // The per-zone tinted grass blocks (ParameterizedGrassBlock, placed by
-        // ZoneSurfaceFeature since 1.18.2 session 6) use the SAME handler: their
-        // baked static tint ignored the biome definition, so biomes with their own
-        // grassColor rendered the shared TUNG/hybrid variant cyan (0x99FFFF), and
-        // statically-tinted columns mismatched the handler-colored vanilla
-        // grass/plants around them ("teeny patches" of off-color grass). The static
-        // tint remains the fallback for item/no-world contexts, and Distant
-        // Horizons still reads the block's MaterialColor (unchanged).
+        // --- Tinted grass blocks: per-block REGISTERED zone color (block identity) ---
+        // USER-SPECIFIED (replaces 265eb79's wholesale zone-color substitution,
+        // which made every tinted grass block render as plain position-tinted
+        // grass): each ParameterizedGrassBlock renders EXACTLY the color it was
+        // registered with — the COLOR OF ITS ZONE (ZoneType.grassColor()), never
+        // the overarching biome definition/archetype color. 8 separate registered
+        // blocks, 8 distinct colors; DH reads the matching MaterialColor.
+        if (ModBlocks.tintedGrassBlocks != null && ModBlocks.tintedGrassBlocks.length > 0) {
+            blockColors.register(
+                (state, worldIn, pos, tintIndex) -> {
+                    if (state.getBlock() instanceof ParameterizedGrassBlock) {
+                        return ((ParameterizedGrassBlock) state.getBlock()).getTintColor();
+                    }
+                    return 0xFFFFFF;
+                },
+                ModBlocks.tintedGrassBlocks
+            );
+        }
+
+        // --- Vanilla grass/plants: zone color through the NATIVE blend pipeline ---
+        // The per-position zone color is exposed through ZONE_GRASS_RESOLVER and
+        // sampled via BlockAndTintGetter.getBlockTint — the same ClientLevel tint
+        // cache + Biome Blend radius averaging vanilla grass uses through
+        // BiomeColors.getAverageGrassColor — then brightness-jittered (1.18.2
+        // color functions preserved). Zone interiors render the flat zone color;
+        // zone boundaries smooth via vanilla's own averaging.
         net.minecraft.client.color.block.BlockColor zoneAwareGrassColor =
             (state, worldIn, pos, tintIndex) -> {
-                ParameterizedGrassBlock tinted = state.getBlock() instanceof ParameterizedGrassBlock
-                    ? (ParameterizedGrassBlock) state.getBlock() : null;
-                int staticFallback = tinted != null ? tinted.getTintColor() : 0x99FFFF;
-                if (pos == null) return staticFallback;
+                if (pos == null) return 0x99FFFF;
                 ClientLevel world = Minecraft.getInstance().level;
-                if (world == null) return staticFallback;
+                if (world == null) return 0x99FFFF;
                 Holder<Biome> holder = world.getBiome(pos);
                 ParameterizedBiome pb = lookupPB(holder);
                 if (pb == null) {
-                    if (tinted != null) return staticFallback;
                     return net.minecraft.client.renderer.BiomeColors.getAverageGrassColor(world, pos);
                 }
-                BiomeDefinition def = pb.getDefinition();
-                int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
-                ZoneStorage clientStorage = ZoneStorage.get(world);
-                ZoneType zone = (clientStorage != null) ? clientStorage.getZone(cx, cz) : null;
-                if (zone == null) {
-                    long seed = ZoneStorage.getCachedWorldSeed();
-                    zone = ZoneResolver.getZone(seed, pos.getX(), pos.getZ(), def.type());
-                }
-                if (def.colorScheme() == ColorScheme.CHROMATIC && zone == ZoneType.TUNG) {
-                    return new ChromaticColorProvider(0.007).getGrassColor(0L, pos.getX(), pos.getZ());
-                }
-                int baseColor = ParameterizedBiome.getColorForZone(zone, def);
-                return ParameterizedBiome.applyBrightnessJitter(baseColor, pos.getX(), pos.getZ());
+                net.minecraft.world.level.BlockAndTintGetter tintSource =
+                    worldIn != null ? worldIn : world;
+                int blended = tintSource.getBlockTint(pos, ZONE_GRASS_RESOLVER);
+                return ParameterizedBiome.applyBrightnessJitter(blended, pos.getX(), pos.getZ());
             };
         blockColors.register(zoneAwareGrassColor,
             Blocks.GRASS_BLOCK, Blocks.GRASS, Blocks.TALL_GRASS, Blocks.FERN, Blocks.LARGE_FERN);
-        if (ModBlocks.tintedGrassBlocks != null && ModBlocks.tintedGrassBlocks.length > 0) {
-            blockColors.register(zoneAwareGrassColor, ModBlocks.tintedGrassBlocks);
-        }
 
         // --- Zone-aware foliage color handler ---
         blockColors.register(
