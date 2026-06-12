@@ -1,7 +1,28 @@
 # Forward Port Plan: mc/1.18.2 → mc/1.19.4 → mc/1.20.1
 
-Status: READY TO EXECUTE (preflight audit done 2026-06-11)
-Tasks: #34 (→1.19.4), #35 (→1.20.1, blocked by #34)
+Status: PHASE 1 COMPLETE (2026-06-12, gate passed in production) — PHASE 2 READY
+Tasks: #34 (→1.19.4) DONE, #35 (→1.20.1) next
+
+## Phase 1 outcome (2026-06-12)
+
+mc/1.19.4 at a2da086: full port + 17 follow-up commits from production playtesting. End-to-end
+production verification passed (Prism + DH + Rubidium): coremod injection, ALL 36 biomes generating
+(14 were dead at ~0% — three loss mechanisms, see design doc Phase 7a), zone system, trees and
+vegetation, grass identity + blending, runtime data/resource packs, dedicated server, trimodal
+terrain noise (flat=22/mod=40/dram=36 measured in production). Full evidence:
+docs/archive/AGENT_SUMMARY_port_1.19.4.md. Backup remote: github.com/Eric-A-Stalee/BicBiomeCraft.
+
+**Phase 2 must-carry (new since this plan was written):**
+- BiomePrevalenceFilter + knobs (KEEP_RATIO=0.35, RESERVE_RATIO=0.04, VARIANT_SPLIT=0.5,
+  SHADOW_ROTATION/SHADOW_WEIGHTS) — re-run the census on 1.20.1; distribution must match 1.19.4
+- RuntimeDataPack: SERVER_DATA + CLIENT_RESOURCES in-memory packs — re-verify both pack_formats
+  for 1.20.1 from SharedConstants
+- BiomeJsonGenerator (pure Java) — biome JSON schema may shift on 1.20 (has_precipitation etc. —
+  verify against vanilla 1.20.1 worldgen JSON)
+- Dual-name reflection (TerrainNoiseInjector): re-verify 1.20.1 SRG ids via javap on the production
+  srg jar — DEV RUNS CANNOT CATCH SRG BREAKS; production Prism verification is mandatory
+- Dist-split client handlers (ClientRegistrationHandler, ClientZoneSync) — keep server-safe
+- Biome modifier JSONs + zone tag; DebugWorldGenDriver + BBC_BIOMEDIAG census tooling
 
 ## Ground Rules
 
