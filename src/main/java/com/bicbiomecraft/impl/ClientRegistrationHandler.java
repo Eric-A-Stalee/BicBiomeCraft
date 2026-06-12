@@ -1,0 +1,50 @@
+package com.bicbiomecraft.impl;
+
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+
+/**
+ * Client-only mod-bus event handlers, split out of RegistrationHandler.
+ *
+ * On a DEDICATED SERVER, the event bus reflects over every @SubscribeEvent
+ * method of a registered listener and classloads each event parameter type.
+ * RegisterColorHandlersEvent / EntityRenderersEvent / ModelEvent live in
+ * net.minecraftforge.client.event and do not exist on the server dist, so
+ * having them on RegistrationHandler crashed the dedicated server at
+ * CONSTRUCT (task #38). This class is only instantiated and registered when
+ * FMLEnvironment.dist.isClient() (see BicBiomeCraft constructor), so the
+ * client-only classes are never touched on the server.
+ */
+public class ClientRegistrationHandler {
+
+    /**
+     * Register custom model layer definitions (e.g. turret model).
+     * New in 1.17+: model layers must be registered explicitly.
+     */
+    @SubscribeEvent
+    public void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(ModelTurret.LAYER_LOCATION, ModelTurret::createBodyLayer);
+        System.out.println("[BicBiomeCraft] Model layer definitions registered.");
+    }
+
+    @SubscribeEvent
+    public void registerModels(ModelEvent.RegisterGeometryLoaders event) {
+        ClientProxy.registerTintedModelLoader();
+        ClientProxy.registerModels();
+        System.out.println("[BicBiomeCraft] Model registration complete via ModelEvent.");
+    }
+
+    @SubscribeEvent
+    public void registerBlockColors(RegisterColorHandlersEvent.Block event) {
+        ClientProxy.registerBlockColors(event.getBlockColors());
+        System.out.println("[BicBiomeCraft] Block color registration complete.");
+    }
+
+    @SubscribeEvent
+    public void registerItemColors(RegisterColorHandlersEvent.Item event) {
+        ClientProxy.registerItemColors(event.getItemColors());
+        System.out.println("[BicBiomeCraft] Item color registration complete.");
+    }
+}

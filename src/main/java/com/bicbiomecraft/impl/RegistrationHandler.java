@@ -5,13 +5,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraftforge.client.event.RegisterColorHandlersEvent;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.event.CreativeModeTabEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
-import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegisterEvent;
@@ -21,10 +16,13 @@ import net.minecraftforge.registries.RegisterEvent;
  *
  * Migrated from 1.18.2:
  * - RegistryEvent.Register<T> removed -> RegisterEvent
- * - ColorHandlerEvent -> RegisterColorHandlersEvent
- * - ModelRegistryEvent -> ModelEvent.RegisterGeometryLoaders (early registration)
- * - ModelBakeEvent -> ModelEvent.ModifyBakingResult (bake-time injection, in TintedBlockModelLoader)
  * - setRegistryName() removed -> RegisterEvent.register(key, name, supplier)
+ *
+ * DIST SAFETY: this class must only reference COMMON event types. Client-only
+ * events (RegisterColorHandlersEvent, EntityRenderersEvent, ModelEvent) live in
+ * ClientRegistrationHandler, which is registered only on Dist.CLIENT — the event
+ * bus classloads every @SubscribeEvent parameter type, so referencing them here
+ * crashed the dedicated server at CONSTRUCT (task #38).
  */
 public class RegistrationHandler {
 
@@ -63,40 +61,8 @@ public class RegistrationHandler {
         System.out.println("[BicBiomeCraft] Entity attributes registered via EntityAttributeCreationEvent.");
     }
 
-    /**
-     * Register custom model layer definitions (e.g. turret model).
-     * New in 1.17+: model layers must be registered explicitly.
-     */
-    @SubscribeEvent
-    public void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(ModelTurret.LAYER_LOCATION, ModelTurret::createBodyLayer);
-        System.out.println("[BicBiomeCraft] Model layer definitions registered.");
-    }
-
-    @SubscribeEvent
-    public void registerModels(ModelEvent.RegisterGeometryLoaders event) {
-        if (FMLEnvironment.dist.isClient()) {
-            ClientProxy.registerTintedModelLoader();
-            ClientProxy.registerModels();
-            System.out.println("[BicBiomeCraft] Model registration complete via ModelEvent.");
-        }
-    }
-
-    @SubscribeEvent
-    public void registerBlockColors(RegisterColorHandlersEvent.Block event) {
-        if (FMLEnvironment.dist.isClient()) {
-            ClientProxy.registerBlockColors(event.getBlockColors());
-            System.out.println("[BicBiomeCraft] Block color registration complete.");
-        }
-    }
-
-    @SubscribeEvent
-    public void registerItemColors(RegisterColorHandlersEvent.Item event) {
-        if (FMLEnvironment.dist.isClient()) {
-            ClientProxy.registerItemColors(event.getItemColors());
-            System.out.println("[BicBiomeCraft] Item color registration complete.");
-        }
-    }
+    // Client-only registrations (model layers, geometry loaders, block/item
+    // colors) live in ClientRegistrationHandler — see DIST SAFETY note above.
 
     /**
      * Populates creative mode tabs with all BicBiomeCraft items.

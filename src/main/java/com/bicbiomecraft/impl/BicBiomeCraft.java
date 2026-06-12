@@ -52,6 +52,14 @@ public class BicBiomeCraft {
 
         modBus.register(new RegistrationHandler());
 
+        // Client-only event handlers reference client-only event classes; the
+        // event bus classloads every @SubscribeEvent parameter type, so this
+        // registration must be dist-guarded or the DEDICATED SERVER crashes at
+        // CONSTRUCT (task #38).
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+            modBus.register(new ClientRegistrationHandler());
+        }
+
         RuntimeDataPack.logStartup();
     }
 
