@@ -38,14 +38,73 @@ public final class DebugWorldGenDriver {
 
     public static void onServerStarted(ServerStartedEvent event) {
         String spec = System.getenv("BBC_FORCEGEN");
-        if (spec == null || spec.isEmpty()) return;
+        String censusSpec = System.getenv("BBC_BIOMECENSUS");
+        boolean haveForcegen = spec != null && !spec.isEmpty();
+        boolean haveCensus = censusSpec != null && !censusSpec.isEmpty();
+        if (!haveForcegen && !haveCensus) return;
 
         ServerLevel level = event.getServer().overworld();
-        for (String areaSpec : spec.split(";")) {
-            generateArea(level, areaSpec.trim());
+        if (haveCensus) {
+            for (String areaSpec : censusSpec.split(";")) {
+                runCensus(level, areaSpec.trim());
+            }
+        }
+        if (haveForcegen) {
+            for (String areaSpec : spec.split(";")) {
+                generateArea(level, areaSpec.trim());
+            }
         }
         LOGGER.info("[forcegen] all areas done — stopping server");
         event.getServer().halt(false);
+    }
+
+    /**
+     * Biome-source census, gated behind BBC_BIOMECENSUS="x,z,halfExtent,step"
+     * (blocks). Samples the multi-noise biome source on a grid WITHOUT
+     * generating chunks (uncached noise-biome queries at y=64) and logs the
+     * areal share of every bicbiomecraft biome — the direct measurement for
+     * biome-prevalence tuning (USER: "reduce the prevalence of plain Tung
+     * biomes ... there's too much orange").
+     */
+    private static void runCensus(ServerLevel level, String areaSpec) {
+        int centerX = 0, centerZ = 0, half = 12800, step = 64;
+        try {
+            String[] parts = areaSpec.split(",");
+            if (parts.length >= 2) {
+                centerX = Integer.parseInt(parts[0].trim());
+                centerZ = Integer.parseInt(parts[1].trim());
+            }
+            if (parts.length >= 3) half = Integer.parseInt(parts[2].trim());
+            if (parts.length >= 4) step = Integer.parseInt(parts[3].trim());
+        } catch (NumberFormatException e) {
+            LOGGER.warn("[census] Bad BBC_BIOMECENSUS area spec '{}', using defaults", areaSpec);
+        }
+
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        int total = 0, ours = 0;
+        int qy = net.minecraft.core.QuartPos.fromBlock(64);
+        for (int x = centerX - half; x <= centerX + half; x += step) {
+            for (int z = centerZ - half; z <= centerZ + half; z += step) {
+                Holder<Biome> biome = level.getUncachedNoiseBiome(
+                    net.minecraft.core.QuartPos.fromBlock(x), qy,
+                    net.minecraft.core.QuartPos.fromBlock(z));
+                total++;
+                String id = biome.unwrapKey().map(k -> k.location().toString()).orElse("?");
+                if (id.startsWith(BicBiomeCraft.MODID + ":")) {
+                    ours++;
+                    counts.merge(id, 1, Integer::sum);
+                }
+            }
+        }
+
+        final int totalSamples = Math.max(1, total);
+        LOGGER.info("[census] center {},{} half={} step={}: samples={} ours={} ({}%)",
+            centerX, centerZ, half, step, total, ours,
+            String.format("%.1f", 100.0 * ours / totalSamples));
+        counts.entrySet().stream()
+            .sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed())
+            .forEach(e -> LOGGER.info("[census]   {} = {} ({}%)", e.getKey(), e.getValue(),
+                String.format("%.2f", 100.0 * e.getValue() / totalSamples)));
     }
 
     private static void generateArea(ServerLevel level, String areaSpec) {

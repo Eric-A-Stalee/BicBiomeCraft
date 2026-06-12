@@ -49,6 +49,13 @@ public class RegistrationHandler {
         event.register(Registries.FEATURE, helper -> {
             ZoneWorldGenHandler.registerFeatures(helper);
         });
+        // Biome source type for BiomePrevalenceFilter: saving re-serializes the
+        // LIVE chunk generator into level.dat, so the filter must be a real
+        // registered codec type (encodes as {delegate: <multi_noise>}).
+        event.register(Registries.BIOME_SOURCE, helper -> {
+            helper.register(new net.minecraft.resources.ResourceLocation(
+                BicBiomeCraft.MODID, "prevalence_filter"), BiomePrevalenceFilter.CODEC);
+        });
     }
 
     /**

@@ -121,6 +121,10 @@ public class BicBiomeCraft {
         MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldLoad);
         MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldUnload);
 
+        // Plain TUNG/ORANGE biome prevalence thinning (USER decision, playtest
+        // 2026-06-12): wraps the overworld biome source at world load.
+        MinecraftForge.EVENT_BUS.addListener(BiomePrevalenceFilter::onWorldLoad);
+
         // Headless worldgen verification driver — inert unless the BBC_FORCEGEN
         // environment variable is set (see DebugWorldGenDriver javadoc).
         MinecraftForge.EVENT_BUS.addListener(DebugWorldGenDriver::onServerStarted);

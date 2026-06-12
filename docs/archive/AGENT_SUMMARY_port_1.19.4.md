@@ -616,3 +616,73 @@ the Prism instance.
 - Known residual bleed: ZoneDecorationFeature (trees/vegetation) is still
   chunk-granular — our trees can root on vanilla columns in border chunks
   (and vanilla features on ours). Separate follow-up if it reads badly.
+
+## White saplings + biome prevalence (2026-06-12, session 8 cont.)
+
+Playtest asks: (a) "our white saplings need to be tinted a bit more hardcore
+'white'", (b) "reduce the prevalence of 'plain' Tung Biomes? by like, half
+or even 60-70%? there's too much orange".
+
+### (a) White sapling: V7.0 art instead of tinted oak sprite
+
+white_sapling had NO art — TintedBlockModelLoader generated it from the
+vanilla OAK sapling sprite tinted 0xBBCCEE. Multiplicative tint over a green
+texture can never read white. Fix: static JSON models
+(models/block+item/white_sapling.json) using the V7.0 huge_white_sapling
+texture (genuinely white art); the dynamic loader excludes white_sapling
+(34 sapling models now, was 35); `ZoneType.colorForFamily` returns pure
+0xFFFFFF for the white family so the art shows untinted (only the custom
+white trees reach that path — white_birch/spruce/acacia carry explicit
+per-definition tintColor 0xEEEEFF, unchanged). runClient: zero
+white_sapling model errors (it vanished from the expected dynamic-bake
+warning list).
+
+### (b) Biome prevalence: BiomePrevalenceFilter (new registered biome source)
+
+New census tool first: `BBC_BIOMECENSUS="x,z,half,step"` in
+DebugWorldGenDriver samples the biome source on a grid (uncached noise
+queries, no chunkgen; 160k samples in ~3s) and logs per-biome areal share.
+
+**Baseline (±12.8k blocks, y=64):** ours 30.1% of the world; tung_ghills
+(ORANGE) the single largest biome at 5.50%; plain TUNG-scheme biomes
+(savanna 3.60, jungle 1.61, base 1.21, tmountain 0.87, meadow 0.22) ≈7.5%.
+
+**Climate boxes are NOT a prevalence knob (measured):** vanilla's parameter
+list tiles the whole overworld at fitness 0, so our entries only generate by
+winning exact-fitness ties; Climate.RTree tie-breaking is a build-order
+artifact and flips all-or-nothing when a box changes shape. Narrowing
+ghills' weirdness to a 35% band collapsed it 5.50%→0.14% AND the vacated
+space went to OTHER mod biomes (white forests 15.2%→20.0%), not vanilla.
+The pre-gated DEATH/WASTELAND/GEOMETRIC archetypes sit at ~0% for the same
+reason (pre-existing, flagged). fitness = Σsquare(axisDist)+square(offset)
+(javap-verified) → positive offset loses every tie; can't blend either.
+
+**Mechanism shipped:** `BiomePrevalenceFilter`, a REGISTERED biome source
+type ("bicbiomecraft:prevalence_filter", codec encodes its delegate),
+installed by replacing ChunkGenerator.biomeSource (SRG f_62137_, via
+ObfuscationReflectionHelper) on LevelEvent.Load. getNoiseBiome delegates;
+when the winner is a plain-TUNG/ORANGE-scheme biome (ParameterizedBiome
+metadata), a seeded 1024-block-cell hash keeps it at KEEP_RATIO=35%,
+otherwise re-resolves against a vanilla-only parameter list (delegate's
+entries minus bicbiomecraft) — vacated terrain becomes TRUE vanilla.
+Registered codec matters: saving re-serializes the live generator into
+level.dat; the first unregistered version broke the shutdown save
+(ClassCastException). Verified: clean save, level.dat round-trip reboot
+decodes the filter and re-initializes.
+
+**Census after:** ghills 5.50→1.87% (-66%), savanna 3.60→1.02 (-72%),
+base→-70%, tmountain→-76%; white/green/purple biomes EXACTLY at baseline
+(no absorption); ours total 30.1→21.1%. Forcegen + runClient (world loaded,
+worldgen ran, filter active on integrated server) clean; jar deployed.
+
+### Needs in-game eyes
+
+- White saplings (world + inventory) read as white V7.0 art.
+- Noticeably less orange terrain; plain "Tung X" biomes rarer; vanilla
+  biomes filling the gaps. Existing chunks keep their stored biomes —
+  borders between old/new generation may show seams (expected).
+- KEEP_RATIO is one constant in BiomePrevalenceFilter if 35% needs tuning.
+- Flagged follow-up: DEATH/WASTELAND/GEOMETRIC (+ALL_TREES partially)
+  archetypes essentially never generate (~0% census) due to the same
+  tie-break behavior — needs its own decision (maybe filter-style boosting
+  or full-weirdness boxes + thinning).

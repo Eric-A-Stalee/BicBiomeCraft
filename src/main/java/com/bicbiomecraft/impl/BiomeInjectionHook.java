@@ -224,6 +224,15 @@ public final class BiomeInjectionHook {
                 break;
         }
 
+        // NOTE on prevalence: do NOT try to thin biomes by shrinking these
+        // climate boxes. Vanilla's parameter list tiles the whole overworld at
+        // fitness 0, so our entries only generate by winning exact-fitness
+        // TIES, and Climate.RTree tie-breaking is a build-order artifact —
+        // empirically all-or-nothing per box shape (census: a 35%-weirdness
+        // band collapsed ghills 5.50% -> 0.14%, and the pre-gated DEATH/
+        // WASTELAND/GEOMETRIC archetypes sit at ~0% for the same reason).
+        // Partial prevalence is handled post-selection by
+        // BiomePrevalenceFilter (world-load biome source wrapper).
         return new Climate.ParameterPoint(temperature, humidity, continentalness,
             erosion, surface, weirdness, offset);
     }
