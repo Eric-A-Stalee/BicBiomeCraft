@@ -295,3 +295,104 @@ reflection over RegistrationHandler's client-only @SubscribeEvent event types:
 RegisterColorHandlersEvent/EntityRenderersEvent/ModelEvent). Unrelated to the
 runtime datapack change (same crash path exists in the baseline); needs a
 client/common handler split in a follow-up.
+
+---
+
+## Playtest bug fixes (2026-06-12)
+
+Four fixes from the first 1.19.4 playtest round, verified on a headless
+dedicated server (`runServer` in the dev workspace, exit 0, clean stop).
+
+### 1. Dedicated server crash at CONSTRUCT (task #38)
+
+**Symptom:** dedicated server could not boot — `RuntimeDistCleaner: Attempted
+to load class net/minecraft/client/color/block/BlockColors for invalid dist
+DEDICATED_SERVER` (the pre-existing bug noted above).
+
+**Root cause:** the mod event bus reflects over every `@SubscribeEvent` method
+of a registered listener and classloads each event parameter type.
+`RegistrationHandler` subscribed to `RegisterColorHandlersEvent`,
+`EntityRenderersEvent`, and `ModelEvent` — client-only classes. The runtime
+`isClient()` checks inside the method bodies could never help; the crash
+happened at registration time.
+
+**Fix:** client-only handlers moved to new `ClientRegistrationHandler`,
+registered on the mod bus only when `FMLEnvironment.dist.isClient()`
+(BicBiomeCraft constructor). Commit `c0c3f23`.
+
+### 2. Dedicated server crash at COMMON_SETUP (#38 sibling)
+
+**Symptom:** with fix 1 in place the server crashed next at common_setup
+(`crash-2026-06-12_09.00.52-fml.txt`): `BootstrapMethodError: Attempted to
+load class net/minecraft/client/multiplayer/ClientLevel for invalid dist
+DEDICATED_SERVER` from `BicBiomeCraft.commonSetup` (network channel
+registration).
+
+**Root cause:** registering `ZoneSyncHandler::handle` on the network channel
+classloads `ZoneSyncHandler` on both dists, and bytecode verification of
+`handle()` loads the classes named in its stack map frames —
+`ClientLevel`/`Minecraft` were referenced directly in the lambda body.
+
+**Fix:** client-only body (ZoneStorage update + `setBlocksDirty` re-render)
+split into `ClientZoneSync`, reached only via a `DistExecutor` client branch.
+Client behavior unchanged. Commit `9d00966`.
+
+### 3. Zero trees in our biomes
+
+**Symptom:** biomes generated with no trees at all.
+
+**Root cause (two parts):** `ZoneSurfaceFeature` (LOCAL_MODIFICATIONS step)
+replaces every grassy zone column with a per-zone tinted
+`ParameterizedGrassBlock` BEFORE trees run at VEGETAL_DECORATION, and
+`ParameterizedTreeGenerator.isSoilBlock` did not accept it — so the soil check
+failed on ALL grassy zone surfaces. Its tung_grass/tung_dirt fallback lookups
+also used unnamespaced ids (`ModBlocks.get("tung_grass")`) while registry keys
+are namespaced (`bicbiome:tung_grass`) — always null, plus per-column
+missing-block warning spam.
+
+**Fix:** `isSoilBlock` accepts `ParameterizedGrassBlock` and uses the cached
+zone blocks from `ZoneDecorationFeature` (namespaced); `ModBlocks.get` warns
+once per unique missing id; DEBUG per-chunk counters
+(`attempts/pbMiss/placed/failed`) added. Commit `49694ea`.
+
+**Server-log evidence** (debug.log; spawn landed in `bicbiome:tung_sforest`,
+seed 3856978937433817112):
+
+```
+[trees] chunk 0,1 biome=bicbiome:tung_sforest target=7 attempts=7 pbMiss=1 placed=4 failed=2
+[trees] chunk 1,0 biome=bicbiome:tung_sforest target=9 attempts=9 pbMiss=1 placed=6 failed=2
+[trees] chunk 1,-5 biome=bicbiome:tung_sforest target=9 attempts=9 pbMiss=1 placed=7 failed=1
+[trees] chunk -1,4 biome=bicbiome:swinter target=6 attempts=6 pbMiss=0 placed=5 failed=1
+```
+
+Totals across spawn generation: **262 chunks, attempts=1820, pbMiss=409,
+placed=898, failed=513**. Remaining `soil rejected` lines are all leaf blocks
+(`white_birch_leaf`, `white_leaf`) — WORLD_SURFACE heightmap positions on top
+of already-placed canopies, expected. `pbMiss` = sample positions outside our
+biome (chunk borders), also expected.
+
+### 4. Wrong grass colors / tiny off-color patches
+
+**Symptom:** zone-surfaced grass rendered the shared TUNG/hybrid static cyan
+(0x99FFFF) regardless of the biome's grassColor, mismatching the zone-aware
+handler coloring adjacent vanilla grass/plants ("teeny patches").
+
+**Root cause:** `ParameterizedGrassBlock` had its own color handler returning
+the baked static tint, registered separately from the zone-aware handler used
+for vanilla grass blocks.
+
+**Fix:** tinted grass blocks now share the SAME zone-aware `BlockColor`
+handler as vanilla grass (1.18.2 color functions preserved:
+`getColorForZone` + `applyBrightnessJitter`); the static tint remains only as
+the item/no-world fallback; DH `MaterialColor` untouched. Commit `265eb79`.
+Visual confirmation needs in-game eyes (client-side rendering).
+
+### Server verification summary
+
+- `Done (12.254s)!`, graceful `stop`, gradle exit 0, no crash report from the
+  run.
+- Coremod: `[BicBiomeCraft] Biome injection hook applied to
+  OverworldBiomeBuilder.addBiomes` + `Coremod hook: injected 36 biomes`.
+- Runtime datapack served 36 biome JSONs + tag on the SERVER_DATA path
+  (previously only source-verified — now exercised for real).
+- `[BicTerrain] Injected terrain noise into NoiseRouter finalDensity`.
