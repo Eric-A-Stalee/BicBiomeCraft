@@ -40,10 +40,12 @@ public final class DebugWorldGenDriver {
         String spec = System.getenv("BBC_FORCEGEN");
         String censusSpec = System.getenv("BBC_BIOMECENSUS");
         String diagSpec = System.getenv("BBC_BIOMEDIAG");
+        String tallySpec = System.getenv("BBC_ZONETALLY");
         boolean haveForcegen = spec != null && !spec.isEmpty();
         boolean haveCensus = censusSpec != null && !censusSpec.isEmpty();
         boolean haveDiag = diagSpec != null && !diagSpec.isEmpty();
-        if (!haveForcegen && !haveCensus && !haveDiag) return;
+        boolean haveTally = tallySpec != null && !tallySpec.isEmpty();
+        if (!haveForcegen && !haveCensus && !haveDiag && !haveTally) return;
 
         ServerLevel level = event.getServer().overworld();
         if (haveDiag) {
@@ -59,8 +61,47 @@ public final class DebugWorldGenDriver {
                 generateArea(level, areaSpec.trim());
             }
         }
+        if (haveTally) {
+            runZoneTally();
+        }
         LOGGER.info("[forcegen] all areas done — stopping server");
         event.getServer().halt(false);
+    }
+
+    /**
+     * Realized sub-biome zone census, gated behind BBC_ZONETALLY=1. Dumps the
+     * authoritative in-memory ZoneStorage assignments accumulated during this
+     * boot's BBC_FORCEGEN generation: per-ZoneType chunk counts at INFO, and a
+     * per-chunk "[zonetally] chunk x,z ZONE" line at DEBUG (debug.log) for
+     * offline aggregation. Measures REALIZED zone frequencies (after
+     * neighbor-consensus dynamics), as opposed to the DECLARED weights in
+     * ZoneWeightTables. Run together with BBC_FORCEGEN — on its own the
+     * storage holds no fresh assignments and the tally is empty.
+     */
+    private static void runZoneTally() {
+        ZoneStorage storage = ZoneStorage.getServerInstance();
+        if (storage == null) {
+            LOGGER.warn("[zonetally] no ZoneStorage server instance — nothing to tally");
+            return;
+        }
+        java.util.Map<Long, com.bicbiomecraft.data.ZoneType> snap = storage.snapshotZones();
+        java.util.Map<com.bicbiomecraft.data.ZoneType, Integer> counts =
+            new java.util.EnumMap<>(com.bicbiomecraft.data.ZoneType.class);
+        for (com.bicbiomecraft.data.ZoneType z : snap.values()) {
+            counts.merge(z, 1, Integer::sum);
+        }
+        final int total = Math.max(1, snap.size());
+        LOGGER.info("[zonetally] {} chunks have zone assignments", snap.size());
+        counts.entrySet().stream()
+            .sorted(java.util.Map.Entry.<com.bicbiomecraft.data.ZoneType, Integer>comparingByValue().reversed())
+            .forEach(e -> LOGGER.info("[zonetally]   {} = {} ({}%)",
+                e.getKey().name(), e.getValue(),
+                String.format("%.2f", 100.0 * e.getValue() / total)));
+        for (java.util.Map.Entry<Long, com.bicbiomecraft.data.ZoneType> e : snap.entrySet()) {
+            LOGGER.debug("[zonetally] chunk {},{} {}",
+                ZoneStorage.chunkXOf(e.getKey()), ZoneStorage.chunkZOf(e.getKey()),
+                e.getValue().name());
+        }
     }
 
     /**

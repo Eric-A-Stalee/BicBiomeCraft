@@ -151,6 +151,17 @@ public class ZoneStorage extends SavedData {
         pendingDirty.set(true);
     }
 
+    /**
+     * Snapshot of every assigned chunk zone, for the env-gated debug tally
+     * (DebugWorldGenDriver BBC_ZONETALLY). Decode keys with chunkXOf/chunkZOf.
+     */
+    public Map<Long, ZoneType> snapshotZones() {
+        return new HashMap<>(chunkZones);
+    }
+
+    public static int chunkXOf(long key) { return keyX(key); }
+    public static int chunkZOf(long key) { return keyZ(key); }
+
     public void flushDirty() {
         if (pendingDirty.compareAndSet(true, false)) {
             setDirty();
