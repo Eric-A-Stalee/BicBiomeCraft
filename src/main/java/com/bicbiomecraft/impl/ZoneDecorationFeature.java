@@ -147,6 +147,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             treeCount = 1;
         }
 
+        int treeAttempts = 0, treePbMiss = 0, treePlaced = 0, treeFailed = 0;
         if (treeCount > 0) {
             for (int i = 0; i < treeCount; i++) {
                 int x = chunkX + random.nextInt(16);
@@ -154,8 +155,9 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
 
                 // Per-position biome check: only place tree if our biome is here
                 int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+                treeAttempts++;
                 ParameterizedBiome posPb = ZoneSurfaceFeature.lookupPB(world, new BlockPos(x, y, z));
-                if (posPb == null) continue;
+                if (posPb == null) { treePbMiss++; continue; }
 
                 // Use this position's PB for definition/archetype (handles chunk borders)
                 BiomeDefinition posDef = posPb.getDefinition();
@@ -183,13 +185,22 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
 
                 try {
                     ParameterizedTreeGenerator generator = new ParameterizedTreeGenerator(treeDef);
-                    generator.generateTree(world, random, new BlockPos(x, y, z));
+                    if (generator.generateTree(world, random, new BlockPos(x, y, z))) {
+                        treePlaced++;
+                    } else {
+                        treeFailed++;
+                    }
                 } catch (Exception e) {
+                    treeFailed++;
                     LOGGER.warn("Tree gen failed at {},{},{} def={}: {}",
                         x, y, z, treeDef.id(), e.getMessage());
                 }
             }
         }
+        // DEBUG evidence for the zero-trees bug: attempts vs placements per chunk.
+        LOGGER.debug("[trees] chunk {},{} biome={} target={} attempts={} pbMiss={} placed={} failed={}",
+            chunkX >> 4, chunkZ >> 4, definition.id(), treeCount,
+            treeAttempts, treePbMiss, treePlaced, treeFailed);
 
         // --- Vegetation generation ---
         BiomeDefinition vegDef = definition;

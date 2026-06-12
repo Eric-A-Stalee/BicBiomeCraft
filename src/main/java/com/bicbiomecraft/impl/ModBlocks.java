@@ -178,5 +178,9 @@ public class ModBlocks {
     }
 
     private static String stripNamespace(String id) { int c = id.indexOf(':'); return c >= 0 ? id.substring(c + 1) : id; }
-    public static Block get(String id) { Block b = REGISTRY.get(id); if (b == null && id != null) System.err.println("[BicBiomeCraft] WARNING: Block not found: " + id); return b; }
+    /** Warn once per unique missing id — get() is called per-column during worldgen
+     *  (ZoneSurfaceFeature filler resolution, tree soil checks) and unconditional
+     *  warnings flooded the log with hundreds of lines per chunk. */
+    private static final java.util.Set<String> MISSING_WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    public static Block get(String id) { Block b = REGISTRY.get(id); if (b == null && id != null && MISSING_WARNED.add(id)) System.err.println("[BicBiomeCraft] WARNING: Block not found: " + id); return b; }
 }
