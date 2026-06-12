@@ -110,6 +110,13 @@ public class TintedBlockModelLoader {
             handledLeafPaths.add(color + "_leaf");
         }
         for (String color : ALL_TREE_COLORS) {
+            // USER DECISION (playtest 2026-06-12): white_sapling must read as
+            // hardcore WHITE. A tint multiplied over the green vanilla oak
+            // sapling sprite can never be white, so white_sapling now uses the
+            // V7.0 white art via static JSON models
+            // (models/block+item/white_sapling.json, huge_white_sapling texture)
+            // and is excluded from dynamic oak-sprite generation here.
+            if ("white".equals(color)) continue;
             String saplingPath = color + "_sapling";
             if (!handledSaplingPaths.contains(saplingPath)) {
                 sourceTypeMap.put(saplingPath, "oak");
