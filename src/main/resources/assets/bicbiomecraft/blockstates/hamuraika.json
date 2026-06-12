@@ -1,1 +1,7 @@
-{"variants":{"":{"model":"bicbiomecraft:block/hamuraika"}}}
+{
+    "variants": {
+        "": {
+            "model": "bicbiomecraft:block/hamuraika"
+        }
+    }
+}

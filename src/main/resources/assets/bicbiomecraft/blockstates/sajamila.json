@@ -1,1 +1,7 @@
-{"variants":{"":{"model":"bicbiomecraft:block/sajamila"}}}
+{
+    "variants": {
+        "": {
+            "model": "bicbiomecraft:block/sajamila"
+        }
+    }
+}

@@ -23,13 +23,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * - Zone assignment uses neighbor consensus (pull), not flood-fill (push)
  * - Each chunk only writes its OWN entry -- never writes other chunks' entries
  * - setDirty() is deferred: sets a flag that the server tick flushes
- * - Cached singleton set during WorldEvent.Load, read from worker threads
+ * - Cached singleton set during LevelEvent.Load, read from worker threads
  *
- * 1.18.2 mappings:
+ * 1.19.4 mappings:
  * - SavedData (not WorldSavedData -- no name in constructor)
  * - computeIfAbsent(factory-from-nbt, factory-no-args, dataName)
- * - BiomeSource.getNoiseBiome() returns Holder<Biome> in 1.18.2
  * - ServerLevel.getSeed() for world seed
+ * - WorldEvent -> LevelEvent (getWorld() -> getLevel())
  */
 public class ZoneStorage extends SavedData {
 
@@ -82,7 +82,7 @@ public class ZoneStorage extends SavedData {
      * Returns the zone for a chunk, assigning via neighbor consensus if not stored.
      * Thread-safe: uses ConcurrentHashMap for all state.
      *
-     * Neighbor consensus on 1.18.2 does NOT use BiomeSource.getNoiseBiome() because
+     * Neighbor consensus on 1.18.2+ does NOT use BiomeSource.getNoiseBiome() because
      * it requires a Climate.Sampler which is not available on worker threads.
      * Instead, it searches for the nearest same-zone neighbor by stored entries only.
      */
@@ -115,7 +115,9 @@ public class ZoneStorage extends SavedData {
             if (existing != null) return existing;
             int blockX = chunkX * 16 + 8;
             int blockZ = chunkZ * 16 + 8;
-            return ZoneResolver.getZone(0L, blockX, blockZ, archetype);
+            // Temporary fallback until server zone sync arrives; cached seed keeps
+            // it consistent with the server's Voronoi seeding (0L diverged).
+            return ZoneResolver.getZone(getCachedWorldSeed(), blockX, blockZ, archetype);
         }
 
         long seed = world instanceof ServerLevel
@@ -126,7 +128,7 @@ public class ZoneStorage extends SavedData {
     /**
      * Searches outward in expanding square rings for the nearest chunk
      * that already has a zone assigned. Does NOT check biome archetype --
-     * on 1.18.2 we cannot safely call BiomeSource.getNoiseBiome() from
+     * on 1.18.2+ we cannot safely call BiomeSource.getNoiseBiome() from
      * worker threads without a Climate.Sampler.
      */
     private ZoneType findNeighborZone(int cx, int cz) {

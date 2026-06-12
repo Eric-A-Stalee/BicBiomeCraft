@@ -1,0 +1,6 @@
+{
+    "parent": "minecraft:block/cross",
+    "textures": {
+        "cross": "bicbiomecraft:block/huge_nether_sapling"
+    }
+}

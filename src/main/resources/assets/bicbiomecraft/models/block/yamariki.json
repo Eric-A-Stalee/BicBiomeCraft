@@ -1,1 +1,6 @@
-{"parent":"block/cross","textures":{"cross":"bicbiomecraft:block/yamariki"}}
+{
+    "parent": "block/cross",
+    "textures": {
+        "cross": "bicbiomecraft:block/yamariki"
+    }
+}

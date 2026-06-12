@@ -5,22 +5,25 @@ import com.bicbiomecraft.data.MaterialDefinitions;
 import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.TreeDefinitions;
 import com.bicbiomecraft.data.TreeShape;
+import com.bicbiomecraft.data.ZoneType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.BlockItem;
 import net.minecraftforge.registries.RegisterEvent;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Block registration for Forge 1.20.1.
+ * Block registration for Forge 1.19.4.
  *
  * Migrated from 1.18.2:
  * - setRegistryName() removed -> RegisterEvent.RegisterHelper.register(ResourceLocation, T)
  * - IForgeRegistry<Block> -> RegisterEvent.RegisterHelper<Block>
  * - CreativeModeTab.TAB_* removed -> creative tab items added via CreativeModeTabEvent
- * - Added: huge saplings, plants, moss, cloud blocks
  */
 public class ModBlocks {
     private static final Map<String, Block> REGISTRY = new HashMap<>();
@@ -32,6 +35,8 @@ public class ModBlocks {
     public static Block[] plantBlocks;
     public static Block[] mossBlocks;
     public static Block[] cloudBlocks;
+    public static Block[] tintedGrassBlocks;
+    public static Map<String, Block> tintedGrassMap;
 
     public static void registerAll(RegisterEvent.RegisterHelper<Block> helper) {
         registerOreBlocks(helper);
@@ -40,6 +45,7 @@ public class ModBlocks {
         registerPlantBlocks(helper);
         registerMossBlocks(helper);
         registerCloudBlocks(helper);
+        registerTintedGrassBlocks(helper);
     }
     private static void registerOreBlocks(RegisterEvent.RegisterHelper<Block> helper) {
         MaterialDefinition[] mats = MaterialDefinitions.ALL;
@@ -76,7 +82,6 @@ public class ModBlocks {
             logBlocks[idx] = log; leafBlocks[idx] = leaf; saplingBlocks[idx] = sapling; idx++;
         }
     }
-
     private static void registerHugeSaplingBlocks(RegisterEvent.RegisterHelper<Block> helper) {
         java.util.List<Block> hugeList = new java.util.ArrayList<>();
         java.util.Set<String> registered = new java.util.HashSet<>();
@@ -148,6 +153,43 @@ public class ModBlocks {
         cloudBlocks[2] = cloudPendulum;
     }
 
+    /**
+     * Zones that get tinted grass blocks. Exotic zones (NETHER, GLASS, CRYSTAL, MUSHROOM)
+     * use non-grass surfaces and are excluded. Hybrid zones share the TUNG grass block.
+     */
+    private static final ZoneType[] GRASS_ZONES = {
+        ZoneType.TUNG, ZoneType.BLUE, ZoneType.GREEN, ZoneType.ORANGE,
+        ZoneType.PURPLE, ZoneType.RED, ZoneType.YELLOW, ZoneType.WHITE
+    };
+
+    private static void registerTintedGrassBlocks(RegisterEvent.RegisterHelper<Block> helper) {
+        tintedGrassMap = new LinkedHashMap<>();
+        List<Block> grassList = new ArrayList<>();
+        for (ZoneType zone : GRASS_ZONES) {
+            String zoneName = zone.name().toLowerCase();
+            String blockName = zoneName + "_grass_block";
+            ParameterizedGrassBlock grass = new ParameterizedGrassBlock(zoneName, zone.grassColor());
+            helper.register(new ResourceLocation(BicBiomeCraft.MODID, blockName), grass);
+            REGISTRY.put("bicbiome:" + blockName, grass);
+            tintedGrassMap.put(zoneName, grass);
+            grassList.add(grass);
+            // Alias the canonical data-layer surface id to the TUNG variant.
+            // ZoneType.surfaceBlock() / BiomeDefinitions.surfaceBlockA use
+            // "bicbiome:tung_grass" (the V7.0 block id); without this alias every
+            // lookup of that id (ZoneDecorationFeature.ensureZoneBlocksCached,
+            // BicPlantBlock.mayPlaceOn, ZoneSurfaceFeature.resolveBlock) silently
+            // returned null and fell back to vanilla GRASS_BLOCK.
+            if (zone == ZoneType.TUNG) {
+                REGISTRY.put("bicbiome:tung_grass", grass);
+            }
+        }
+        tintedGrassBlocks = grassList.toArray(new Block[0]);
+    }
+
     private static String stripNamespace(String id) { int c = id.indexOf(':'); return c >= 0 ? id.substring(c + 1) : id; }
-    public static Block get(String id) { Block b = REGISTRY.get(id); if (b == null && id != null) System.err.println("[BicBiomeCraft] WARNING: Block not found: " + id); return b; }
+    /** Warn once per unique missing id — get() is called per-column during worldgen
+     *  (ZoneSurfaceFeature filler resolution, tree soil checks) and unconditional
+     *  warnings flooded the log with hundreds of lines per chunk. */
+    private static final java.util.Set<String> MISSING_WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    public static Block get(String id) { Block b = REGISTRY.get(id); if (b == null && id != null && MISSING_WARNED.add(id)) System.err.println("[BicBiomeCraft] WARNING: Block not found: " + id); return b; }
 }

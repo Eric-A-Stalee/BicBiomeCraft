@@ -28,7 +28,7 @@ public final class MaterialDefinitions {
         5,      // enchantability (tool)
         new MaterialDefinition.ArmorStats(200, 2, 3, 3, 2, 9),
         0xCC9900,  // color (golden brown)
-        new MaterialDefinition.OreGeneration(true, false, false, 0, 64, 8, 30),
+        new MaterialDefinition.OreGeneration(true, false, false, -64, 72, 5, 10),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );
@@ -46,7 +46,7 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(300, 3, 5, 4, 2, 5),
         0x33CCFF,  // color (cyan crystal)
-        new MaterialDefinition.OreGeneration(true, false, false, 0, 64, 8, 30),
+        new MaterialDefinition.OreGeneration(true, false, false, -64, 72, 5, 10),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );
@@ -64,7 +64,7 @@ public final class MaterialDefinitions {
         7,      // enchantability
         new MaterialDefinition.ArmorStats(800, 6, 10, 4, 4, 4),
         0xFF6600,  // color (fiery orange)
-        new MaterialDefinition.OreGeneration(true, false, false, 0, 64, 8, 30),
+        new MaterialDefinition.OreGeneration(true, false, false, -64, 72, 5, 10),
         SpecialEffect.FIRE,
         SpecialEffect.NONE
     );
@@ -82,7 +82,7 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(400, 3, 7, 6, 2, 5),
         0x9933FF,  // color (purple)
-        new MaterialDefinition.OreGeneration(true, false, false, 0, 64, 8, 30),
+        new MaterialDefinition.OreGeneration(true, false, false, -64, 72, 5, 10),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );
@@ -100,7 +100,7 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(700, 4, 9, 9, 4, 8),
         0x00CC66,  // color (green)
-        new MaterialDefinition.OreGeneration(true, false, true, 0, 64, 8, 30),
+        new MaterialDefinition.OreGeneration(true, false, true, -64, 72, 5, 10),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );
@@ -118,7 +118,7 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(750, 4, 9, 8, 4, 6),
         0x660000,  // color (dark red)
-        new MaterialDefinition.OreGeneration(true, false, true, 0, 64, 8, 30),
+        new MaterialDefinition.OreGeneration(true, false, true, -64, 72, 5, 10),
         SpecialEffect.WITHER,
         SpecialEffect.NONE
     );
@@ -136,7 +136,7 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(700, 6, 9, 7, 4, 6),
         0xFFCC00,  // color (gold)
-        new MaterialDefinition.OreGeneration(true, false, true, 0, 64, 8, 30),
+        new MaterialDefinition.OreGeneration(true, false, true, -64, 72, 5, 10),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );
@@ -156,7 +156,7 @@ public final class MaterialDefinitions {
         5,      // enchantability
         new MaterialDefinition.ArmorStats(1000, 4, 7, 5, 4, 7),
         0x00FFFF,  // color (cyan/tung blue)
-        new MaterialDefinition.OreGeneration(true, false, false, 0, 64, 8, 30),
+        new MaterialDefinition.OreGeneration(true, false, false, -64, 72, 5, 10),
         SpecialEffect.NONE,
         SpecialEffect.NONE
     );

@@ -10,9 +10,7 @@ package com.bicbiomecraft.data;
  * Three categories of zone:
  *
  * Cosmetic zones (TUNG through RED) share tung grass surface but have distinct
- * grass/foliage colors and may use different tree color families. The original V7.0
- * had 6 active colors (tung/nether/glass/purple/white/yellow) and 4 dead-code colors
- * (blue/green/orange/red). All 10 are represented here.
+ * grass/foliage colors and may use different tree color families.
  *
  * Exotic surface zones (NETHER, GLASS, CRYSTAL, MUSHROOM) replace the ground with
  * non-standard blocks (netherrack, glass, quartz, mycelium).
@@ -22,10 +20,7 @@ package com.bicbiomecraft.data;
  *
  * Cloud generation attempts per chunk are data-driven via the 4 cloud fields
  * (tclAttempts, ptclAttempts, ttpclAttempts, trclAttempts), matching V7.0's
- * per-biome cloud mapping.
- *
- * The zone at any position is determined by {@link ZoneResolver} using large-scale
- * smooth noise that produces ~2000-block organic blob regions.
+ * per-biome cloud mapping. See docs/CLOUD_SYSTEM_INVESTIGATION.md.
  */
 public enum ZoneType {
 
@@ -108,10 +103,13 @@ public enum ZoneType {
 
     /** TCL: wide/flat Cloud block attempts per chunk. */
     public int tclAttempts() { return tclAttempts; }
+
     /** PTCL: narrow column Pendulum Cloud attempts per chunk. */
     public int ptclAttempts() { return ptclAttempts; }
+
     /** TTPCL: wide/upward Pendulum Cloud attempts per chunk. */
     public int ttpclAttempts() { return ttpclAttempts; }
+
     /** TRCL: wide/flat/down Red Cloud attempts per chunk. */
     public int trclAttempts() { return trclAttempts; }
 
@@ -232,6 +230,19 @@ public enum ZoneType {
 
     /** Returns the characteristic color for a tree family name, for sapling tinting. */
     public static int colorForFamily(String treeId) {
+        // USER DECISION (playtest 2026-06-12, started with white): the six
+        // custom tree families' regular saplings ship genuine V7.0 art
+        // (image_part_033..038 named copies, static JSON models) — pure
+        // 0xFFFFFF so the art shows untinted (a zone-color tint would distort
+        // the original palette, e.g. white got a blue-grey cast from 0xBBCCEE).
+        // Only the custom trees reach this path; the tinted vanilla
+        // birch/spruce/acacia/oak variants carry an explicit per-definition
+        // tintColor instead and never call this with their family names.
+        if (treeId.contains("white") || treeId.contains("tung")
+                || treeId.contains("nether") || treeId.contains("glass")
+                || treeId.contains("purple") || treeId.contains("yellow")) {
+            return 0xFFFFFF;
+        }
         for (ZoneType z : values()) {
             if (treeId.contains(z.treeFamily())) return z.grassColor();
         }

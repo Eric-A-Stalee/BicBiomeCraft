@@ -643,13 +643,96 @@ public record TreeDefinition(
 - JSON model generation system
 - Working mod on 1.8.9
 
+### Phase 6b: 1.18.2 World Generation Overhaul (COMPLETE as of 2026-06-08)
+
+**Status: Implemented. Pending in-game production verification.**
+
+The 1.18.2 worldgen cliff was navigated without TerraBlender:
+
+**Biome Injection (JS Coremod)**
+- `BiomeInjectionHook.java` — static hook for all 19 archetypes with Climate.ParameterPoint assignments
+- `biome_injection_transformer.js` — JS coremod patching `OverworldBiomeBuilder.addBiomes()` at method tail
+- `coremods.json` — coremod registration
+- Approach: TerraBlender rejected (incompatible with TerraForged). Direct coremod patch works with any BiomeSource.
+
+**Terrain Noise (NoiseRouter Wrapping)**
+- `TerrainNoiseInjector.java` — wraps `NoiseRouter.finalDensity` via reflection + Unsafe
+- `BicTerrainDensityFunction` — tanh surface shaping, trimodal distribution (22% flat / 41% rolling / 36% mountainous)
+- `BicTerrainNoise.java` — updated thresholds and abs(noise) mapping
+
+**Zone System (Per-Position Decoration)**
+- `ZoneSurfaceFeature.java` — per-column surface replacement using heightmap probes
+- `ZoneDecorationFeature.java` — per-position biome check for trees; chunk-level for vegetation
+- Biome check at surface height (not hardcoded y=64) — fixes multi-threaded worldgen race
+- `ZoneWorldGenHandler.java` — BiomeLoadingEvent feature + structure injection
+
+**Tinted Grass Blocks (DH Compatibility)**
+- `ParameterizedGrassBlock.java` — extends GrassBlock with zone tint + MaterialColor
+- Surface feature places zone-specific grass block instead of vanilla `grass_block`
+- Blockstate JSONs and loot tables (silk touch → self; otherwise → dirt)
+- Motivation: Distant Horizons renders far chunks from biome data only; zone-colored grass ensures
+  DH colors match in-game appearance without requiring chunk data.
+
+**Structures**
+- 12 structure tag JSON files in `data/minecraft/tags/worldgen/biome/has_structure/`
+- `StructureAffinity.java` data enum; `StructureTagGenerator.java`
+- Structure backport also complete on 1.14.4 and 1.15.2 (addStructure call); 1.16.5 (BiomeLoadingEvent)
+
+**Fixes applied in 1.18.2**
+- Ore generation: 10 veins/chunk, size 5, Y -64 to 72 (down from original's 30/chunk bug)
+- Leaf loot tables: `any_of` → `alternative` (31 files)
+- Far-chunk decoration offset bug: removed erroneous +8 offset from all decoration positions
+- Cloud height raised to y=192–232, density reduced to 0.2–0.5 (original was sky-obscuring)
+
+**Production Testing Environment**
+- Prism Launcher (1.18.2 instance) + Distant Horizons mod
+- Verification checklist: biome injection log "injected 36 biomes", terrain noise log, F3 biome names,
+  zone surfaces, grass color, entity rendering, clouds at high altitude, structure spawning
+
+### Phase 7a: Forward Port to 1.19.4 + Biome Distribution System (COMPLETE 2026-06-12)
+
+Full diff-based port of all 1.18.2 work, verified end-to-end in production (Prism + DH + Rubidium).
+Major architecture additions beyond the port itself (full evidence: docs/archive/AGENT_SUMMARY_port_1.19.4.md):
+
+- **Runtime-generated data & resources**: biomes are datapack JSON on 1.19.3+ (code registration is dead);
+  RuntimeDataPack serves 36 biome JSONs + zone tag (SERVER_DATA, format 12) and 16 grass blockstate/model
+  JSONs (CLIENT_RESOURCES, format 13) generated in-memory from the data layer at every launch — zero drift,
+  data layer is the runtime source of truth. BiomeJsonGenerator stays pure Java (file + map modes).
+- **BiomeLoadingEvent removed in 1.19** → zone features attach via forge:add_features biome modifier JSONs
+  + #bicbiomecraft:has_zone_features tag; configured/placed feature JSONs static.
+- **Biome distribution mechanics** (the melding system, core IP): vanilla multi-noise tiles ALL of climate
+  space at fitness 0; injected biomes only exist by winning exact ties, resolved by an RTree bucketing
+  artifact. Three loss mechanisms killed 14/36 biomes: gated archetypes, duplicate points, containment
+  shadowing. Fixed by BiomePrevalenceFilter (registered biome-source filter, census-verified): reserved
+  cells (RESERVE_RATIO=0.04), partition-where-isolated / per-cell rotation-where-contested
+  (VARIANT_SPLIT=0.5), SHADOW_ROTATION gated by real climate-box containment, plain-TUNG thinning
+  (KEEP_RATIO=0.35). KEY LESSON: reshaping climate boxes rebuilds the RTree and flips unrelated ties —
+  never reshape crowded bands; adjudicate post-resolution. Census tooling: DebugWorldGenDriver +
+  BBC_BIOMEDIAG probe. ALL 36 BIOMES GENERATE (14 were dead at ~0%).
+- **Dist-split for dedicated server** (ClientRegistrationHandler, ClientZoneSync) — headless server runs
+  are now the standard worldgen verification harness.
+- **Dual-name reflection** (dev mojmap + production SRG) — production Forge ships SRG members; dev-only
+  names fail silently in production. TerrainNoiseInjector fixed; all reflection sites audited.
+- **Zone grass identity**: 8 registered variants placed per zone; TUNG zones inherit the biome's
+  ColorScheme variant (user decision: registered variant color wins over custom grassColor ints);
+  per-column surface gating preserves vanilla blend rings; V7.0 sapling art restored (6 saplings).
+- Dead-lookup bug class (unnamespaced ModBlocks.get ids) fixed across trees/vegetation/soil checks —
+  likely also present on 1.18.2 (backport task #39).
+
+Private backup remote: https://github.com/Eric-A-Stalee/BicBiomeCraft (all branches).
+
 ### Subsequent Phases
 
 Continue the pattern:
-- **1.8.9 → 1.12.2**: Incremental, document each change
-- **1.12.2 → 1.13+**: Major effort (The Flattening), likely several weeks
-- **1.13 → 1.18**: Incremental until world gen cliff
-- **1.18+**: Major world gen reimplementation
+- **1.8.9 → 1.12.2**: Incremental, document each change — DONE
+- **1.12.2 → 1.13+**: Major effort (The Flattening) — DONE
+- **1.13 → 1.18**: Incremental until world gen cliff — DONE
+- **1.18.2 → 1.19.4**: Diff-based forward port — DONE (Phase 7a above)
+- **1.19.4 → 1.20.1 (NEXT STEP)**: diff base `git diff mc/1.20.1..mc/1.19.4`. Must carry: coremod (re-verify
+  SRG name + record shapes), BiomePrevalenceFilter, runtime data/resource packs (re-verify pack_formats),
+  dual-name reflection (re-verify 1.20.1 SRG ids), biome modifiers. 1.20-specific cliffs: loot conditions
+  `alternative` → `any_of`, `BuildCreativeModeTabContentsEvent`, registry/Holder shifts. Verify in
+  production (Prism), not just dev — dev cannot catch SRG breaks.
 
 ---
 

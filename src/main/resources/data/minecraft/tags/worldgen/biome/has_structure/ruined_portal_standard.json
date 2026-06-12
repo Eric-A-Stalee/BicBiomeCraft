@@ -1,0 +1,23 @@
+{
+  "replace": false,
+  "values": [
+    "bicbiomecraft:tung_base_surface",
+    "bicbiomecraft:tung_base_hills_moderate",
+    "bicbiomecraft:tung_sforest_surface",
+    "bicbiomecraft:tung_sforest_hills_moderate",
+    "bicbiomecraft:tung_fisland_island",
+    "bicbiomecraft:tung_fisland_hills_gentle",
+    "bicbiomecraft:tung_meadow_surface",
+    "bicbiomecraft:tung_meadow_hills_moderate",
+    "bicbiomecraft:tung_savanna_surface",
+    "bicbiomecraft:tung_savanna_hills_moderate",
+    "bicbiomecraft:tung_wland_surface",
+    "bicbiomecraft:tung_wland_hills_moderate",
+    "bicbiomecraft:tung_glacier_surface",
+    "bicbiomecraft:tung_glacier_hills_moderate",
+    "bicbiomecraft:sall_trees_surface",
+    "bicbiomecraft:sall_trees_hills_jungle",
+    "bicbiomecraft:swinter_surface",
+    "bicbiomecraft:swinter_hills_moderate"
+  ]
+}

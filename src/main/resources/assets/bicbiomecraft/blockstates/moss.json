@@ -1,1 +1,7 @@
-{"variants":{"":{"model":"bicbiomecraft:block/moss"}}}
+{
+    "variants": {
+        "": {
+            "model": "bicbiomecraft:block/moss"
+        }
+    }
+}

@@ -23,8 +23,7 @@ import net.minecraft.world.level.LevelReader;
  * - aiStep(), noActionTime, setPathfindingMalus(), getWalkTargetValue(),
  *   getMaxLocalRawBrightness() all unchanged from 1.18.2
  * - BlockPathTypes unchanged
- * - Entity.level() accessor (not .level field)
- * - getBrightness() returns light level at entity position
+ * - this.level (method call in 1.20+)
  */
 public abstract class EntityEvilMob extends Monster {
 
@@ -36,7 +35,7 @@ public abstract class EntityEvilMob extends Monster {
     @Override
     public void aiStep() {
         // V7.0 EntityEvilMob.c(): accelerate despawn counter in bright areas
-        float brightness = this.level().getMaxLocalRawBrightness(this.blockPosition()) / 15.0F;
+        float brightness = this.level.getMaxLocalRawBrightness(this.blockPosition()) / 15.0F;
         if (brightness > 0.5F) {
             this.noActionTime += 2;
         }

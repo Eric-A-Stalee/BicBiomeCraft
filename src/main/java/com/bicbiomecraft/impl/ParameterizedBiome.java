@@ -5,134 +5,90 @@ import com.bicbiomecraft.data.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeSpecialEffects;
-import net.minecraft.world.level.biome.BiomeGenerationSettings;
-import net.minecraft.world.level.biome.MobSpawnSettings;
 
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Parameterized biome for Forge 1.20.1.
+ * Parameterized biome METADATA for Forge 1.19.4.
  *
- * Migrated from 1.18.2:
- * - Registry.BIOME_REGISTRY -> Registries.BIOME
- * - setRegistryName() removed -> registration handled by RegisterEvent in ModBiomes
- * - Biome.BiomeCategory removed -> biome categorization is now tag-based
- * - Biome.Precipitation: SNOW/RAIN/NONE still exist but BiomeBuilder.precipitation()
- *   changed: hasPrecipitation(boolean) replaces precipitation(Precipitation)
- * - BiomeGenerationSettings.Builder now takes PlainBiomeGenerationSettings.InLookup
- * - Entity spawns wired from BiomeDefinition spawn lists
+ * Migrated from 1.18.2 — this class no longer constructs a Biome object:
+ * - 1.19.3+ biomes are per-world datapack registry entries loaded from JSON
+ *   (data/bicbiomecraft/worldgen/biome/*.json, emitted by BiomeJsonGenerator with
+ *   the exact values 1.18.2's buildBiome() used: water 4159204 / waterFog 329011 /
+ *   fog 12638463, temperature-derived sky color, grassColorOverride + 0.90-scaled
+ *   foliage, definition spawn lists).
+ * - Object-identity lookups (getByBiome) can never match JSON-loaded biome
+ *   instances, so all lookups are key-based (getByKey via Holder.unwrapKey()).
+ * - Biome.BiomeCategory was removed in 1.19 -> categorization is tag-based.
+ *
+ * Everything zone-related (color resolution, jitter, zone lookup) is unchanged.
  */
 public class ParameterizedBiome {
     private final BiomeDefinition definition;
     private final TerrainProfile profile;
-    private final Biome biome;
     private final ResourceKey<Biome> registryKey;
     private final boolean zoneVariationEnabled;
     private static final ChromaticColorProvider CHROMATIC_PROVIDER = new ChromaticColorProvider(0.007);
     private static final Map<ResourceKey<Biome>, ParameterizedBiome> METADATA = new HashMap<>();
-    private static final Map<Biome, ParameterizedBiome> BIOME_METADATA = new HashMap<>();
 
     public ParameterizedBiome(int biomeId, BiomeDefinition definition, TerrainProfile profile) {
         this.definition = definition; this.profile = profile;
         this.zoneVariationEnabled = shouldEnableZoneVariation(definition);
         String regName = definition.id().replace("bicbiome:","")+"_"+profile.id();
         this.registryKey = ResourceKey.create(Registries.BIOME, new ResourceLocation(BicBiomeCraft.MODID, regName));
-        this.biome = buildBiome(definition, profile);
-        METADATA.put(registryKey, this); BIOME_METADATA.put(biome, this);
-    }
-
-    private static Biome buildBiome(BiomeDefinition definition, TerrainProfile profile) {
-        boolean hasPrecipitation = !(definition.disableRain() && !definition.enableSnow() && definition.temperature() >= 0.15F);
-        int grassColor = definition.grassColor() != -1 ? definition.grassColor() : 0x99FFFF;
-        BiomeSpecialEffects.Builder ambience = new BiomeSpecialEffects.Builder()
-            .waterColor(4159204).waterFogColor(329011).fogColor(12638463)
-            .skyColor(getSkyColor(definition.temperature()))
-            .grassColorOverride(grassColor).foliageColorOverride(scaleColor(grassColor, 0.90));
-        MobSpawnSettings.Builder spawns = new MobSpawnSettings.Builder();
-        addSpawns(spawns, definition);
-        BiomeGenerationSettings.PlainBuilder generation = new BiomeGenerationSettings.PlainBuilder();
-        return new Biome.BiomeBuilder()
-            .hasPrecipitation(hasPrecipitation)
-            .temperature(definition.temperature())
-            .downfall(definition.rainfall())
-            .specialEffects(ambience.build())
-            .mobSpawnSettings(spawns.build())
-            .generationSettings(generation.build())
-            .build();
-    }
-    /**
-     * Adds mob spawns from BiomeDefinition to the MobSpawnSettings builder.
-     * Maps entity IDs from the data layer to registered EntityType instances.
-     */
-    private static void addSpawns(MobSpawnSettings.Builder spawns, BiomeDefinition definition) {
-        if (definition.monsterSpawns() != null) {
-            for (BiomeDefinition.SpawnEntry entry : definition.monsterSpawns()) {
-                net.minecraft.world.entity.EntityType<?> type = resolveEntityType(entry.entityId());
-                if (type != null) {
-                    spawns.addSpawn(net.minecraft.world.entity.MobCategory.MONSTER,
-                        new MobSpawnSettings.SpawnerData(type, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
-                }
-            }
-        }
-        if (definition.creatureSpawns() != null) {
-            for (BiomeDefinition.SpawnEntry entry : definition.creatureSpawns()) {
-                net.minecraft.world.entity.EntityType<?> type = resolveEntityType(entry.entityId());
-                if (type != null) {
-                    spawns.addSpawn(net.minecraft.world.entity.MobCategory.CREATURE,
-                        new MobSpawnSettings.SpawnerData(type, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
-                }
-            }
-        }
-        if (definition.waterCreatureSpawns() != null) {
-            for (BiomeDefinition.SpawnEntry entry : definition.waterCreatureSpawns()) {
-                net.minecraft.world.entity.EntityType<?> type = resolveEntityType(entry.entityId());
-                if (type != null) {
-                    spawns.addSpawn(net.minecraft.world.entity.MobCategory.WATER_CREATURE,
-                        new MobSpawnSettings.SpawnerData(type, entry.weight(), entry.minGroupSize(), entry.maxGroupSize()));
-                }
-            }
-        }
-    }
-
-    /**
-     * Maps data-layer entity IDs to registered EntityType instances.
-     * Handles both mod entities (bicbiome:*) and vanilla entities (minecraft:*).
-     */
-    private static net.minecraft.world.entity.EntityType<?> resolveEntityType(String entityId) {
-        if (entityId == null) return null;
-        // Mod entities
-        if ("bicbiome:tung_monster".equals(entityId)) return ModEntities.TUNG_MONSTER;
-        if ("bicbiome:tung_soul_eater".equals(entityId)) return ModEntities.TUNG_SOUL_EATER;
-        if ("bicbiome:tung_boss".equals(entityId)) return ModEntities.TUNG_BOSS;
-        if ("bicbiome:wonderer".equals(entityId)) return ModEntities.WONDERER;
-        if ("bicbiome:ninja".equals(entityId)) return ModEntities.NINJA;
-        // Vanilla entities
-        if ("minecraft:zombie_pigman".equals(entityId)) return net.minecraft.world.entity.EntityType.ZOMBIFIED_PIGLIN;
-        if ("minecraft:ghast".equals(entityId)) return net.minecraft.world.entity.EntityType.GHAST;
-        if ("minecraft:magma_cube".equals(entityId)) return net.minecraft.world.entity.EntityType.MAGMA_CUBE;
-        // Unknown entity
-        System.err.println("[BicBiomeCraft] WARNING: Unknown entity ID for biome spawn: " + entityId);
-        return null;
-    }
-
-    private static int getSkyColor(float temperature) {
-        float t = temperature / 3.0F; t = Math.max(-1.0F, Math.min(1.0F, t));
-        return Mth.hsvToRgb(0.62222224F - t * 0.05F, 0.5F + t * 0.1F, 1.0F);
+        METADATA.put(registryKey, this);
     }
 
     public static int getColorForZone(ZoneType zone, BiomeDefinition def) {
         if (zone == ZoneType.TUNG) {
+            // USER DECISION (playtest 2026-06-12): when the TUNG zone inherits a
+            // real scheme variant (the placed block is e.g. white_grass_block),
+            // the identity color is that variant's REGISTERED block color — the
+            // definition's custom grassColor int does NOT override it ("we'll
+            // pass on the blue tinted grass in a white zone"). Ground and plants
+            // both use this color, so they keep matching. Deliberate deviation
+            // from the extracted 1.18.2 3-tier order for scheme-variant biomes.
+            ZoneType variant = getTungGrassZone(def);
+            if (variant != ZoneType.TUNG) return variant.grassColor();
+            // Tung-variant biomes (TUNG/NETHER/GLASS/DEAD/CHROMATIC schemes):
+            // original 1.18.2 3-tier fallback unchanged — custom grassColor
+            // (e.g. tung_meadow's green) -> scheme baseColor -> tung cyan.
             if (def.grassColor()!=-1) return def.grassColor();
             ColorScheme scheme = def.colorScheme();
             if (scheme!=null&&!scheme.isDynamic()&&scheme.baseColor()!=-1) return scheme.baseColor();
         }
         return zone.grassColor();
+    }
+
+    /**
+     * TUNG zones inherit the biome's color identity (same principle as
+     * ZoneDecorationFeature's getDefinitionTreeFamily for TUNG-zone trees):
+     * maps the definition's ColorScheme to the matching registered grass zone,
+     * so TUNG-zone surfaces in a scheme-colored biome place that scheme's
+     * grass block instead of cyan tung grass. Schemes with no grass variant
+     * (TUNG, NETHER, GLASS, DEAD, CHROMATIC) keep TUNG.
+     */
+    public static ZoneType getTungGrassZone(BiomeDefinition def) {
+        ColorScheme scheme = def.colorScheme();
+        if (scheme == null) return ZoneType.TUNG;
+        switch (scheme) {
+            case PURPLE: return ZoneType.PURPLE;
+            case BLUE:   return ZoneType.BLUE;
+            case GREEN:  return ZoneType.GREEN;
+            case ORANGE: return ZoneType.ORANGE;
+            case RED:    return ZoneType.RED;
+            case YELLOW: return ZoneType.YELLOW;
+            case WHITE:  return ZoneType.WHITE;
+            default:     return ZoneType.TUNG;
+        }
+    }
+
+    /** Registered-block map key for {@link #getTungGrassZone}. */
+    public static String getTungGrassVariant(BiomeDefinition def) {
+        return getTungGrassZone(def).name().toLowerCase();
     }
     public static int applyBrightnessJitter(int color, int x, int z) {
         long hash=((long)x*6364136223846793005L)^((long)z*1442695040888963407L);
@@ -160,8 +116,6 @@ public class ParameterizedBiome {
     public BiomeDefinition getDefinition() { return definition; }
     public TerrainProfile getProfile() { return profile; }
     public boolean isZoneVariationEnabled() { return zoneVariationEnabled; }
-    public Biome getBiome() { return biome; }
     public ResourceKey<Biome> getRegistryKey() { return registryKey; }
     public static ParameterizedBiome getByKey(ResourceKey<Biome> key) { return METADATA.get(key); }
-    public static ParameterizedBiome getByBiome(Biome biome) { return BIOME_METADATA.get(biome); }
 }

@@ -26,6 +26,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
 
 public class EntityTungBoss extends Monster {
     public static EntityType<EntityTungBoss> TYPE;
@@ -47,7 +48,7 @@ public class EntityTungBoss extends Monster {
     }
     @Override public void aiStep() {
         super.aiStep(); this.bossInfo.setProgress(this.getHealth() / this.getMaxHealth());
-        if (this.level().isClientSide) return;
+        if (this.level.isClientSide) return;
         if (--waypointChangeTicks <= 0) { waypointChangeTicks = 20 + this.random.nextInt(10);
             targetX = this.getX() + (this.random.nextFloat()*2F-1F)*16F; targetY = this.getY() + (this.random.nextFloat()*2F-1F)*16F;
             targetZ = this.getZ() + (this.random.nextFloat()*2F-1F)*16F; targetY = Math.max(32.0D, Math.min(targetY, 200.0D)); }
@@ -56,7 +57,7 @@ public class EntityTungBoss extends Monster {
         if (dist > 1.0D) this.setDeltaMovement(this.getDeltaMovement().add((dx/dist)*0.1D,(dy/dist)*0.1D,(dz/dist)*0.1D));
         this.setDeltaMovement(this.getDeltaMovement().scale(0.8D));
         LivingEntity target = this.getTarget();
-        if (target == null) target = this.level().getNearestPlayer(this.getX(), this.getY(), this.getZ(), 64.0D, true);
+        if (target == null) target = this.level.getNearestPlayer(this.getX(), this.getY(), this.getZ(), 64.0D, true);
         if (attackCooldown > 0) { attackCooldown--; setChargeState(false); return; }
         if (target != null && this.distanceToSqr(target) <= 64.0D*64.0D) { attackTimer++;
             if (attackTimer >= 10) setChargeState(true);
@@ -67,9 +68,9 @@ public class EntityTungBoss extends Monster {
     private void fireAtTarget(LivingEntity target) {
         double dx=target.getX()-this.getX(),dy=target.getBoundingBox().minY+(target.getBbHeight()/2.0F)-(this.getY()+(this.getBbHeight()/2.0F)),dz=target.getZ()-this.getZ();
         double speed = Math.sqrt(dx*dx+dy*dy+dz*dz);
-        EntityTungFireball fireball = new EntityTungFireball(this.level(), this, dx/speed, dy/speed, dz/speed);
+        EntityTungFireball fireball = new EntityTungFireball(this.level, this, dx/speed, dy/speed, dz/speed);
         fireball.setPos(this.getX()+(dx/speed), this.getY()+(this.getBbHeight()/2.0F)+1.0D, this.getZ()+(dz/speed));
-        this.level().addFreshEntity(fireball);
+        this.level.addFreshEntity(fireball);
         this.playSound(SoundEvents.GHAST_SHOOT, 10.0F, this.random.nextFloat()*0.2F+0.85F);
     }
     private void setChargeState(boolean c) { this.entityData.set(DW_CHARGE, (byte)(c?1:0)); }

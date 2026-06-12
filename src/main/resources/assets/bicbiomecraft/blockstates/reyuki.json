@@ -1,1 +1,7 @@
-{"variants":{"":{"model":"bicbiomecraft:block/reyuki"}}}
+{
+    "variants": {
+        "": {
+            "model": "bicbiomecraft:block/reyuki"
+        }
+    }
+}

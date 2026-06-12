@@ -4,18 +4,34 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.Material;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.MapColor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraft.util.RandomSource;
 
+/**
+ * Moss block -- shade-seeking decorative block that breaks in bright light.
+ *
+ * Two variants exist (Moss and Moss2) with different bounding boxes:
+ * - Moss:  wide in Z direction
+ * - Moss2: wide in X direction
+ *
+ * Key behaviors from V7.0 BlockMoss/BlockMoss2:
+ * - Places only on vanilla grass, dirt, farmland (NOT mod colored grass)
+ * - Random tick checks block light level > 11 -> removes self (shade-seeking)
+ *
+ * Original reference: BlockMoss.java, BlockMoss2.java (tungmod2.common)
+ *
+ * 1.19.4: Material still exists -> Properties.of(Material.PLANT).
+ * randomTick() uses RandomSource instead of java.util.Random (1.19+ change).
+ */
 public class BicMossBlock extends Block {
 
     private static final VoxelShape SHAPE_MOSS1 = Block.box(
@@ -27,8 +43,7 @@ public class BicMossBlock extends Block {
     private final boolean isVariant2;
 
     public BicMossBlock(boolean isVariant2) {
-        super(BlockBehaviour.Properties.of()
-            .mapColor(MapColor.PLANT)
+        super(BlockBehaviour.Properties.of(Material.PLANT)
             .noCollission()
             .strength(0.0F)
             .sound(SoundType.GRASS)

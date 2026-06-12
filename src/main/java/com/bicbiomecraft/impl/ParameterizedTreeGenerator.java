@@ -14,6 +14,8 @@ import net.minecraft.tags.BlockTags;
 import java.util.Random;
 
 public class ParameterizedTreeGenerator {
+    private static final org.apache.logging.log4j.Logger LOGGER =
+        org.apache.logging.log4j.LogManager.getLogger("BicBiomeCraft");
     private final TreeDefinition definition;
     public ParameterizedTreeGenerator(TreeDefinition definition) { this.definition = definition; }
 
@@ -187,9 +189,22 @@ public class ParameterizedTreeGenerator {
     private static boolean isSoilBlock(LevelAccessor world, BlockPos pos) {
         Block soil = world.getBlockState(pos).getBlock();
         if (soil instanceof CloudBlock) return false;
+        // ZoneSurfaceFeature (LOCAL_MODIFICATIONS, runs before trees at
+        // VEGETAL_DECORATION) replaces every grassy zone column with a per-zone
+        // tinted ParameterizedGrassBlock. Not accepting it here meant the soil
+        // check failed for ALL grassy zone surfaces -> zero trees in our biomes.
+        if (soil instanceof ParameterizedGrassBlock) return true;
         if (soil == Blocks.GRASS_BLOCK || soil == Blocks.DIRT || soil == Blocks.NETHERRACK || soil == Blocks.SOUL_SAND || soil == Blocks.MYCELIUM || soil == Blocks.QUARTZ_BLOCK || soil == Blocks.GLASS) return true;
+        // Use the cached zone blocks: the old ModBlocks.get("tung_grass") lookup
+        // used an unnamespaced id (registry keys are "bicbiome:tung_grass") so it
+        // always returned null (and spammed missing-block warnings).
+        Block tungGrass = ZoneDecorationFeature.getCachedTungGrass();
+        Block tungDirt = ZoneDecorationFeature.getCachedTungDirt();
+        if (soil == tungGrass || soil == tungDirt) return true;
         if (soil == Blocks.SAND || soil == Blocks.SANDSTONE) return true;
-        return soil.canSustainPlant(world.getBlockState(pos), world, pos, Direction.UP, (net.minecraftforge.common.IPlantable) Blocks.OAK_SAPLING);
+        boolean ok = soil.canSustainPlant(world.getBlockState(pos), world, pos, Direction.UP, (net.minecraftforge.common.IPlantable) Blocks.OAK_SAPLING);
+        if (!ok) LOGGER.debug("[trees] soil rejected at {}: {}", pos, soil);
+        return ok;
     }
     private void setLeafIfClear(LevelAccessor world, BlockPos pos, Block leaf) {
         BlockState existing = world.getBlockState(pos);

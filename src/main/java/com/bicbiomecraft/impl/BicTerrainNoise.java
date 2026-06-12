@@ -38,30 +38,42 @@ public final class BicTerrainNoise {
      * 7 terrain tiers matching V7.0's terrain layer system.
      * Noise thresholds map the [-1, 1] noise range to these tiers.
      *
-     * Distribution (before intensity scaling):
-     *   [-1.00, -0.40)  -> SURFACE   (flat plains, ~30%)
-     *   [-0.40, -0.10)  -> SHALLOW   (barely perceptible, ~15%)
-     *   [-0.10,  0.15)  -> GENTLE    (gentle rolling, ~13%)
-     *   [ 0.15,  0.35)  -> ROLLING   (moderate hills, ~10%)
-     *   [ 0.35,  0.55)  -> HILLS     (significant, ~10%)
-     *   [ 0.55,  0.75)  -> DRAMATIC  (steep slopes, ~10%)
-     *   [ 0.75,  1.00]  -> PEAKS     (mountain peaks, ~12%)
+     * Trimodal distribution targets (before intensity scaling):
+     *   ~22% flat    (SURFACE+SHALLOW)
+     *   ~41% moderate (GENTLE+ROLLING+HILLS)
+     *   ~36% dramatic (DRAMATIC+PEAKS)
+     *
+     * The trimodal shaping (pow(0.7)+pow(0.4) blend ×1.3) pushes values AWAY
+     * from zero, creating a PDF with clusters at ±0.35 and tails at ±0.7+.
+     * Using abs(noise), the distribution has:
+     *   Peak 1 (flat):     near 0.0 (the trimodal dip — low probability)
+     *   Peak 2 (moderate): near 0.4 (the main cluster — high probability)
+     *   Peak 3 (dramatic): near 0.8 (the fat tail — moderate probability)
+     *
+     * Thresholds place tier boundaries in the VALLEYS between peaks:
+     *   abs [0.00, 0.12)  -> SURFACE   (~12% — peak 1: the zero-dip)
+     *   abs [0.12, 0.22)  -> SHALLOW   (~10% — valley rising toward peak 2)
+     *   abs [0.22, 0.36)  -> GENTLE    (~14% — ascending slope of peak 2)
+     *   abs [0.36, 0.50)  -> ROLLING   (~14% — peak 2 center)
+     *   abs [0.50, 0.62)  -> HILLS     (~13% — descending slope of peak 2)
+     *   abs [0.62, 0.78)  -> DRAMATIC  (~16% — peak 3 ascending)
+     *   abs [0.78, 1.00]  -> PEAKS     (~21% — peak 3 fat tail)
      */
-    private static final float[] THRESHOLDS = { -0.4f, -0.1f, 0.15f, 0.35f, 0.55f, 0.75f };
+    private static final float[] THRESHOLDS = { 0.12f, 0.22f, 0.36f, 0.50f, 0.62f, 0.78f };
 
     private static final float[] BASE_HEIGHTS = {
-        0.1f,   // SURFACE
-        0.1f,   // SHALLOW
-        0.15f,  // GENTLE
-        0.3f,   // ROLLING
-        0.6f,   // HILLS
-        1.5f,   // DRAMATIC
-        4.0f,   // PEAKS — M-tier drama, gated by rarity + archetype intensity
+        0.05f,  // SURFACE — truly flat
+        0.2f,   // SHALLOW — slight undulation, distinct from SURFACE
+        0.4f,   // GENTLE
+        0.7f,   // ROLLING
+        1.2f,   // HILLS
+        2.5f,   // DRAMATIC
+        4.0f,   // PEAKS
     };
 
     private static final float[] HEIGHT_VARIATIONS = {
-        0.2f,   // SURFACE
-        0.4f,   // SHALLOW
+        0.1f,   // SURFACE
+        0.3f,   // SHALLOW
         0.6f,   // GENTLE
         1.0f,   // ROLLING
         1.5f,   // HILLS
@@ -84,11 +96,9 @@ public final class BicTerrainNoise {
 
     public static void getTerrainValues(long worldSeed, int blockX, int blockZ, float[] out, float intensity) {
         float noise = sampleTerrainNoise(worldSeed, blockX, blockZ);
-        // if (noiseDebugCount++ % 50000 == 0) {
-        //     System.out.println("[BIC-NOISE] raw=" + noise + " seed=" + worldSeed + " pos=" + blockX + "," + blockZ);
-        // }
-        out[0] = interpolateProfile(noise, BASE_HEIGHTS) * intensity;
-        out[1] = interpolateProfile(noise, HEIGHT_VARIATIONS) * intensity;
+        float absNoise = Math.abs(noise);
+        out[0] = interpolateProfile(absNoise, BASE_HEIGHTS) * intensity;
+        out[1] = interpolateProfile(absNoise, HEIGHT_VARIATIONS) * intensity;
     }
 
     /**
@@ -101,12 +111,12 @@ public final class BicTerrainNoise {
 
     public static float getRootHeight(long worldSeed, int blockX, int blockZ) {
         float noise = sampleTerrainNoise(worldSeed, blockX, blockZ);
-        return interpolateProfile(noise, BASE_HEIGHTS);
+        return interpolateProfile(Math.abs(noise), BASE_HEIGHTS);
     }
 
     public static float getHeightVariation(long worldSeed, int blockX, int blockZ) {
         float noise = sampleTerrainNoise(worldSeed, blockX, blockZ);
-        return interpolateProfile(noise, HEIGHT_VARIATIONS);
+        return interpolateProfile(Math.abs(noise), HEIGHT_VARIATIONS);
     }
 
     /**
@@ -129,6 +139,7 @@ public final class BicTerrainNoise {
 
         // Trimodal shaping: three terrain clusters (flat / moderate / dramatic)
         // with fatter tails reaching extreme peaks.
+        // Blend of pow(0.7) (keeps moderate middle) and pow(0.4) (pushes to extremes).
         double abs = Math.abs(combined);
         double sign = combined >= 0 ? 1.0 : -1.0;
         double moderate = Math.pow(abs, 0.7);

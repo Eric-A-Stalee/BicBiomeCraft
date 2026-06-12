@@ -1,42 +1,31 @@
 package com.bicbiomecraft.impl;
 
-import com.bicbiomecraft.data.ZoneType;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
 /**
- * Client-side handler for zone sync packets.
- * Migrated to 1.18.2:
- * - ClientWorld -> ClientLevel
- * - setBlocksDirty height: 0-255 -> -64 to 319
- * - NetworkEvent: net.minecraftforge.fml.network -> net.minecraftforge.network
+ * Handler for zone sync packets (registered on the network channel during
+ * FMLCommonSetupEvent, so this class is classloaded on BOTH dists).
+ *
+ * DIST SAFETY (task #38 sibling): this class must not reference client-only
+ * types — bytecode verification of handle() loads the classes named in its
+ * stack map frames, which crashed the dedicated server at COMMON_SETUP when
+ * the body used ClientLevel/Minecraft directly. The client-only work
+ * (ZoneStorage update + chunk re-render) lives in ClientZoneSync, reached only
+ * through the DistExecutor client branch.
  */
 public class ZoneSyncHandler {
 
     public static void handle(ZoneSyncMessage msg, Supplier<NetworkEvent.Context> ctx) {
-        final ZoneType[] values = ZoneType.values();
-        if (msg.zoneOrdinal < 0 || msg.zoneOrdinal >= values.length) {
-            ctx.get().setPacketHandled(true);
-            return;
-        }
-        ctx.get().enqueueWork(() -> {
-            ClientLevel world = Minecraft.getInstance().level;
-            if (world != null) {
-                ZoneType zone = values[msg.zoneOrdinal];
-                ZoneStorage storage = ZoneStorage.get(world);
-                ZoneType prev = storage.getZone(msg.chunkX, msg.chunkZ);
-                storage.setZone(msg.chunkX, msg.chunkZ, zone);
-                if (prev != zone) {
-                    int bx = msg.chunkX * 16;
-                    int bz = msg.chunkZ * 16;
-                    Minecraft.getInstance().levelRenderer.setBlocksDirty(
-                        bx, -64, bz, bx + 15, 319, bz + 15);
-                }
-            }
-        });
+        final int chunkX = msg.chunkX;
+        final int chunkZ = msg.chunkZ;
+        final int zoneOrdinal = msg.zoneOrdinal;
+        ctx.get().enqueueWork(() ->
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientZoneSync.apply(chunkX, chunkZ, zoneOrdinal)));
         ctx.get().setPacketHandled(true);
     }
 }

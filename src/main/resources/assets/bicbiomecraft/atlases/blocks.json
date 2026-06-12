@@ -1,0 +1,10 @@
+{
+  "sources": [
+    {"type": "single", "resource": "bicbiomecraft:block/huge_tung_sapling"},
+    {"type": "single", "resource": "bicbiomecraft:block/huge_nether_sapling"},
+    {"type": "single", "resource": "bicbiomecraft:block/huge_glass_sapling"},
+    {"type": "single", "resource": "bicbiomecraft:block/huge_purple_sapling"},
+    {"type": "single", "resource": "bicbiomecraft:block/huge_white_sapling"},
+    {"type": "single", "resource": "bicbiomecraft:block/hugeyellowsapling"}
+  ]
+}

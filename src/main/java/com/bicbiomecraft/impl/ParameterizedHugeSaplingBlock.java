@@ -6,10 +6,10 @@ import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.Material;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.material.MapColor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -19,6 +19,18 @@ import net.minecraft.util.RandomSource;
 
 import java.util.Random;
 
+/**
+ * Huge sapling block -- single-block placement that grows into a HUGE tree.
+ *
+ * V7.0: two-stage growth via metadata bit 8. In 1.14.4+, this is a
+ * BooleanProperty READY on the blockstate.
+ *
+ * 1.19.4 mappings:
+ * - Material still exists -> Properties.of(Material.PLANT)
+ * - java.util.Random -> RandomSource in randomTick/performBonemeal
+ * - BonemealableBlock: isValidBonemealTarget takes LevelReader (1.19.4+)
+ * - ParameterizedTreeGenerator still takes java.util.Random (bridge via new Random)
+ */
 public class ParameterizedHugeSaplingBlock extends BushBlock implements BonemealableBlock {
 
     public static final BooleanProperty READY = BooleanProperty.create("ready");
@@ -27,8 +39,7 @@ public class ParameterizedHugeSaplingBlock extends BushBlock implements Bonemeal
     private final TreeDefinition hugeTree;
 
     public ParameterizedHugeSaplingBlock(TreeDefinition normalTree, TreeDefinition hugeTree) {
-        super(BlockBehaviour.Properties.of()
-            .mapColor(MapColor.PLANT)
+        super(BlockBehaviour.Properties.of(Material.PLANT)
             .noCollission()
             .sound(SoundType.GRASS)
             .randomTicks());

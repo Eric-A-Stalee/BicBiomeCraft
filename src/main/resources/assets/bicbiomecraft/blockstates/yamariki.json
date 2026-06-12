@@ -1,1 +1,7 @@
-{"variants":{"":{"model":"bicbiomecraft:block/yamariki"}}}
+{
+    "variants": {
+        "": {
+            "model": "bicbiomecraft:block/yamariki"
+        }
+    }
+}

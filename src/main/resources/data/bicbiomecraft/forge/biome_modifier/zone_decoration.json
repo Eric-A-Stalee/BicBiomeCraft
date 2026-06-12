@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#bicbiomecraft:has_zone_features",
+  "features": "bicbiomecraft:zone_decoration",
+  "step": "vegetal_decoration"
+}

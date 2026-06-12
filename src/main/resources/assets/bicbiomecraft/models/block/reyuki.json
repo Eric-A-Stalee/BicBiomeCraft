@@ -1,1 +1,6 @@
-{"parent":"block/cross","textures":{"cross":"bicbiomecraft:block/reyuki"}}
+{
+    "parent": "block/cross",
+    "textures": {
+        "cross": "bicbiomecraft:block/reyuki"
+    }
+}
