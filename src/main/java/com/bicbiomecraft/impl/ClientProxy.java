@@ -185,32 +185,32 @@ public class ClientProxy {
             Block sap=ModBlocks.get(tree.saplingId()); if(sap!=null) tintedSaplings.add(sap); }
         if (!tintedSaplings.isEmpty()) blockColors.register((s,w,p,t)->{if(t==0&&s.getBlock() instanceof ParameterizedSaplingBlock)return((ParameterizedSaplingBlock)s.getBlock()).getTintColor();return 0xFFFFFF;},tintedSaplings.toArray(new Block[0]));
 
-        // --- Tinted grass block color handler (per-zone grass blocks for DH compatibility) ---
-        if (ModBlocks.tintedGrassBlocks != null && ModBlocks.tintedGrassBlocks.length > 0) {
-            blockColors.register(
-                (state, worldIn, pos, tintIndex) -> {
-                    if (state.getBlock() instanceof ParameterizedGrassBlock) {
-                        return ((ParameterizedGrassBlock) state.getBlock()).getTintColor();
-                    }
-                    return 0xFFFFFF;
-                },
-                ModBlocks.tintedGrassBlocks
-            );
-        }
-
-        // --- Zone-aware grass color handler ---
+        // --- Zone-aware grass color handler (vanilla grass + per-zone tinted grass) ---
         // Biome is final so we cannot override getGrassColor()/getFoliageColor().
         // Register a block color handler on grass blocks that checks the biome at the position
         // and returns the zone-appropriate color, overriding the static grassColorOverride.
         // worldIn (BlockAndTintGetter) cannot provide biome data reliably; use Minecraft.getInstance().level.
-        blockColors.register(
+        //
+        // The per-zone tinted grass blocks (ParameterizedGrassBlock, placed by
+        // ZoneSurfaceFeature since 1.18.2 session 6) use the SAME handler: their
+        // baked static tint ignored the biome definition, so biomes with their own
+        // grassColor rendered the shared TUNG/hybrid variant cyan (0x99FFFF), and
+        // statically-tinted columns mismatched the handler-colored vanilla
+        // grass/plants around them ("teeny patches" of off-color grass). The static
+        // tint remains the fallback for item/no-world contexts, and Distant
+        // Horizons still reads the block's MaterialColor (unchanged).
+        net.minecraft.client.color.block.BlockColor zoneAwareGrassColor =
             (state, worldIn, pos, tintIndex) -> {
-                if (pos == null) return 0x99FFFF;
+                ParameterizedGrassBlock tinted = state.getBlock() instanceof ParameterizedGrassBlock
+                    ? (ParameterizedGrassBlock) state.getBlock() : null;
+                int staticFallback = tinted != null ? tinted.getTintColor() : 0x99FFFF;
+                if (pos == null) return staticFallback;
                 ClientLevel world = Minecraft.getInstance().level;
-                if (world == null) return 0x99FFFF;
+                if (world == null) return staticFallback;
                 Holder<Biome> holder = world.getBiome(pos);
                 ParameterizedBiome pb = lookupPB(holder);
                 if (pb == null) {
+                    if (tinted != null) return staticFallback;
                     return net.minecraft.client.renderer.BiomeColors.getAverageGrassColor(world, pos);
                 }
                 BiomeDefinition def = pb.getDefinition();
@@ -226,9 +226,12 @@ public class ClientProxy {
                 }
                 int baseColor = ParameterizedBiome.getColorForZone(zone, def);
                 return ParameterizedBiome.applyBrightnessJitter(baseColor, pos.getX(), pos.getZ());
-            },
-            Blocks.GRASS_BLOCK, Blocks.GRASS, Blocks.TALL_GRASS, Blocks.FERN, Blocks.LARGE_FERN
-        );
+            };
+        blockColors.register(zoneAwareGrassColor,
+            Blocks.GRASS_BLOCK, Blocks.GRASS, Blocks.TALL_GRASS, Blocks.FERN, Blocks.LARGE_FERN);
+        if (ModBlocks.tintedGrassBlocks != null && ModBlocks.tintedGrassBlocks.length > 0) {
+            blockColors.register(zoneAwareGrassColor, ModBlocks.tintedGrassBlocks);
+        }
 
         // --- Zone-aware foliage color handler ---
         blockColors.register(
