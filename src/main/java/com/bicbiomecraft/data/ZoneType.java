@@ -230,12 +230,19 @@ public enum ZoneType {
 
     /** Returns the characteristic color for a tree family name, for sapling tinting. */
     public static int colorForFamily(String treeId) {
-        // USER DECISION (playtest 2026-06-12): white saplings render hardcore
-        // white — pure 0xFFFFFF so the white sapling art shows untinted (the
-        // old 0xBBCCEE zone color gave it a blue-grey cast). Only the custom
-        // white trees reach this path; the tinted vanilla white_birch/spruce/
-        // acacia trees carry an explicit per-definition tintColor instead.
-        if (treeId.contains("white")) return 0xFFFFFF;
+        // USER DECISION (playtest 2026-06-12, started with white): the six
+        // custom tree families' regular saplings ship genuine V7.0 art
+        // (image_part_033..038 named copies, static JSON models) — pure
+        // 0xFFFFFF so the art shows untinted (a zone-color tint would distort
+        // the original palette, e.g. white got a blue-grey cast from 0xBBCCEE).
+        // Only the custom trees reach this path; the tinted vanilla
+        // birch/spruce/acacia/oak variants carry an explicit per-definition
+        // tintColor instead and never call this with their family names.
+        if (treeId.contains("white") || treeId.contains("tung")
+                || treeId.contains("nether") || treeId.contains("glass")
+                || treeId.contains("purple") || treeId.contains("yellow")) {
+            return 0xFFFFFF;
+        }
         for (ZoneType z : values()) {
             if (treeId.contains(z.treeFamily())) return z.grassColor();
         }

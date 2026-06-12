@@ -88,6 +88,17 @@ public class TintedBlockModelLoader {
         "tung", "nether", "glass", "purple", "white", "yellow",
         "blue", "green", "orange", "red"
     };
+    /**
+     * Regular saplings that ship genuine V7.0 art via static JSON models
+     * (models/block+item/<color>_sapling.json) instead of dynamically
+     * generated tinted oak-sprite models. Traceability (mod_tung.java sprite
+     * indices, per the texture audit): glass=32 (image_part_033),
+     * nether=33 (034), purple=34 (035), tung=35 (036), yellow=36 (037),
+     * white=37 (038) — each copied to textures/block/<color>_sapling.png.
+     */
+    private static final Set<String> STATIC_ART_SAPLING_COLORS = new HashSet<>(java.util.Arrays.asList(
+        "tung", "nether", "glass", "purple", "white", "yellow"
+    ));
 
     private static final FaceBakery FACE_BAKERY = new FaceBakery();
     private static final ResourceLocation DYNAMIC_MODEL_LOC = new ResourceLocation("bicbiomecraft", "dynamic_tinted");
@@ -110,16 +121,16 @@ public class TintedBlockModelLoader {
             handledLeafPaths.add(color + "_leaf");
         }
         for (String color : ALL_TREE_COLORS) {
-            // USER DECISION (playtest 2026-06-12): white_sapling must read as
-            // hardcore WHITE. A tint multiplied over the green vanilla oak
-            // sapling sprite can never be white, so white_sapling now uses the
-            // original V7.0 REGULAR white sapling art (image_part_038, sprite
-            // index 37 in mod_tung.java, copied to textures/block/
-            // white_sapling.png) via static JSON models
-            // (models/block+item/white_sapling.json) and is excluded from
-            // dynamic oak-sprite generation here. NOT the huge-sapling art —
-            // regular and huge saplings are distinct items with distinct art.
-            if ("white".equals(color)) continue;
+            // USER DECISION (playtest 2026-06-12, started with white): the six
+            // custom tree families have genuine V7.0 REGULAR sapling art
+            // (image_part_033..038) — a tint multiplied over the green vanilla
+            // oak sapling sprite can never reproduce it. These saplings use
+            // static JSON models referencing the named texture copies (see
+            // STATIC_ART_SAPLING_COLORS for the sprite-index traceability) and
+            // are excluded from dynamic oak-sprite generation here. NOT the
+            // huge-sapling art — regular and huge saplings are distinct items
+            // with distinct art.
+            if (STATIC_ART_SAPLING_COLORS.contains(color)) continue;
             String saplingPath = color + "_sapling";
             if (!handledSaplingPaths.contains(saplingPath)) {
                 sourceTypeMap.put(saplingPath, "oak");
