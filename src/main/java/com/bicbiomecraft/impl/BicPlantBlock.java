@@ -54,6 +54,13 @@ public class BicPlantBlock extends BushBlock {
         if (super.mayPlaceOn(state, world, pos)) {
             return true;
         }
+        // Zone surfaces are per-zone tinted ParameterizedGrassBlock variants (blue,
+        // green, ... — not just tung), so accept them all as plant soil. The old
+        // single "bicbiome:tung_grass" lookup also never resolved before the
+        // ModBlocks registry alias existed.
+        if (block instanceof ParameterizedGrassBlock) {
+            return true;
+        }
         Block tungGrass = ModBlocks.get("bicbiome:tung_grass");
         if (tungGrass != null && block == tungGrass) {
             return true;

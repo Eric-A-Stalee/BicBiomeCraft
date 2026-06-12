@@ -91,6 +91,10 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         if (worldSeed == 0) worldSeed = world.getSeed();
         ZoneStorage storage = ZoneStorage.getServerInstance();
 
+        // DEBUG counters: per-chunk zone=block-id placement breakdown (debug.log),
+        // proving WHICH registered blocks the surface feature actually places.
+        java.util.Map<String, Integer> placedCounts = new java.util.TreeMap<>();
+
         for (int dx = 0; dx < 16; dx++) {
             for (int dz = 0; dz < 16; dz++) {
                 int blockX = chunkX + dx;
@@ -123,9 +127,16 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
                     }
                 }
 
-                replaceColumnSurface(world, blockX, blockZ, topBlock, fillerBlock);
+                if (replaceColumnSurface(world, blockX, blockZ, topBlock, fillerBlock)) {
+                    net.minecraft.resources.ResourceLocation placedId =
+                        net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(topBlock.getBlock());
+                    placedCounts.merge(effectiveZone.name() + "=" + placedId, 1, Integer::sum);
+                }
             }
         }
+
+        LOGGER.debug("[zone_surface] chunk {},{} biome={} placed={}",
+            chunkX >> 4, chunkZ >> 4, pb.getRegistryKey().location(), placedCounts);
 
         return true;
     }
@@ -133,17 +144,19 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
     /**
      * Replaces the surface blocks for a single column.
      * Finds the topmost solid block and replaces top + 3 blocks of filler.
+     *
+     * @return true if the top block was replaced (used by the DEBUG placement counters)
      */
-    private void replaceColumnSurface(WorldGenLevel world, int x, int z,
+    private boolean replaceColumnSurface(WorldGenLevel world, int x, int z,
             BlockState topBlock, BlockState fillerBlock) {
         int surfaceY = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
-        if (surfaceY < -64) return;
+        if (surfaceY < -64) return false;
 
         BlockPos topPos = new BlockPos(x, surfaceY, z);
         BlockState existing = world.getBlockState(topPos);
 
         // Only replace grass/dirt/stone-like surface blocks, not water/leaves/etc
-        if (!isSurfaceReplaceable(existing)) return;
+        if (!isSurfaceReplaceable(existing)) return false;
 
         world.setBlock(topPos, topBlock, 2);
 
@@ -156,6 +169,7 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
                 world.setBlock(fillerPos, fillerBlock, 2);
             }
         }
+        return true;
     }
 
     /**

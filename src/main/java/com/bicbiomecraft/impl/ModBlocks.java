@@ -173,6 +173,15 @@ public class ModBlocks {
             REGISTRY.put("bicbiome:" + blockName, grass);
             tintedGrassMap.put(zoneName, grass);
             grassList.add(grass);
+            // Alias the canonical data-layer surface id to the TUNG variant.
+            // ZoneType.surfaceBlock() / BiomeDefinitions.surfaceBlockA use
+            // "bicbiome:tung_grass" (the V7.0 block id); without this alias every
+            // lookup of that id (ZoneDecorationFeature.ensureZoneBlocksCached,
+            // BicPlantBlock.mayPlaceOn, ZoneSurfaceFeature.resolveBlock) silently
+            // returned null and fell back to vanilla GRASS_BLOCK.
+            if (zone == ZoneType.TUNG) {
+                REGISTRY.put("bicbiome:tung_grass", grass);
+            }
         }
         tintedGrassBlocks = grassList.toArray(new Block[0]);
     }

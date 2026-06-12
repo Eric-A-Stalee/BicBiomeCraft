@@ -506,11 +506,25 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
 
     static void ensureZoneBlocksCached() {
         if (zoneBlocksCached) return;
+        // "bicbiome:tung_grass" resolves to the TUNG ParameterizedGrassBlock via the
+        // ModBlocks registry alias. "bicbiome:tung_dirt" has NO registered block on
+        // any version (1.18.2 included) — vanilla DIRT is the intended filler.
         Block tungGrass = ModBlocks.get("bicbiome:tung_grass");
         Block tungDirt = ModBlocks.get("bicbiome:tung_dirt");
         cachedTungGrass = tungGrass != null ? tungGrass : Blocks.GRASS_BLOCK;
         cachedTungDirt = tungDirt != null ? tungDirt : Blocks.DIRT;
         zoneBlocksCached = true;
+    }
+
+    /**
+     * Soil check for vegetation on zone surfaces. ZoneSurfaceFeature replaces every
+     * grassy zone column with a per-zone tinted ParameterizedGrassBlock (blue, green,
+     * ... — not just the tung variant), so comparing against the single cached tung
+     * grass block meant vegetation never spawned on zone-tinted surfaces. Same bug
+     * class as the tree-soil fix in ParameterizedTreeGenerator.isSoilBlock.
+     */
+    static boolean isZoneGrass(Block block, Block tungGrass) {
+        return block == tungGrass || block instanceof ParameterizedGrassBlock;
     }
 
     static Block getCachedTungGrass() {
@@ -542,7 +556,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                     BlockPos below = flowerPos.below();
                     Block belowBlock = world.getBlockState(below).getBlock();
                     if (belowBlock == Blocks.GRASS_BLOCK || belowBlock == Blocks.DIRT
-                            || belowBlock == tungGrass) {
+                            || isZoneGrass(belowBlock, tungGrass)) {
                         world.setBlock(flowerPos, Blocks.DANDELION.defaultBlockState(), 2);
                     }
                 }
@@ -555,7 +569,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                         BlockPos below = flowerPos.below();
                         Block belowBlock = world.getBlockState(below).getBlock();
                         if (belowBlock == Blocks.GRASS_BLOCK || belowBlock == Blocks.DIRT
-                                || belowBlock == tungGrass) {
+                                || isZoneGrass(belowBlock, tungGrass)) {
                             world.setBlock(flowerPos, Blocks.POPPY.defaultBlockState(), 2);
                         }
                     }
@@ -576,7 +590,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                     BlockPos below = grassPos.below();
                     Block belowBlock = world.getBlockState(below).getBlock();
                     if (belowBlock == Blocks.GRASS_BLOCK || belowBlock == Blocks.DIRT
-                            || belowBlock == tungGrass) {
+                            || isZoneGrass(belowBlock, tungGrass)) {
                         world.setBlock(grassPos, grassState, 2);
                     }
                 }
@@ -596,7 +610,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                     Block belowBlock = world.getBlockState(bushPos.below()).getBlock();
                     if (belowBlock == Blocks.SAND || belowBlock == Blocks.SANDSTONE
                             || belowBlock == Blocks.DIRT || belowBlock == Blocks.GRASS_BLOCK
-                            || belowBlock == tungGrass
+                            || isZoneGrass(belowBlock, tungGrass)
                             || belowBlock == Blocks.NETHERRACK) {
                         world.setBlock(bushPos, deadBushState, 2);
                     }
@@ -616,7 +630,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                 if (world.getBlockState(reedPos).isAir()) {
                     Block belowBlock = world.getBlockState(reedPos.below()).getBlock();
                     if ((belowBlock == Blocks.GRASS_BLOCK || belowBlock == Blocks.DIRT
-                            || belowBlock == Blocks.SAND || belowBlock == tungGrass)
+                            || belowBlock == Blocks.SAND || isZoneGrass(belowBlock, tungGrass))
                             && hasAdjacentWater(world, reedPos.below())) {
                         world.setBlock(reedPos, reedState, 2);
                     }
@@ -634,7 +648,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                 if (world.getBlockState(reedPos).isAir()) {
                     Block belowBlock = world.getBlockState(reedPos.below()).getBlock();
                     if ((belowBlock == Blocks.GRASS_BLOCK || belowBlock == Blocks.DIRT
-                            || belowBlock == Blocks.SAND || belowBlock == tungGrass)
+                            || belowBlock == Blocks.SAND || isZoneGrass(belowBlock, tungGrass))
                             && hasAdjacentWater(world, reedPos.below())) {
                         world.setBlock(reedPos, reedState, 2);
                     }
@@ -745,7 +759,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                         if (!world.getBlockState(plantPos).isAir()) continue;
                         Block belowBlock = world.getBlockState(plantPos.below()).getBlock();
                         if (belowBlock == Blocks.GRASS_BLOCK || belowBlock == Blocks.DIRT
-                                || belowBlock == Blocks.FARMLAND || belowBlock == tungGrass) {
+                                || belowBlock == Blocks.FARMLAND || isZoneGrass(belowBlock, tungGrass)) {
                             world.setBlock(plantPos, plantState, 2);
                         }
                     }
