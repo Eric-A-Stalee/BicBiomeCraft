@@ -50,6 +50,30 @@ public class ParameterizedBiome {
         }
         return zone.grassColor();
     }
+
+    /**
+     * TUNG zones inherit the biome's color identity (same principle as
+     * ZoneDecorationFeature's getDefinitionTreeFamily for TUNG-zone trees):
+     * maps the definition's ColorScheme to the registered grass block variant
+     * key used in ModBlocks.tintedGrassMap, so TUNG-zone surfaces in a
+     * scheme-colored biome place that scheme's grass block instead of cyan
+     * tung grass. Schemes with no grass variant (TUNG, NETHER, GLASS, DEAD,
+     * CHROMATIC) keep the "tung" variant.
+     */
+    public static String getTungGrassVariant(BiomeDefinition def) {
+        ColorScheme scheme = def.colorScheme();
+        if (scheme == null) return "tung";
+        switch (scheme) {
+            case PURPLE: return "purple";
+            case BLUE:   return "blue";
+            case GREEN:  return "green";
+            case ORANGE: return "orange";
+            case RED:    return "red";
+            case YELLOW: return "yellow";
+            case WHITE:  return "white";
+            default:     return "tung";
+        }
+    }
     public static int applyBrightnessJitter(int color, int x, int z) {
         long hash=((long)x*6364136223846793005L)^((long)z*1442695040888963407L);
         hash=hash*6364136223846793005L+1442695040888963407L;

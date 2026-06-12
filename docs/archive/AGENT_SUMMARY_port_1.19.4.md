@@ -494,3 +494,58 @@ instance.
   TUNG-block-vs-plant color trade-off above reads acceptably.
 - Vegetation (flowers/tall grass/plants/reeds) now actually spawning on
   zone-tinted ground (was silently impossible before `5c0bcd4`).
+
+## TUNG zones inherit biome grass identity (2026-06-12, session 8 cont.)
+
+USER DECISION resolving the documented d1ada18 trade-off ("in TUNG zones of
+biomes with custom grassColor, the tung block and handler-colored plants can
+differ"): TUNG is the neutral/inherit zone — inside a biome with a custom
+grass color identity, TUNG-zone surfaces must place the BLOCK matching that
+identity, not cyan tung_grass_block. Mirrors the existing TUNG-zone tree
+precedent (`getDefinitionTreeFamily`: TUNG zones take the definition's tree
+family).
+
+### Implementation
+
+- `ParameterizedBiome.getTungGrassVariant(def)` (new, next to the 1.18.2
+  3-tier `getColorForZone`): definition ColorScheme → grass variant key
+  (PURPLE/BLUE/GREEN/ORANGE/RED/YELLOW/WHITE → that variant; TUNG and
+  schemes with no grass variant — NETHER/GLASS/DEAD/CHROMATIC → "tung").
+- `ZoneSurfaceFeature.getZoneGrassTop`: cosmetic TUNG zone only resolves
+  through that mapping before the `tintedGrassMap` lookup. Hybrids and all
+  other zones untouched; no color VALUES changed anywhere.
+- `ClientRegistrationHandler`-fed tinted-grass BlockColor (ClientProxy): in a
+  TUNG zone, the block matching the definition's resolved variant renders the
+  1.18.2 3-tier color (`definition.grassColor` (!= -1) → scheme baseColor →
+  zone color) so custom grassColor ints render EXACTLY and ground matches
+  plants. Guarded by `getZoneName().equals(getTungGrassVariant(def))`:
+  blend-scattered foreign variants at zone borders keep their registered
+  color (d1ada18 blending untouched), zone interiors stay uniform/flat.
+- DH MaterialColor, loot/silk-touch, soil/plant checks all key off the placed
+  block or `instanceof ParameterizedGrassBlock` — verified no tung
+  special-cases (loot tables per-variant; isSoilBlock/isZoneGrass/mayPlaceOn
+  accept any variant).
+
+### Evidence (drive-server-grass.sh, fresh chunk areas, runServer exit 0)
+
+Scheme-colored biomes — TUNG zone places the scheme variant:
+```
+[zone_surface] chunk -1490,-1490 biome=bicbiomecraft:tung_sforest_surface placed={TUNG=bicbiomecraft:white_grass_block=234}   (sforest: ColorScheme.WHITE, grassColor 0x0033FF)
+[zone_surface] chunk 349,1787 biome=bicbiomecraft:tung_gswamp_hills_gentle placed={TUNG=bicbiomecraft:green_grass_block=104}  (gswamp: ColorScheme.GREEN)
+```
+Plain-TUNG biome — unchanged:
+```
+[zone_surface] chunk 354,1787 biome=bicbiomecraft:tung_jungle_hills_jungle placed={TUNG=bicbiomecraft:tung_grass_block=256}   (jungle: ColorScheme.TUNG)
+```
+Run totals: TUNG=green_grass_block ×46 chunks, TUNG=white_grass_block ×37,
+TUNG=tung_grass_block ×8 (tung-scheme biome), hybrids still tung+exotic mixes.
+No new crash reports; clean self-stop. Jar rebuilt and rsynced to the Prism
+1.19.4 instance.
+
+### Needs in-game eyes
+
+- TUNG-zone ground in e.g. tung_sforest should read as the definition's blue
+  0x0033FF (custom grassColor) on WHITE grass blocks, matching plants; silk
+  touch there yields white_grass_block.
+- Chromatic biome TUNG ground stays cyan tung grass (plants stay chromatic) —
+  pre-existing, unchanged by this fix.

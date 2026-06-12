@@ -251,11 +251,37 @@ public class ClientProxy {
         // registered with — the COLOR OF ITS ZONE (ZoneType.grassColor()), never
         // the overarching biome definition/archetype color. 8 separate registered
         // blocks, 8 distinct colors; DH reads the matching MaterialColor.
+        //
+        // USER-SPECIFIED amendment (TUNG inherits biome identity): inside the
+        // cosmetic TUNG zone, the surface block IS the biome definition's
+        // scheme variant (ZoneSurfaceFeature.getZoneGrassTop), and it renders
+        // the 1.18.2 3-tier TUNG color (definition.grassColor -> scheme
+        // baseColor -> zone color, ParameterizedBiome.getColorForZone) so a
+        // custom grassColor int renders exactly and ground matches plants.
+        // Only the block matching the definition's resolved TUNG variant gets
+        // this override — blend-scattered foreign variants (d1ada18 boundary
+        // blending) keep their own registered zone color, and non-TUNG zones
+        // are untouched.
         if (ModBlocks.tintedGrassBlocks != null && ModBlocks.tintedGrassBlocks.length > 0) {
             blockColors.register(
                 (state, worldIn, pos, tintIndex) -> {
                     if (state.getBlock() instanceof ParameterizedGrassBlock) {
-                        return ((ParameterizedGrassBlock) state.getBlock()).getTintColor();
+                        ParameterizedGrassBlock grass = (ParameterizedGrassBlock) state.getBlock();
+                        if (pos != null) {
+                            ClientLevel world = Minecraft.getInstance().level;
+                            if (world != null) {
+                                ParameterizedBiome pb = lookupPB(world.getBiome(pos));
+                                if (pb != null) {
+                                    BiomeDefinition def = pb.getDefinition();
+                                    ZoneType zone = resolveClientZone(world, pos.getX(), pos.getZ(), def);
+                                    if (zone == ZoneType.TUNG
+                                            && grass.getZoneName().equals(ParameterizedBiome.getTungGrassVariant(def))) {
+                                        return ParameterizedBiome.getColorForZone(ZoneType.TUNG, def);
+                                    }
+                                }
+                            }
+                        }
+                        return grass.getTintColor();
                     }
                     return 0xFFFFFF;
                 },
