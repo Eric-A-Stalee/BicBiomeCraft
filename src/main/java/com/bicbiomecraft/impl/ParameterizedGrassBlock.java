@@ -2,8 +2,7 @@ package com.bicbiomecraft.impl;
 
 import net.minecraft.world.level.block.GrassBlock;
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.material.Material;
-import net.minecraft.world.level.material.MaterialColor;
+import net.minecraft.world.level.material.MapColor;
 
 /**
  * Per-zone tinted grass block for DH (Distant Horizons) compatibility.
@@ -26,7 +25,7 @@ public class ParameterizedGrassBlock extends GrassBlock {
     private final int tintColor;
 
     public ParameterizedGrassBlock(String zoneName, int tintColor) {
-        super(Properties.of(Material.GRASS, nearestMaterialColor(tintColor))
+        super(Properties.of().mapColor(nearestMaterialColor(tintColor))
             .randomTicks()
             .strength(0.6F)
             .sound(SoundType.GRASS));
@@ -52,17 +51,17 @@ public class ParameterizedGrassBlock extends GrassBlock {
      *   YELLOW  0xFFFF00 -> COLOR_YELLOW
      *   WHITE   0xBBCCEE -> ICE (pale blue-white)
      */
-    private static MaterialColor nearestMaterialColor(int rgb) {
+    private static MapColor nearestMaterialColor(int rgb) {
         switch (rgb) {
-            case 0x99FFFF: return MaterialColor.COLOR_CYAN;
-            case 0x0000FF: return MaterialColor.COLOR_BLUE;
-            case 0x66CC00: return MaterialColor.COLOR_GREEN;
-            case 0xFF6600: return MaterialColor.COLOR_ORANGE;
-            case 0xAA00FF: return MaterialColor.COLOR_PURPLE;
-            case 0x993300: return MaterialColor.TERRACOTTA_RED;
-            case 0xFFFF00: return MaterialColor.COLOR_YELLOW;
-            case 0xBBCCEE: return MaterialColor.ICE;
-            default:       return MaterialColor.GRASS;
+            case 0x99FFFF: return MapColor.COLOR_CYAN;
+            case 0x0000FF: return MapColor.COLOR_BLUE;
+            case 0x66CC00: return MapColor.COLOR_GREEN;
+            case 0xFF6600: return MapColor.COLOR_ORANGE;
+            case 0xAA00FF: return MapColor.COLOR_PURPLE;
+            case 0x993300: return MapColor.TERRACOTTA_RED;
+            case 0xFFFF00: return MapColor.COLOR_YELLOW;
+            case 0xBBCCEE: return MapColor.ICE;
+            default:       return MapColor.GRASS;
         }
     }
 }

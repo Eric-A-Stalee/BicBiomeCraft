@@ -3,7 +3,7 @@ package com.bicbiomecraft.impl;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.material.Material;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -27,7 +27,7 @@ import net.minecraft.world.level.Level;
  *
  * Original reference: BlockCL.java, BlockRCL.java, BlockPCL.java (tungmod2.common)
  *
- * 1.19.4: Material still exists -> Properties.of(Material.WOOL).
+ * 1.20.1: Material removed -> Properties.of().mapColor(MapColor.SNOW).
  * stepOn() signature unchanged from 1.17+.
  */
 public class CloudBlock extends Block {
@@ -49,7 +49,8 @@ public class CloudBlock extends Block {
     private final CloudType cloudType;
 
     public CloudBlock(CloudType cloudType) {
-        super(BlockBehaviour.Properties.of(Material.WOOL)
+        super(BlockBehaviour.Properties.of()
+            .mapColor(MapColor.SNOW)
             .strength(0.0F)
             .sound(SoundType.WOOL)
             .noOcclusion()

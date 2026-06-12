@@ -4,7 +4,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.material.Material;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -22,7 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * Original reference: BlockYamariki, Blockhamuraika, Blocksajamila, Blockreyuki
  * (tungmod2.common)
  *
- * 1.19.4: Material still exists -> Properties.of(Material.PLANT).
+ * 1.20.1: Material removed -> Properties.of().mapColor(MapColor.PLANT).
  */
 public class BicPlantBlock extends BushBlock {
 
@@ -32,7 +32,8 @@ public class BicPlantBlock extends BushBlock {
     private final String plantName;
 
     public BicPlantBlock(String plantName) {
-        super(BlockBehaviour.Properties.of(Material.PLANT)
+        super(BlockBehaviour.Properties.of()
+            .mapColor(MapColor.PLANT)
             .noCollission()
             .strength(0.0F)
             .sound(SoundType.GRASS));

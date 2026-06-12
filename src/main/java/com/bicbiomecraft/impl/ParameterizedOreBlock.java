@@ -4,7 +4,7 @@ import com.bicbiomecraft.data.MaterialDefinition;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Material;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelReader;
@@ -19,7 +19,7 @@ public class ParameterizedOreBlock extends Block {
     private final MaterialDefinition material;
 
     public ParameterizedOreBlock(MaterialDefinition material) {
-        super(Block.Properties.of(Material.STONE).strength(3.0F, 5.0F).sound(SoundType.STONE).requiresCorrectToolForDrops());
+        super(Block.Properties.of().mapColor(MapColor.STONE).strength(3.0F, 5.0F).sound(SoundType.STONE).requiresCorrectToolForDrops());
         this.material = material;
     }
     @Override

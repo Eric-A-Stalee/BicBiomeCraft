@@ -5,7 +5,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.material.Material;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.particles.ParticleTypes;
@@ -20,15 +20,15 @@ import net.minecraft.util.RandomSource;
  *
  * Migrated from 1.18.2:
  * - Random -> RandomSource in randomTick/animateTick signatures
- * - Material.LEAVES still exists in 1.19.4 (removed in 1.20)
- * - BlockState.getMaterial().isSolid() -> BlockState.isSolid() (but getMaterial still exists)
+ * - Material removed in 1.20 -> Properties.of().mapColor(MapColor.PLANT)
+ * - BlockState.getMaterial().isSolid() -> BlockState.isSolid()
  */
 public class ParameterizedLeafBlock extends Block {
     private final TreeDefinition tree;
     private int[] leafDecayCache;
 
     public ParameterizedLeafBlock(TreeDefinition tree) {
-        super(Block.Properties.of(Material.LEAVES).strength(0.2F).sound(SoundType.GRASS).randomTicks().noOcclusion());
+        super(Block.Properties.of().mapColor(MapColor.PLANT).strength(0.2F).sound(SoundType.GRASS).randomTicks().noOcclusion());
         this.tree = tree;
     }
     public int getTintColor() { return tree.isTinted() ? tree.tintColor() : 0xFFFFFF; }

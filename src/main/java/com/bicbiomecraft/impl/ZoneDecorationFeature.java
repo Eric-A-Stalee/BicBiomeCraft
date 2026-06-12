@@ -691,7 +691,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                     int y = random.nextInt(128);
                     BlockPos mPos = new BlockPos(x, y, z);
                     if (world.getBlockState(mPos).isAir()
-                            && world.getBlockState(mPos.below()).getMaterial().isSolid()) {
+                            && world.getBlockState(mPos.below()).isSolid()) {
                         world.setBlock(mPos, Blocks.RED_MUSHROOM.defaultBlockState(), 2);
                     }
                 }
@@ -704,7 +704,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             int z = chunkZ + random.nextInt(16);
             BlockPos mPos = new BlockPos(x, y, z);
             if (world.getBlockState(mPos).isAir()
-                    && world.getBlockState(mPos.below()).getMaterial().isSolid()) {
+                    && world.getBlockState(mPos.below()).isSolid()) {
                 world.setBlock(mPos, Blocks.BROWN_MUSHROOM.defaultBlockState(), 2);
             }
         }
@@ -714,7 +714,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             int z = chunkZ + random.nextInt(16);
             BlockPos mPos = new BlockPos(x, y, z);
             if (world.getBlockState(mPos).isAir()
-                    && world.getBlockState(mPos.below()).getMaterial().isSolid()) {
+                    && world.getBlockState(mPos.below()).isSolid()) {
                 world.setBlock(mPos, Blocks.RED_MUSHROOM.defaultBlockState(), 2);
             }
         }

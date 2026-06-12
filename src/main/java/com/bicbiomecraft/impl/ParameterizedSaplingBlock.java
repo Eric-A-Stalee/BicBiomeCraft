@@ -6,7 +6,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.material.Material;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -28,7 +28,7 @@ import java.util.Random;
 public class ParameterizedSaplingBlock extends BushBlock implements BonemealableBlock {
     private final TreeDefinition tree;
     public ParameterizedSaplingBlock(TreeDefinition tree) {
-        super(Block.Properties.of(Material.PLANT).noCollission().sound(SoundType.GRASS).randomTicks());
+        super(Block.Properties.of().mapColor(MapColor.PLANT).noCollission().sound(SoundType.GRASS).randomTicks());
         this.tree = tree;
     }
     public TreeDefinition getTree() { return tree; }

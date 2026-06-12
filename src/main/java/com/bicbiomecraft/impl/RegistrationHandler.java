@@ -5,7 +5,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraftforge.event.CreativeModeTabEvent;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -74,20 +74,21 @@ public class RegistrationHandler {
     /**
      * Populates creative mode tabs with all BicBiomeCraft items.
      *
-     * In 1.19.4, Item.Properties.tab() was removed. Items must be added to creative
-     * tabs via CreativeModeTabEvent.BuildContents instead. Without this, all mod items
-     * are invisible in the creative inventory.
+     * In 1.19.4+, Item.Properties.tab() was removed. Items must be added to creative
+     * tabs via an event instead (1.20.1: BuildCreativeModeTabContentsEvent, compared
+     * by tab ResourceKey). Without this, all mod items are invisible in the creative
+     * inventory.
      */
     @SubscribeEvent
-    public void onBuildCreativeTabContents(CreativeModeTabEvent.BuildContents event) {
-        if (event.getTab() == CreativeModeTabs.BUILDING_BLOCKS) {
+    public void onBuildCreativeTabContents(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
             addBlockArrayToTab(event, ModBlocks.logBlocks);
             addBlockArrayToTab(event, ModBlocks.leafBlocks);
             addBlockArrayToTab(event, ModBlocks.saplingBlocks);
             addBlockArrayToTab(event, ModBlocks.hugeSaplingBlocks);
             addBlockArrayToTab(event, ModBlocks.cloudBlocks);
         }
-        if (event.getTab() == CreativeModeTabs.NATURAL_BLOCKS) {
+        if (event.getTabKey() == CreativeModeTabs.NATURAL_BLOCKS) {
             addBlockArrayToTab(event, ModBlocks.oreBlocks);
             addBlockArrayToTab(event, ModBlocks.saplingBlocks);
             addBlockArrayToTab(event, ModBlocks.hugeSaplingBlocks);
@@ -95,23 +96,23 @@ public class RegistrationHandler {
             addBlockArrayToTab(event, ModBlocks.mossBlocks);
             addBlockArrayToTab(event, ModBlocks.tintedGrassBlocks);
         }
-        if (event.getTab() == CreativeModeTabs.COMBAT) {
+        if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             addModItemsByType(event, ParameterizedSword.class);
             addModItemsByType(event, ParameterizedArmor.class);
             addModItemsByType(event, ParameterizedStaff.class);
         }
-        if (event.getTab() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             addModItemsByType(event, ParameterizedPickaxe.class);
             addModItemsByType(event, ParameterizedAxe.class);
             addModItemsByType(event, ParameterizedSpade.class);
             addModItemsByType(event, ParameterizedHoe.class);
         }
-        if (event.getTab() == CreativeModeTabs.INGREDIENTS) {
+        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
             addModItemsByType(event, ParameterizedIngot.class);
         }
     }
 
-    private static void addBlockArrayToTab(CreativeModeTabEvent.BuildContents event, Block[] blocks) {
+    private static void addBlockArrayToTab(BuildCreativeModeTabContentsEvent event, Block[] blocks) {
         if (blocks == null) return;
         for (Block block : blocks) {
             if (block != null && block.asItem() != net.minecraft.world.item.Items.AIR) {
@@ -120,7 +121,7 @@ public class RegistrationHandler {
         }
     }
 
-    private static void addModItemsByType(CreativeModeTabEvent.BuildContents event, Class<?> itemClass) {
+    private static void addModItemsByType(BuildCreativeModeTabContentsEvent event, Class<?> itemClass) {
         for (Item item : ForgeRegistries.ITEMS) {
             if (itemClass.isInstance(item)) {
                 net.minecraft.resources.ResourceLocation key = ForgeRegistries.ITEMS.getKey(item);

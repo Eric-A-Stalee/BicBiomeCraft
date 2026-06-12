@@ -39,7 +39,7 @@ public class EntityTungSoulEater extends EntityEvilMob {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 50.0D).add(Attributes.MOVEMENT_SPEED, 0.8D).add(Attributes.FOLLOW_RANGE, 64.0D);
     }
     @Override public void aiStep() {
-        super.aiStep(); if (this.level.isClientSide) return;
+        super.aiStep(); if (this.level().isClientSide) return;
         if (--waypointChangeTicks <= 0) { waypointChangeTicks = 20 + this.random.nextInt(10);
             targetX=this.getX()+(this.random.nextFloat()*2F-1F)*16F; targetY=this.getY()+(this.random.nextFloat()*2F-1F)*16F;
             targetZ=this.getZ()+(this.random.nextFloat()*2F-1F)*16F; targetY=Math.max(32.0D, Math.min(targetY, 200.0D)); }
@@ -47,7 +47,7 @@ public class EntityTungSoulEater extends EntityEvilMob {
         if (dist > 1.0D) this.setDeltaMovement(this.getDeltaMovement().add((dx/dist)*0.1D,(dy/dist)*0.1D,(dz/dist)*0.1D));
         this.setDeltaMovement(this.getDeltaMovement().scale(0.8D));
         LivingEntity target=this.getTarget();
-        if (target==null) target=this.level.getNearestPlayer(this.getX(),this.getY(),this.getZ(),64.0D,true);
+        if (target==null) target=this.level().getNearestPlayer(this.getX(),this.getY(),this.getZ(),64.0D,true);
         if (attackCooldown>0) { attackCooldown--; setChargeState(false); return; }
         if (target!=null && this.distanceToSqr(target)<=64.0D*64.0D) { attackTimer++;
             if (attackTimer>=10) setChargeState(true);
@@ -58,9 +58,9 @@ public class EntityTungSoulEater extends EntityEvilMob {
     private void fireAtTarget(LivingEntity target) {
         double dx=target.getX()-this.getX(),dy=target.getBoundingBox().minY+(target.getBbHeight()/2F)-(this.getY()+(this.getBbHeight()/2F)),dz=target.getZ()-this.getZ();
         double speed=Math.sqrt(dx*dx+dy*dy+dz*dz);
-        LargeFireball fireball = new LargeFireball(this.level, this, dx/speed, dy/speed, dz/speed, 1);
+        LargeFireball fireball = new LargeFireball(this.level(), this, dx/speed, dy/speed, dz/speed, 1);
         fireball.setPos(this.getX()+(dx/speed), this.getY()+(this.getBbHeight()/2F)+1.0D, this.getZ()+(dz/speed));
-        this.level.addFreshEntity(fireball);
+        this.level().addFreshEntity(fireball);
         this.playSound(SoundEvents.GHAST_SHOOT, 1.0F, this.random.nextFloat()*0.2F+0.85F);
     }
     private void setChargeState(boolean c) { this.entityData.set(DW_CHARGE,(byte)(c?1:0)); }

@@ -6,7 +6,7 @@ import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.material.Material;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -26,7 +26,7 @@ import java.util.Random;
  * BooleanProperty READY on the blockstate.
  *
  * 1.19.4 mappings:
- * - Material still exists -> Properties.of(Material.PLANT)
+ * - Material removed (1.20) -> Properties.of().mapColor(MapColor.PLANT)
  * - java.util.Random -> RandomSource in randomTick/performBonemeal
  * - BonemealableBlock: isValidBonemealTarget takes LevelReader (1.19.4+)
  * - ParameterizedTreeGenerator still takes java.util.Random (bridge via new Random)
@@ -39,7 +39,8 @@ public class ParameterizedHugeSaplingBlock extends BushBlock implements Bonemeal
     private final TreeDefinition hugeTree;
 
     public ParameterizedHugeSaplingBlock(TreeDefinition normalTree, TreeDefinition hugeTree) {
-        super(BlockBehaviour.Properties.of(Material.PLANT)
+        super(BlockBehaviour.Properties.of()
+            .mapColor(MapColor.PLANT)
             .noCollission()
             .sound(SoundType.GRASS)
             .randomTicks());
