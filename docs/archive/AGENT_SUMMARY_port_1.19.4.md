@@ -865,3 +865,73 @@ follow-up with the same two options.
   (organic shapes, no grid).
 - VARIANT_SPLIT (BiomePrevalenceFilter) tunes the rotation ratio;
   RESERVE_RATIO and KEEP_RATIO unchanged.
+
+## Containment-shadowed singles: all 36 biomes now generate (2026-06-12, session 8 cont.)
+
+The last known distribution gap. Re-verified before touching anything:
+five entries still won 0/243 diag probes and had 0 census samples in
+every window — the third distinct loss mechanism after the climate-gated
+archetypes (#40) and the exact-duplicate pairs:
+
+- mega_jungle_surface ⊂ jungle_surface (H[0.3..1] ⊂ H[0.1..1]; its
+  T≤0.55 corner additionally under rainforest_surface)
+- mega_jungle_hills ⊂ jungle_hills
+- rainforest_hills ⊂ jungle_hills (one winner shadowing TWO entries)
+- sall_trees_hills ⊂ gswamp_hills (its W≥0.2 part)
+- dmountain_surface ⊂ savanna_hills (its hot-dry T≥0.55/H≤−0.35 corner)
+
+A box that is a strict SUBSET of another biome's box ties at fitness 0
+everywhere inside it; the RTree structure artifact gives every such tie
+to the containing box, on every seed, forever.
+
+### Mechanism: SHADOW_ROTATION (BiomePrevalenceFilter)
+
+Climate list again untouched (the partition experiment already proved
+RTree rebuilds reshuffle unrelated biomes). Unlike a duplicate twin, a
+containment winner ALSO wins legitimately OUTSIDE the shadowed sub-box,
+so blind cell rotation would leak the shadowed biome into climate
+regions it never declared. Therefore: when the delegate picks a
+registered winner, the actual Climate.TargetPoint is sampled
+(`sampler.sample(qx,qy,qz)`), each shadowed entry becomes a candidate
+ONLY where its declared box CONTAINS the target on the five
+y-independent axes (depth excluded — all injected entries declare
+depth=point(0)/offset=0, so its penalty cancels out of the tie; T/H/C/
+E/W are y-independent, making the test constant per column), and a
+seeded per-1024-block-cell pick weighted by the archetypes' V7.0
+generationWeights (JUNGLE 4 : MEGA_JUNGLE 4 : RAINFOREST 2; SWAMP 4 :
+ALL_TREES 3; SAVANNA 8 : DESERT_MOUNTAIN 4) chooses among the tied
+candidates. Outside the shadowed boxes nothing changes; no third biome
+can move, by construction. Resample cost only on the ~2% of positions
+where a registered winner was picked.
+
+Deliberate residual (documented in code): rainforest_surface also
+shadows part of mega_jungle_surface's box but is NOT registered as a
+winner — weights 2-vs-4 would hand 2/3 of its healthy 0.22% share to
+mega. Mega gets its presence from the jungle_surface regions instead.
+
+### Census proof (both windows, vs previous commit's state)
+
+Group sums conserve EXACTLY, everything else byte-identical:
+±12.8k step 64 — jungle_surface 217 → 124 + mega_surface 93 (=217);
+jungle_hills 513 → 390 + mega_hills 62 + rainforest_hills 61 (=513);
+gswamp_hills 1736 → 1572 + sall_trees_hills 164 (=1736); savanna_hills
+1024 → 980 + dmountain_surface 44 (=1024). ±25.6k step 128 —
+210→179+31, 700→525+119+56, 1411→1225+186, 1091→1075+16, all exact;
+rainforest_surface 512/357 untouched; ours 22.3%/21.8% unchanged; zero
+errors, clean saves.
+
+**Milestone: every one of the 36 registered biomes now has nonzero
+presence in a single ±12.8k census window.** Previously dead at ~0%:
+14 of 36 (4 gated archetype entries incl. variants, 7 duplicate-pair
+members, 5 containment-shadowed; some overlap) — all now generating.
+
+### Needs in-game eyes (shadow groups)
+
+- Humid jungle areas: some former Tung Jungle patches are now Mega
+  Jungle (bigger trees) or Rainforest hills — borders follow climate
+  contours within 1024-block cell granularity.
+- gswamp hills areas with high weirdness: some patches now Sall Trees
+  hills (mixed tree types).
+- Hot-dry savanna hills corners: occasional Desert Mountain surface.
+- Knobs: SHADOW_ROTATION/SHADOW_WEIGHTS (per-group), VARIANT_SPLIT,
+  RESERVE_RATIO, KEEP_RATIO — all in BiomePrevalenceFilter.

@@ -190,6 +190,84 @@ public final class BiomePrevalenceFilter extends BiomeSource {
     /** Fraction of the winning twin's cells handed to its silenced sibling. */
     private static final double VARIANT_SPLIT = 0.5;
 
+    // ------------------------------------------------------------------
+    // Shadow rotation: de-shadowing fix for CONTAINMENT-shadowed entries.
+    //
+    // Third distinct loss mechanism found by BBC_BIOMEDIAG (after the
+    // climate-gated archetypes and the exact-duplicate pairs): five entries
+    // declare boxes that are strict SUBSETS of a DIFFERENT biome's box, so
+    // the containing box ties at fitness 0 everywhere inside them and the
+    // RTree order silences the subset on every seed (0/243 probes, 0 census
+    // samples): mega_jungle_surface inside jungle_surface;
+    // mega_jungle_hills AND rainforest_hills inside jungle_hills;
+    // sall_trees_hills inside gswamp_hills (its W>=0.2 part);
+    // dmountain_surface inside savanna_hills (its hot-dry corner).
+    //
+    // Same cure as the duplicate pairs — never touch the climate list
+    // (measured RTree fragility) — but containment needs one extra step:
+    // unlike a duplicate twin, the WINNER also wins legitimately OUTSIDE
+    // the shadowed sub-box, where the shadowed biome has no claim. So when
+    // the delegate picks a registered winner, the actual climate target is
+    // sampled and each shadowed entry becomes a candidate ONLY where its
+    // declared box CONTAINS the target — exactly where the fitness tie is
+    // mathematically real. Among the tied candidates (winner + containing
+    // shadowed entries) a seeded per-1024-block-cell pick proportional to
+    // the archetypes' V7.0 generationWeights decides. Outside the shadowed
+    // boxes nothing changes, no third biome can be affected by
+    // construction, and the group's combined share is exactly the winner's
+    // old share.
+    //
+    // The depth axis is ignored in the containment test: every injected
+    // entry declares depth=point(0) and offset=0, so depth contributes the
+    // same penalty to winner and shadowed alike and cancels out of the
+    // tie. T/H/C/E/W noise is also y-independent, which makes the test
+    // constant per column (no biome flicker down the column).
+    //
+    // Deliberate residual: rainforest_surface also shadows part of
+    // mega_jungle_surface's box (rainforest's surface box is itself a
+    // subset of mega's). rainforest_surface is NOT registered as a winner
+    // here — with V7.0 weights 2 vs 4 it would hand 2/3 of its healthy
+    // 0.22% share to mega. mega_jungle gets its presence from the
+    // jungle_surface-won regions instead.
+    // ------------------------------------------------------------------
+
+    /**
+     * Shadow groups: winner path first, then the entries it shadows.
+     * Weights are the V7.0 BiomeType.generationWeights (data provenance),
+     * resolved positionally from SHADOW_WEIGHTS below.
+     */
+    private static final String[][] SHADOW_ROTATION = {
+        { "tung_jungle_surface",         "tung_mega_jungle_surface" },
+        { "tung_jungle_hills_jungle",    "tung_mega_jungle_hills_jungle", "tung_rainforest_hills_jungle" },
+        { "tung_gswamp_hills_gentle",    "sall_trees_hills_jungle" },
+        { "tung_savanna_hills_moderate", "tung_dmountain_surface" },
+    };
+
+    /** V7.0 generationWeight for each SHADOW_ROTATION row, same positions. */
+    private static final int[][] SHADOW_WEIGHTS = {
+        { com.bicbiomecraft.data.BiomeType.JUNGLE.generationWeight(),
+          com.bicbiomecraft.data.BiomeType.MEGA_JUNGLE.generationWeight() },
+        { com.bicbiomecraft.data.BiomeType.JUNGLE.generationWeight(),
+          com.bicbiomecraft.data.BiomeType.MEGA_JUNGLE.generationWeight(),
+          com.bicbiomecraft.data.BiomeType.RAINFOREST.generationWeight() },
+        { com.bicbiomecraft.data.BiomeType.SWAMP.generationWeight(),
+          com.bicbiomecraft.data.BiomeType.ALL_TREES.generationWeight() },
+        { com.bicbiomecraft.data.BiomeType.SAVANNA.generationWeight(),
+          com.bicbiomecraft.data.BiomeType.DESERT_MOUNTAIN.generationWeight() },
+    };
+
+    /** Resolved shadow group; index 0 = winner (its point is not needed). */
+    private static final class ShadowGroup {
+        final Holder<Biome>[] holders;
+        final Climate.ParameterPoint[] points;
+        final int[] weights;
+        ShadowGroup(Holder<Biome>[] holders, Climate.ParameterPoint[] points, int[] weights) {
+            this.holders = holders;
+            this.points = points;
+            this.weights = weights;
+        }
+    }
+
     private final BiomeSource delegate;
     /** Set on LevelEvent.Load (not known at codec-decode time). */
     private volatile MultiNoiseBiomeSource vanillaOnly;
@@ -197,6 +275,8 @@ public final class BiomePrevalenceFilter extends BiomeSource {
     private volatile Holder<Biome>[] reservedBiomes;
     /** Rotation winner key -> sibling holder; null until initialized. */
     private volatile java.util.Map<ResourceKey<Biome>, Holder<Biome>> rotationSiblings;
+    /** Shadow winner key -> resolved group; null until initialized. */
+    private volatile java.util.Map<ResourceKey<Biome>, ShadowGroup> shadowGroups;
     private volatile long worldSeed;
 
     private BiomePrevalenceFilter(BiomeSource delegate) {
@@ -240,6 +320,21 @@ public final class BiomePrevalenceFilter extends BiomeSource {
                 }
             }
         }
+        // Shadow rotation (containment fix): if the surviving pick is a
+        // winner whose box fully contains other entries' boxes, sample the
+        // real climate target and split the cells where the tie is real
+        // among the tied candidates (V7.0-weight proportional).
+        java.util.Map<ResourceKey<Biome>, ShadowGroup> shadows = this.shadowGroups;
+        if (shadows != null) {
+            Optional<ResourceKey<Biome>> keyOpt = chosen.unwrapKey();
+            if (keyOpt.isPresent()) {
+                ShadowGroup group = shadows.get(keyOpt.get());
+                if (group != null) {
+                    Holder<Biome> shadowPick = pickFromShadowGroup(group, qx, qy, qz, sampler);
+                    if (shadowPick != null) chosen = shadowPick;
+                }
+            }
+        }
         // Task #40: reserved rare cells override replaceable VANILLA land
         // picks with one of the gated archetypes (never bicbiomecraft picks,
         // never ocean/river/beach/cave — keeps coasts, cave layers and the
@@ -260,6 +355,62 @@ public final class BiomePrevalenceFilter extends BiomeSource {
         h = h * 0xD1342543DE82EF95L + 0xB504F32DL;
         h ^= (h >>> 32);
         return Math.floorMod(h, 10000) < (int) (VARIANT_SPLIT * 10000);
+    }
+
+    /**
+     * Weighted per-cell pick among the winner and the shadowed entries whose
+     * box contains the sampled climate target. Returns null when the winner
+     * keeps the position (no contained candidate, or the pick landed on the
+     * winner's own weight slice).
+     */
+    private Holder<Biome> pickFromShadowGroup(ShadowGroup group, int qx, int qy, int qz, Climate.Sampler sampler) {
+        Climate.TargetPoint target = sampler.sample(qx, qy, qz);
+        // Collect tied candidates: winner (index 0) always; shadowed entries
+        // only where their declared box contains the target on the five
+        // y-independent axes (see the SHADOW_ROTATION comment for why depth
+        // is excluded).
+        int candidateMask = 1;
+        int totalWeight = group.weights[0];
+        for (int i = 1; i < group.points.length; i++) {
+            if (boxContains(group.points[i], target)) {
+                candidateMask |= (1 << i);
+                totalWeight += group.weights[i];
+            }
+        }
+        if (candidateMask == 1) return null; // no tie here — winner keeps it
+        double u = cellUnit(qx, qz) * totalWeight;
+        double cumulative = 0;
+        for (int i = 0; i < group.points.length; i++) {
+            if ((candidateMask & (1 << i)) == 0) continue;
+            cumulative += group.weights[i];
+            if (u < cumulative) {
+                return i == 0 ? null : group.holders[i];
+            }
+        }
+        return null;
+    }
+
+    /** Containment on the five y-independent climate axes (depth excluded). */
+    private static boolean boxContains(Climate.ParameterPoint p, Climate.TargetPoint t) {
+        return within(p.temperature(), t.temperature())
+            && within(p.humidity(), t.humidity())
+            && within(p.continentalness(), t.continentalness())
+            && within(p.erosion(), t.erosion())
+            && within(p.weirdness(), t.weirdness());
+    }
+
+    private static boolean within(Climate.Parameter par, long v) {
+        return v >= par.min() && v <= par.max();
+    }
+
+    /** Seeded per-1024-block-cell uniform in [0,1) (fourth salt, uncorrelated). */
+    private double cellUnit(int qx, int qz) {
+        long cellX = qx >> CELL_SHIFT_QUARTS;
+        long cellZ = qz >> CELL_SHIFT_QUARTS;
+        long h = (worldSeed ^ 0x2545F4914F6CDD1DL) ^ (cellX * 0x9E6C63D0676A9A99L) ^ (cellZ * 0xC2B2AE3D27D4EB4FL);
+        h = h * 0x9E6C63D0676A9A99L + 0x165667B19E3779F9L;
+        h ^= (h >>> 32);
+        return Math.floorMod(h, 1_000_000) / 1_000_000.0;
     }
 
     /** Vanilla land biomes only; oceans/rivers/beaches/caves stay as-is. */
@@ -341,6 +492,10 @@ public final class BiomePrevalenceFilter extends BiomeSource {
         Climate.ParameterList<Holder<Biome>> all =
             (Climate.ParameterList<Holder<Biome>>) parametersMethod.invoke(delegate);
 
+        if (this.shadowGroups == null) {
+            resolveShadowGroups(all);
+        }
+
         List<Pair<Climate.ParameterPoint, Holder<Biome>>> vanillaEntries = new ArrayList<>();
         for (Pair<Climate.ParameterPoint, Holder<Biome>> entry : all.values()) {
             boolean ours = entry.getSecond().unwrapKey()
@@ -380,6 +535,50 @@ public final class BiomePrevalenceFilter extends BiomeSource {
         } else {
             LOGGER.warn("[prevalence] reserved-cell assignment disabled: only {}/{} reserved biomes"
                 + " resolved from the delegate biome set.", found, RESERVED_BIOME_IDS.length);
+        }
+    }
+
+    /**
+     * Resolves the shadow groups against the LIVE parameter list: holders by
+     * key path, ParameterPoints straight from the injected entries (ground
+     * truth — the same boxes the RTree was built from).
+     */
+    @SuppressWarnings("unchecked")
+    private void resolveShadowGroups(Climate.ParameterList<Holder<Biome>> all) {
+        java.util.Map<String, Pair<Climate.ParameterPoint, Holder<Biome>>> ourEntries = new java.util.HashMap<>();
+        for (Pair<Climate.ParameterPoint, Holder<Biome>> entry : all.values()) {
+            entry.getSecond().unwrapKey().ifPresent(k -> {
+                if (BicBiomeCraft.MODID.equals(k.location().getNamespace())) {
+                    ourEntries.put(k.location().getPath(), entry);
+                }
+            });
+        }
+        java.util.Map<ResourceKey<Biome>, ShadowGroup> map = new java.util.HashMap<>();
+        for (int g = 0; g < SHADOW_ROTATION.length; g++) {
+            String[] paths = SHADOW_ROTATION[g];
+            Holder<Biome>[] holders = new Holder[paths.length];
+            Climate.ParameterPoint[] points = new Climate.ParameterPoint[paths.length];
+            boolean complete = true;
+            for (int i = 0; i < paths.length; i++) {
+                Pair<Climate.ParameterPoint, Holder<Biome>> entry = ourEntries.get(paths[i]);
+                if (entry == null) {
+                    LOGGER.warn("[prevalence] shadow group member {} not found in parameter list; group {} skipped",
+                        paths[i], paths[0]);
+                    complete = false;
+                    break;
+                }
+                holders[i] = entry.getSecond();
+                points[i] = entry.getFirst();
+            }
+            if (complete && holders[0].unwrapKey().isPresent()) {
+                map.put(holders[0].unwrapKey().get(),
+                    new ShadowGroup(holders, points, SHADOW_WEIGHTS[g]));
+            }
+        }
+        if (!map.isEmpty()) {
+            this.shadowGroups = map;
+            LOGGER.info("[prevalence] shadow rotation active: {} containment groups split by V7.0"
+                + " weights inside the shadowed boxes (climate list untouched).", map.size());
         }
     }
 
