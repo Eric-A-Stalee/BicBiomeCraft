@@ -39,11 +39,16 @@ public final class DebugWorldGenDriver {
     public static void onServerStarted(ServerStartedEvent event) {
         String spec = System.getenv("BBC_FORCEGEN");
         String censusSpec = System.getenv("BBC_BIOMECENSUS");
+        String diagSpec = System.getenv("BBC_BIOMEDIAG");
         boolean haveForcegen = spec != null && !spec.isEmpty();
         boolean haveCensus = censusSpec != null && !censusSpec.isEmpty();
-        if (!haveForcegen && !haveCensus) return;
+        boolean haveDiag = diagSpec != null && !diagSpec.isEmpty();
+        if (!haveForcegen && !haveCensus && !haveDiag) return;
 
         ServerLevel level = event.getServer().overworld();
+        if (haveDiag) {
+            runClimateDiag(level);
+        }
         if (haveCensus) {
             for (String areaSpec : censusSpec.split(";")) {
                 runCensus(level, areaSpec.trim());
@@ -56,6 +61,180 @@ public final class DebugWorldGenDriver {
         }
         LOGGER.info("[forcegen] all areas done — stopping server");
         event.getServer().halt(false);
+    }
+
+    /**
+     * Climate-parameter diagnosis for injected biomes that never generate,
+     * gated behind BBC_BIOMEDIAG=1 (task #40). For every bicbiomecraft entry
+     * in the live multi-noise parameter list it probes a 3-per-axis interior
+     * grid of its declared ParameterPoint box, asks the real RTree
+     * (ParameterList.findValue) who wins each probe, and logs win counts plus
+     * the manual fitness math (sum of squared axis distances + squared
+     * offset) — concrete numbers for WHY an entry loses: positive-fitness
+     * loss vs exact-fitness tie lost to RTree ordering. Also reports exact
+     * duplicate ParameterPoints among our entries (duplicates can never both
+     * win anywhere).
+     */
+    @SuppressWarnings("unchecked")
+    private static void runClimateDiag(ServerLevel level) {
+        net.minecraft.world.level.biome.BiomeSource src =
+            level.getChunkSource().getGenerator().getBiomeSource();
+        if (src instanceof BiomePrevalenceFilter) {
+            src = ((BiomePrevalenceFilter) src).delegateSource();
+        }
+        if (!(src instanceof net.minecraft.world.level.biome.MultiNoiseBiomeSource)) {
+            LOGGER.warn("[diag] biome source is {} (not MultiNoiseBiomeSource) — cannot diagnose",
+                src.getClass().getSimpleName());
+            return;
+        }
+        net.minecraft.world.level.biome.Climate.ParameterList<Holder<Biome>> list;
+        try {
+            java.lang.reflect.Method parametersMethod =
+                net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
+                    net.minecraft.world.level.biome.MultiNoiseBiomeSource.class, "m_274409_");
+            list = (net.minecraft.world.level.biome.Climate.ParameterList<Holder<Biome>>)
+                parametersMethod.invoke(src);
+        } catch (Exception e) {
+            LOGGER.error("[diag] failed to reflect parameter list", e);
+            return;
+        }
+
+        java.util.List<Pair<net.minecraft.world.level.biome.Climate.ParameterPoint, Holder<Biome>>> entries =
+            list.values();
+        LOGGER.info("[diag] parameter list has {} entries total", entries.size());
+
+        // Exact-duplicate ParameterPoints among our entries
+        for (int i = 0; i < entries.size(); i++) {
+            if (!isOurs(entries.get(i).getSecond())) continue;
+            for (int j = i + 1; j < entries.size(); j++) {
+                if (!isOurs(entries.get(j).getSecond())) continue;
+                if (entries.get(i).getFirst().equals(entries.get(j).getFirst())) {
+                    LOGGER.info("[diag] DUPLICATE point: entry {} ({}) == entry {} ({}) — only one can ever win",
+                        i, name(entries.get(i).getSecond()), j, name(entries.get(j).getSecond()));
+                }
+            }
+        }
+
+        for (int i = 0; i < entries.size(); i++) {
+            if (!isOurs(entries.get(i).getSecond())) continue;
+            diagnoseEntry(list, entries, i);
+        }
+    }
+
+    private static boolean isOurs(Holder<Biome> biome) {
+        return biome.unwrapKey()
+            .map(k -> k.location().getNamespace().equals(BicBiomeCraft.MODID))
+            .orElse(false);
+    }
+
+    private static String name(Holder<Biome> biome) {
+        return biome.unwrapKey().map(k -> k.location().toString()).orElse("?");
+    }
+
+    private static void diagnoseEntry(
+            net.minecraft.world.level.biome.Climate.ParameterList<Holder<Biome>> list,
+            java.util.List<Pair<net.minecraft.world.level.biome.Climate.ParameterPoint, Holder<Biome>>> entries,
+            int ourIdx) {
+        net.minecraft.world.level.biome.Climate.ParameterPoint p = entries.get(ourIdx).getFirst();
+        String ourName = name(entries.get(ourIdx).getSecond());
+
+        long[][] axisProbes = new long[][] {
+            interiorProbes(p.temperature()), interiorProbes(p.humidity()),
+            interiorProbes(p.continentalness()), interiorProbes(p.erosion()),
+            interiorProbes(p.depth()), interiorProbes(p.weirdness())
+        };
+
+        int probeCount = 0, ourWins = 0;
+        java.util.Map<String, Integer> winners = new java.util.HashMap<>();
+        long ourCenterFitness = -1;
+        long bestCenterFitness = Long.MAX_VALUE;
+        int centerZeroTies = 0;
+        StringBuilder centerTieNames = new StringBuilder();
+
+        long[] center = new long[] {
+            mid(p.temperature()), mid(p.humidity()), mid(p.continentalness()),
+            mid(p.erosion()), mid(p.depth()), mid(p.weirdness())
+        };
+
+        // Manual fitness at box center against every entry
+        for (int j = 0; j < entries.size(); j++) {
+            long f = fitness(entries.get(j).getFirst(), center);
+            if (j == ourIdx) ourCenterFitness = f;
+            if (f < bestCenterFitness) bestCenterFitness = f;
+        }
+        for (int j = 0; j < entries.size(); j++) {
+            long f = fitness(entries.get(j).getFirst(), center);
+            if (f == bestCenterFitness) {
+                centerZeroTies++;
+                if (centerTieNames.length() < 220) {
+                    if (centerTieNames.length() > 0) centerTieNames.append(", ");
+                    centerTieNames.append(j).append(':').append(name(entries.get(j).getSecond()));
+                }
+            }
+        }
+
+        for (long t : axisProbes[0]) for (long h : axisProbes[1]) for (long c : axisProbes[2])
+        for (long e : axisProbes[3]) for (long d : axisProbes[4]) for (long w : axisProbes[5]) {
+            net.minecraft.world.level.biome.Climate.TargetPoint target =
+                new net.minecraft.world.level.biome.Climate.TargetPoint(t, h, c, e, d, w);
+            Holder<Biome> winner = list.findValue(target);
+            probeCount++;
+            String wn = name(winner);
+            winners.merge(wn, 1, Integer::sum);
+            if (wn.equals(ourName)) ourWins++;
+        }
+
+        String topWinners = winners.entrySet().stream()
+            .sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed())
+            .limit(4)
+            .map(e -> e.getKey() + "=" + e.getValue())
+            .reduce((a, b) -> a + ", " + b).orElse("-");
+
+        LOGGER.info("[diag] entry {} {}: T[{}] H[{}] C[{}] E[{}] D[{}] W[{}] off={}",
+            ourIdx, ourName,
+            span(p.temperature()), span(p.humidity()), span(p.continentalness()),
+            span(p.erosion()), span(p.depth()), span(p.weirdness()), p.offset());
+        LOGGER.info("[diag]   center fitness: ours={} best={} tiedAtBest={} [{}]",
+            ourCenterFitness, bestCenterFitness, centerZeroTies, centerTieNames);
+        LOGGER.info("[diag]   interior probes: wins {}/{}; top winners: {}",
+            ourWins, probeCount, topWinners);
+    }
+
+    /** Strictly interior probe values: {25%, 50%, 75%} of the span (or the point itself). */
+    private static long[] interiorProbes(net.minecraft.world.level.biome.Climate.Parameter par) {
+        if (par.min() == par.max()) return new long[] { par.min() };
+        long quarter = (par.max() - par.min()) / 4;
+        return new long[] { par.min() + quarter, mid(par), par.max() - quarter };
+    }
+
+    private static long mid(net.minecraft.world.level.biome.Climate.Parameter par) {
+        return (par.min() + par.max()) / 2;
+    }
+
+    private static String span(net.minecraft.world.level.biome.Climate.Parameter par) {
+        return String.format("%.3f..%.3f", par.min() / 10000.0, par.max() / 10000.0);
+    }
+
+    /** fitness = sum(square(axis distance)) + square(offset), per Climate.RTree (javap-verified). */
+    private static long fitness(net.minecraft.world.level.biome.Climate.ParameterPoint p, long[] c) {
+        long f = sq(axisDist(p.temperature(), c[0]))
+               + sq(axisDist(p.humidity(), c[1]))
+               + sq(axisDist(p.continentalness(), c[2]))
+               + sq(axisDist(p.erosion(), c[3]))
+               + sq(axisDist(p.depth(), c[4]))
+               + sq(axisDist(p.weirdness(), c[5]))
+               + sq(p.offset());
+        return f;
+    }
+
+    private static long axisDist(net.minecraft.world.level.biome.Climate.Parameter par, long v) {
+        if (v < par.min()) return par.min() - v;
+        if (v > par.max()) return v - par.max();
+        return 0L;
+    }
+
+    private static long sq(long v) {
+        return v * v;
     }
 
     /**

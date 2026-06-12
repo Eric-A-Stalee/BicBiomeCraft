@@ -686,3 +686,101 @@ worldgen ran, filter active on integrated server) clean; jar deployed.
   archetypes essentially never generate (~0% census) due to the same
   tie-break behavior — needs its own decision (maybe filter-style boosting
   or full-weirdness boxes + thinning).
+
+## Five custom saplings: genuine V7.0 art (2026-06-12, session 8 cont.)
+
+Same one-step fix as white_sapling (bb74507) applied to the five custom
+saplings still rendering as tinted vanilla oak. Mappings verified THREE
+ways before touching anything — the memory traceability table, the V7.0
+source itself (`mod_tung.java` lines 226-241: second ctor arg = sprite
+index, image_part_{index+1}.png), and a visual palette check against each
+family's leaf art:
+
+| Sapling | Sprite idx | V7.0 file | Named copy |
+|---|---|---|---|
+| glass_sapling  | 32 | image_part_033 | textures/block/glass_sapling.png |
+| nether_sapling | 33 | image_part_034 | textures/block/nether_sapling.png |
+| purple_sapling | 34 | image_part_035 | textures/block/purple_sapling.png |
+| tung_sapling   | 35 | image_part_036 | textures/block/tung_sapling.png |
+| yellow_sapling | 36 | image_part_037 | textures/block/yellow_sapling.png |
+
+None skipped — all five mappings were unambiguous. Static block models
+(`minecraft:block/cross`) + item models (`minecraft:item/generated`);
+TintedBlockModelLoader now excludes the whole STATIC_ART_SAPLING_COLORS
+set (the six custom families) from dynamic oak-sprite generation;
+`ZoneType.colorForFamily` returns 0xFFFFFF for all six so the art shows
+untinted (tinted-vanilla variants keep their explicit per-definition
+tintColor — they never reach that path).
+
+Verified via runClient: dynamic sapling models **34 → 29** (exactly the 5
+converted), zero model/texture errors mentioning any of the five, atlas
+built, menu reached. Commit 75638fc.
+
+## Task #40: DEATH/WASTELAND/GEOMETRIC never generate (2026-06-12, session 8 cont.)
+
+### Diagnosis (new BBC_BIOMEDIAG mode in DebugWorldGenDriver)
+
+Probes every bicbiomecraft entry's declared climate box on a 3-per-axis
+interior grid against the LIVE parameter list (7629 entries) using the real
+RTree (`ParameterList.findValue`) plus manual fitness math. Three distinct
+mechanisms, all quantified:
+
+- **tung_pillar_surface / tung_triangle_surface**: declare IDENTICAL
+  ParameterPoints (duplicate — only one could ever win anywhere), and both
+  win **0/243** probes: every probe goes to our own
+  `tung_tmountain_hills_dramatic`, whose box (T[-0.45..0.2] H[-0.35..0.1]
+  E[-1..-0.375] W[full]) fully contains the geometric box (T[-0.15..0.2]
+  H[-0.1..0.1] E[-1..-0.375] W[0.4..1]) and wins the exact-fitness-0 tie.
+- **tung_wland_surface**: wins **0/243** probes — fully shadowed by our own
+  `tung_savanna_surface` (T[0.2..1] H[-1..-0.1] E[0.05..0.45] W[full]
+  contains wland's box; minecraft:desert also ties at fitness 0).
+- **tung_death_surface**: wins **243/243** probes of its own box — but the
+  box (T≥0.55, H≤-0.35, E≥0.45, W≤-0.4) is a near-zero-measure region of
+  the actual noise field: **9/160801 census samples = 0.01%**. Its
+  hills_dramatic variant is an exact duplicate → permanent 0%.
+
+Bonus finding (pre-existing, NOT touched): tung_ghills, tung_tmountain,
+tung_fisland and tung_death hills/base pairs are exact duplicates of each
+other, and tung_sforest_hills == tung_meadow_hills — same all-or-nothing
+shadowing within our own list.
+
+### Remedy
+
+Option (a) climate-point adjustment REJECTED on diagnosis: winning would
+require displacing the containing tmountain/savanna boxes (disturbs the
+other biomes — forbidden) and fbdfe5b already measured tie flips as
+all-or-nothing. Option (b) implemented: **reserved rare cells** in the
+existing registered BiomePrevalenceFilter (inverse of thinning). A second
+seeded hash (different constants than KEEP_RATIO's) reserves
+**RESERVE_RATIO = 0.04** of the 1024-block cells; in a reserved cell a
+VANILLA LAND pick is replaced by one of the four archetype biomes, chosen
+per-cell proportional to their V7.0 `BiomeType.generationWeight` provenance
+(WASTELAND 10 : PILLAR 2 : TRIANGLE 2 : DEATH 1). Ocean/river/beach/cave
+picks and ALL bicbiomecraft picks are never replaced → the other 32 biomes
+are mathematically untouched. No new codec state — same save-safe
+registered biome source.
+
+### Census proof (same world/seed, matched windows)
+
+±12.8k step 64 (160801 samples), before → after:
+wland 0→**0.70%**, triangle 0→**0.31%**, pillar 0→**0.09%**,
+death 0.01→**0.04%**; ours 21.1→22.2%. ±25.6k step 128 (less lumpy):
+wland **0.88%**, pillar **0.22%**, triangle **0.17%**, death **0.13%** —
+combined **1.40%**, inside the 1-3% target. Stability: every other biome's
+sample count is **byte-identical** to baseline in the matched window
+(swinter 7525, sforest 7494/5178, ghills 3015, gswamp 1736, savanna
+1024/614, ... dmountain 19). Five consecutive boot/save/reload cycles:
+filter decoded from level.dat each time, zero ERROR lines, clean
+"All dimensions are saved".
+
+### Needs in-game eyes (task #40 + saplings)
+
+- The five sapling items/blocks read as their V7.0 art (pink-red tung, red
+  nether, cyan glass, purple, yellow) in world and inventory, untinted.
+- New terrain: occasional 1024-block patches of Tung Wasteland (sandstone,
+  dead bushes), rarer Pillar/Triangle geometric patches, rare Tung Death
+  (netherrack/soul sand). Patch edges are hard cell borders — judge whether
+  the transition reads acceptably.
+- RESERVE_RATIO (BiomePrevalenceFilter) is the single tuning knob:
+  0.04 of cells ≈ 1.4% surfaced combined share (~1/3 of cells are
+  replaceable vanilla land). Per-archetype mix follows the V7.0 weights.
