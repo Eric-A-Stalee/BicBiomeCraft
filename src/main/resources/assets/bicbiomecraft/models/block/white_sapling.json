@@ -1,6 +1,6 @@
 {
     "parent": "minecraft:block/cross",
     "textures": {
-        "cross": "bicbiomecraft:block/huge_white_sapling"
+        "cross": "bicbiomecraft:block/white_sapling"
     }
 }
