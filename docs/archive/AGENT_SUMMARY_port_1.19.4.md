@@ -935,3 +935,80 @@ members, 5 containment-shadowed; some overlap) — all now generating.
 - Hot-dry savanna hills corners: occasional Desert Mountain surface.
 - Knobs: SHADOW_ROTATION/SHADOW_WEIGHTS (per-group), VARIANT_SPLIT,
   RESERVE_RATIO, KEEP_RATIO — all in BiomePrevalenceFilter.
+
+## Production-only fix: TerrainNoiseInjector SRG names (2026-06-12, session 8 cont.)
+
+### The bug
+
+User's production Prism log:
+`NoSuchFieldException: settings` at TerrainNoiseInjector.onWorldLoad:78 →
+"[BicTerrain] Terrain noise injection FAILED." → terrain ran pure vanilla.
+Root cause: reflection used dev (mojmap) member names only. Dev runs remap
+MC to official names so it always worked there; production Forge 1.19.4
+ships OFFICIAL class names but SRG member names (f_xxxxx_/m_xxxxx_), so the
+first `getDeclaredField("settings")` threw. A dev run can never catch this.
+
+### The fix
+
+New `TerrainNoiseInjector.getField(Class, devName, srgName)` helper: tries
+the mojmap name, falls back to the SRG name; DEBUG-logs which one matched;
+throws NoSuchFieldException naming BOTH if neither exists (the existing
+LOUD ERROR catch is unchanged). Applied to all three MC reflective lookups:
+
+| Class | dev (mojmap) | production SRG |
+|---|---|---|
+| NoiseBasedChunkGenerator | settings | f_64318_ |
+| NoiseGeneratorSettings (record) | noiseRouter | f_209353_ |
+| Holder.Reference | value | f_205752_ |
+
+`Unsafe.theUnsafe` is JDK — never remapped, left single-name.
+
+### Ground truth (production SRG jar + tsrg)
+
+javap -p against PrismLauncher's
+client-1.19.4-20230314.122934-srg.jar (the actual production classes):
+- `private final net.minecraft.core.Holder<...NoiseGeneratorSettings> f_64318_;`
+  on NoiseBasedChunkGenerator (only Holder<NoiseGeneratorSettings> field)
+- `private final net.minecraft.world.level.levelgen.NoiseRouter f_209353_;`
+  on NoiseGeneratorSettings (only NoiseRouter field)
+- `private T f_205752_;` on Holder$Reference (only T field; non-final, so
+  the Unsafe swap still works)
+
+Cross-checked in srg_to_official_1.19.4.tsrg (ForgeGradle cache): line
+182787 `f_64318_ settings` under NoiseBasedChunkGenerator (182784), 183232
+`f_209353_ noiseRouter` under NoiseGeneratorSettings (183227), 63407
+`f_205752_ value` under Holder$Reference (63403). Record accessors and the
+`new NoiseRouter(...)` / `new NoiseGeneratorSettings(...)` constructor
+calls are direct (non-reflective) — reobfJar remaps those at build time.
+
+### Whole-tree reflection audit
+
+Grepped src/main/java for getDeclaredField/Method, Class.forName,
+getMethod/getField, getDeclaredConstructor, MethodHandles, unreflect,
+setAccessible, ObfuscationReflectionHelper. Only 4 files use reflection:
+- **TerrainNoiseInjector** — 3 MC lookups, dev-names only → FIXED (dual-name).
+- **BiomePrevalenceFilter** (wired) — ObfuscationReflectionHelper with SRG
+  `m_274409_` (MultiNoiseBiomeSource#parameters, tsrg 157179) and `f_62137_`
+  (ChunkGenerator#biomeSource, tsrg 177180). ORH remaps SRG→runtime in dev;
+  SRG IS the runtime name in production → already correct, untouched.
+- **DebugWorldGenDriver** (wired, env-var gated, inert in play) — ORH with
+  SRG `m_274409_` → already correct, untouched.
+- **BiomeSourceInjector** — SHELVED/unwired (no event registration anywhere);
+  uses dev-only names → not production-reachable; added a WARNING comment so
+  re-enabling it doesn't reintroduce this bug class.
+- Coremod `biome_injection_transformer.js` uses SRG `m_187175_`
+  (MultiNoiseBiomeSource#addBiomes, tsrg 157351) — confirmed working in
+  production, untouched. ZoneStorage/ClientProxy/TintedBlockModelLoader/
+  ClientZoneSync etc.: no reflection.
+
+### Verification
+
+- compileJava + full build clean (reobfJar OK).
+- Reobf'd jar bytecode (javap -c) carries all three dual-name string pairs.
+- Dev runServer:
+  `[BicTerrain] Injected terrain noise into NoiseRouter finalDensity (seed=3856978937433817112, sharpness=0.15, intensity=0.6).`
+  plus DEBUG `Resolved NoiseBasedChunkGenerator.settings via dev (mojmap) name.`
+  (and noiseRouter/value equivalents).
+- Jar deployed to PrismLauncher instances/1.19.4/minecraft/mods/ (694937 bytes).
+- Production proof = next Prism launch: grep latest.log for
+  `[BicTerrain] Injected terrain noise into NoiseRouter finalDensity`.

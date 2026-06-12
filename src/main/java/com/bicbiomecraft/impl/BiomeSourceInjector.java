@@ -43,7 +43,12 @@ public final class BiomeSourceInjector {
     /** SHELVED REFERENCE — unwired on 1.19.4 (superseded by the JS coremod).
      *  Note: on 1.19.4 MultiNoiseBiomeSource wraps the parameter list in an Either
      *  (direct vs. Holder<MultiNoiseBiomeSourceParameterList>), so the reflection
-     *  below would need rework before re-enabling. */
+     *  below would need rework before re-enabling.
+     *  WARNING: the getDeclaredField calls below use dev (mojmap) names only —
+     *  they throw NoSuchFieldException in production, where Forge ships SRG
+     *  member names (f_xxxxx_). If this is ever re-enabled, every lookup must
+     *  try both names (see TerrainNoiseInjector.getField) or use
+     *  ObfuscationReflectionHelper with SRG names (see BiomePrevalenceFilter). */
     public static void onWorldLoad(LevelEvent.Load event) {
         if (injected) return;
         if (!(event.getLevel() instanceof ServerLevel)) return;

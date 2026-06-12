@@ -42,6 +42,16 @@ import sun.misc.Unsafe;
  * - NoiseBasedChunkGenerator.settings field name unchanged ("settings" / f_64318_)
  * - Holder.Reference.value field name unchanged ("value" / f_205752_)
  *
+ * PRODUCTION vs DEV field names: in the dev workspace MC classes carry mojmap
+ * (official) member names ("settings"), but in production Forge ships SRG member
+ * names ("f_64318_") on official class names. Every reflective lookup below
+ * therefore tries BOTH names via getField(). SRG names verified with javap -p
+ * against the production jar
+ * (client-1.19.4-20230314.122934-srg.jar) and srg_to_official_1.19.4.tsrg:
+ * - NoiseBasedChunkGenerator: Holder<NoiseGeneratorSettings> settings = f_64318_
+ * - NoiseGeneratorSettings (record): NoiseRouter noiseRouter = f_209353_
+ * - Holder.Reference: T value = f_205752_
+ *
  * Registered on LevelEvent.Load/Unload in BicBiomeCraft.java.
  */
 public final class TerrainNoiseInjector {
@@ -55,6 +65,32 @@ public final class TerrainNoiseInjector {
     private static boolean injected = false;
 
     private TerrainNoiseInjector() {}
+
+    /**
+     * Looks up a declared field by its dev (mojmap) name first, then by its
+     * production SRG name. Dev runs remap MC to official names; production
+     * Forge ships SRG member names — reflection must handle both.
+     */
+    private static Field getField(Class<?> cls, String devName, String srgName)
+            throws NoSuchFieldException {
+        try {
+            Field f = cls.getDeclaredField(devName);
+            LOGGER.debug("[BicTerrain] Resolved {}.{} via dev (mojmap) name.",
+                    cls.getSimpleName(), devName);
+            return f;
+        } catch (NoSuchFieldException ignored) {
+            // fall through to SRG
+        }
+        try {
+            Field f = cls.getDeclaredField(srgName);
+            LOGGER.debug("[BicTerrain] Resolved {}.{} via SRG name {}.",
+                    cls.getSimpleName(), devName, srgName);
+            return f;
+        } catch (NoSuchFieldException ignored) {
+            throw new NoSuchFieldException(cls.getName()
+                    + " has neither dev name '" + devName + "' nor SRG name '" + srgName + "'");
+        }
+    }
 
     public static void onWorldLoad(LevelEvent.Load event) {
         if (injected) return;
@@ -75,7 +111,8 @@ public final class TerrainNoiseInjector {
             long worldSeed = level.getSeed();
 
             // Step 1: Get NoiseGeneratorSettings via reflection
-            Field settingsField = NoiseBasedChunkGenerator.class.getDeclaredField("settings");
+            // (dev mojmap "settings" / production SRG "f_64318_")
+            Field settingsField = getField(NoiseBasedChunkGenerator.class, "settings", "f_64318_");
             settingsField.setAccessible(true);
             @SuppressWarnings("unchecked")
             Holder<NoiseGeneratorSettings> settingsHolder =
@@ -83,7 +120,8 @@ public final class TerrainNoiseInjector {
             NoiseGeneratorSettings settings = settingsHolder.value();
 
             // Step 2: Get NoiseRouter (1.19+: NoiseRouterWithOnlyNoises merged into NoiseRouter)
-            Field routerField = NoiseGeneratorSettings.class.getDeclaredField("noiseRouter");
+            // Record component field (dev mojmap "noiseRouter" / production SRG "f_209353_")
+            Field routerField = getField(NoiseGeneratorSettings.class, "noiseRouter", "f_209353_");
             routerField.setAccessible(true);
             NoiseRouter router = (NoiseRouter) routerField.get(settings);
 
@@ -135,10 +173,12 @@ public final class TerrainNoiseInjector {
             // Replace the value inside the existing Holder.Reference via Unsafe.
             // Using Holder.direct() would crash on serialization ("Calling .codec() on HolderHolder").
             // The Reference holder's 'value' field is non-final, so Unsafe works.
+            // Unsafe is a JDK class — never remapped, single name is correct.
             Field unsafeField = Unsafe.class.getDeclaredField("theUnsafe");
             unsafeField.setAccessible(true);
             Unsafe unsafe = (Unsafe) unsafeField.get(null);
-            Field valueField = Holder.Reference.class.getDeclaredField("value");
+            // (dev mojmap "value" / production SRG "f_205752_")
+            Field valueField = getField(Holder.Reference.class, "value", "f_205752_");
             long valueOffset = unsafe.objectFieldOffset(valueField);
             unsafe.putObject(settingsHolder, valueOffset, newSettings);
 
