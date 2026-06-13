@@ -1,6 +1,0 @@
-{
-  "type": "forge:add_features",
-  "biomes": "#bicbiomecraft:has_zone_features",
-  "features": "bicbiomecraft:zone_surface",
-  "step": "local_modifications"
-}

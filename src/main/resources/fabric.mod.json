@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "bicbiomecraft",
+  "version": "${version}",
+  "name": "BicBiomeCraft",
+  "description": "Biome expansion mod adding 36 biomes with 16 sub-biome zones to the overworld.",
+  "authors": [
+    "tung362",
+    "Eric A Stalee"
+  ],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "icon": "assets/bicbiomecraft/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.bicbiomecraft.impl.BicBiomeCraftMod"
+    ],
+    "client": [
+      "com.bicbiomecraft.impl.BicBiomeCraftClient"
+    ]
+  },
+  "mixins": [
+    "bicbiomecraft.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}
