@@ -352,3 +352,70 @@ load as wildcard-adoptable.
 - Dev harness artifacts: run/world_ctg_before*, world_ctg_after, world_rt,
   world_ms_before, world_ms_after in the dev workspace are disposable test
   worlds; server.properties + drive.env restored to original/neutral.
+
+---
+
+# Session: three zone-system fixes (NBT serialization, debug counters, exotic seed-through)
+
+Three fixes applied on mc/1.20.1 in separate commits (64602f2, b6a76b6, a602623).
+All compile cleanly (BUILD SUCCESSFUL, zero errors). Jar copied to Prism
+1.20.1 mods folder. Dev server verification deferred (sandbox restrictions on
+long-running processes and file operations outside the worktree).
+
+## Fix 1 — NBT serialization: ListTag format (commit 64602f2)
+
+**Problem**: semicolon-delimited zoneNames/archetypeNames strings in a single
+`putString()` exceeded Java's 64KB modified-UTF8 limit at ~10k chunks
+(`UTFDataFormatException: encoded string too long: 80875 bytes`), silently
+corrupting zone persistence.
+
+**Solution**: replaced with parallel `ListTag<StringTag>` (tag names:
+`zoneNameList`, `archetypeNameList`). Each zone/archetype name is its own NBT
+string entry — no single string can exceed 64KB regardless of chunk count.
+
+**Legacy compatibility**: load() handles all four formats:
+1. New list-tag (zoneNameList/archetypeNameList)
+2. Semicolon-string (zoneNames/archetypeNames from 879d83c)
+3. Pre-archetype zoneNames-only string
+4. Ancient ordinal int array
+
+Save always writes list-tag format. Load/save count logged at INFO.
+
+## Fix 2 — zone_decor DEBUG counter (commit b6a76b6)
+
+Added `[zone_decor]` DEBUG log line to ZoneDecorationFeature.place() that
+logs the resolved zone type, biome id, and archetype for every decorated chunk.
+Complements the existing `[zone_surface]` counter in ZoneSurfaceFeature (which
+was already present on 1.20.1). Together they enable zone census aggregation
+from production debug.log.
+
+## Fix 3 — exotic seed-through override in consensus (commit a602623)
+
+**Problem**: consensus-pull always found a cosmetic neighbor within 16 chunks
+in contiguous play. The Voronoi roll (which produces exotics at ~10% declared
+weight) only fired when ZERO same-archetype neighbors existed — effectively
+never. User's 9,937-chunk world had ZERO exotic/hybrid zones.
+
+**Solution**: when consensus finds a cosmetic neighbor AND the Voronoi roll
+produces an exotic/hybrid zone type (NETHER, GLASS, CRYSTAL, MUSHROOM + 4
+hybrids), override with probability `EXOTIC_SEED_CHANCE = 0.15` (~1 in 7
+eligible frontier chunks). Once seeded, subsequent consensus naturally adopts
+the exotic zone and grows it into a contiguous multi-chunk region.
+
+**Design constraints**:
+- Only cosmetic->exotic override; never exotic->cosmetic (exotic neighbors
+  always adopted — exotics are precious)
+- Override check happens BEFORE putIfAbsent (thread-safety unchanged)
+- Deterministic LCG-hash random from world seed + chunk position (not
+  java.util.Random), uncorrelated with Voronoi cell hash (separate seed offset)
+- Declared zone weights unchanged
+- `ZoneType.isExoticOrHybrid()` added to data layer
+- INFO log on every seed-through event
+
+## Verification status
+
+- **VERIFIED**: compileJava zero errors, full build (7 tasks, BUILD SUCCESSFUL)
+- **VERIFIED**: jar `bicbiomecraft-8.0.0-1.20.1.jar` deployed to Prism 1.20.1 mods
+- **PENDING**: dev server round-trip (NBT format upgrade), zone_decor log lines,
+  exotic zone tally + coherence check. Must be verified in user's next Prism
+  flight or via manual drive-server-zonetally.sh run.
