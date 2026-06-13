@@ -3,6 +3,7 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
+import com.bicbiomecraft.data.ZoneWeight;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -152,12 +153,14 @@ public class ZoneStorage extends SavedData {
     }
 
     /**
-     * Probability that a frontier chunk overrides cosmetic consensus with an
-     * exotic/hybrid Voronoi roll.  ~1 in 7 eligible frontier chunks seeds a new
-     * exotic region; subsequent consensus naturally grows it into a contiguous
-     * multi-chunk patch. This is the INITIATION rate, not final coverage.
+     * Amplifier for exotic seed-through: the actual seed chance for a given
+     * exotic zone = min(declaredWeight * EXOTIC_AMPLIFIER, EXOTIC_SEED_CAP).
+     * A 1% declared exotic gets ~5% seed chance; a 14% mushroom-in-swamp
+     * gets the capped 15%. This prevents rare exotics from flooding via
+     * consensus after a single seed event. Tunable.
      */
-    static final double EXOTIC_SEED_CHANCE = 0.15;
+    static final double EXOTIC_AMPLIFIER = 2.0;
+    static final double EXOTIC_SEED_CAP = 0.10;
 
     /**
      * Seed offset for the exotic seed-through deterministic random, ensuring
@@ -205,13 +208,14 @@ public class ZoneStorage extends SavedData {
                 ZoneType voronoiRoll = ZoneResolver.getZone(seed, blockX, blockZ, archetype);
 
                 if (voronoiRoll.isExoticOrHybrid()) {
-                    // Deterministic seeded random from world seed + chunk position
-                    // (same LCG-hash approach as ZoneResolver.hashCell)
+                    double declaredWeight = getDeclaredWeight(archetype, voronoiRoll);
+                    double seedChance = Math.min(declaredWeight * EXOTIC_AMPLIFIER, EXOTIC_SEED_CAP);
                     double seedRoll = exoticSeedRoll(seed, chunkX, chunkZ);
-                    if (seedRoll < EXOTIC_SEED_CHANCE) {
+                    if (seedRoll < seedChance) {
                         assigned = voronoiRoll;
-                        LOGGER.info("[zone] Exotic seed-through: chunk {},{} zone={} overriding consensus neighbor {} (Voronoi roll, p={})",
-                            chunkX, chunkZ, voronoiRoll.name(), neighbor.name(), EXOTIC_SEED_CHANCE);
+                        LOGGER.info("[zone] Exotic seed-through: chunk {},{} zone={} overriding consensus neighbor {} (weight={}, p={})",
+                            chunkX, chunkZ, voronoiRoll.name(), neighbor.name(),
+                            String.format("%.3f", declaredWeight), String.format("%.3f", seedChance));
                     }
                 }
             }
@@ -242,6 +246,14 @@ public class ZoneStorage extends SavedData {
         hash = hash * 6364136223846793005L + 1442695040888963407L;
         hash = hash * 6364136223846793005L + 1442695040888963407L;
         return ((double) ((hash >>> 16) & 0xFFFFFFFFL)) / 4294967296.0;
+    }
+
+    private static double getDeclaredWeight(BiomeType archetype, ZoneType zone) {
+        if (archetype == null) return 0.01;
+        for (ZoneWeight w : archetype.zoneWeights()) {
+            if (w.zone() == zone) return w.weight();
+        }
+        return 0.01;
     }
 
     /**
