@@ -19,8 +19,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * THREAD SAFETY (1.14.4+):
  * In 1.14.4+, buildSurface() and decorate() run on WORKER THREADS.
  * This class must be safe to call from any thread:
- * - chunkZones is a ConcurrentHashMap (lock-free reads/writes)
- * - Zone assignment uses neighbor consensus (pull), not flood-fill (push)
+ * - chunkZones is a ConcurrentHashMap (lock-free reads/writes) of immutable
+ *   ZoneEntry records (zone + archetype stay atomic under putIfAbsent races)
+ * - Zone assignment uses neighbor consensus (pull), not flood-fill (push),
+ *   BOUNDED by biome archetype (see ZoneEntry/findNeighborZone javadoc)
  * - Each chunk only writes its OWN entry -- never writes other chunks' entries
  * - setDirty() is deferred: sets a flag that the server tick flushes
  * - Cached singleton set during LevelEvent.Load, read from worker threads
@@ -50,16 +52,45 @@ public class ZoneStorage extends SavedData {
 
     private static final String DATA_NAME = "bicbiomecraft_zones";
 
-    private final Map<Long, ZoneType> chunkZones = new ConcurrentHashMap<>();
+    /**
+     * Immutable per-chunk record: the assigned zone plus the BiomeType
+     * archetype the chunk was generated as. The archetype BOUNDS neighbor
+     * consensus (findNeighborZone adopts same-archetype neighbors only),
+     * restoring the 1.7.10 invariant that a zone is a property of the BIOME
+     * REGION -- the original flood-fill stopped at biome edges, but the
+     * consensus port dropped that check because BiomeSource.getNoiseBiome()
+     * is not worker-thread-safe. The archetype arrives as a getOrAssignZone
+     * parameter instead, so no biome lookups happen off-thread.
+     *
+     * archetype == null means "unknown" (legacy pre-archetype saves, client
+     * sync entries) and is treated as wildcard: adoptable by any requester.
+     * Immutability keeps zone+archetype atomic under ConcurrentHashMap
+     * putIfAbsent races.
+     */
+    private static final class ZoneEntry {
+        final ZoneType zone;
+        final BiomeType archetype;
+
+        ZoneEntry(ZoneType zone, BiomeType archetype) {
+            this.zone = zone;
+            this.archetype = archetype;
+        }
+    }
+
+    private final Map<Long, ZoneEntry> chunkZones = new ConcurrentHashMap<>();
 
     private static final int CONSENSUS_RADIUS = 16;
 
     private static final ZoneType[] ZONE_VALUES = ZoneType.values();
 
     private static final Map<String, ZoneType> ZONE_BY_NAME = new HashMap<>();
+    private static final Map<String, BiomeType> ARCHETYPE_BY_NAME = new HashMap<>();
     static {
         for (ZoneType z : ZONE_VALUES) {
             ZONE_BY_NAME.put(z.name(), z);
+        }
+        for (BiomeType b : BiomeType.values()) {
+            ARCHETYPE_BY_NAME.put(b.name(), b);
         }
     }
 
@@ -85,11 +116,19 @@ public class ZoneStorage extends SavedData {
     private static int keyZ(long key) { return (int) (key & 0xFFFFFFFFL); }
 
     public ZoneType getZone(int chunkX, int chunkZ) {
-        return chunkZones.get(key(chunkX, chunkZ));
+        ZoneEntry entry = chunkZones.get(key(chunkX, chunkZ));
+        return entry != null ? entry.zone : null;
     }
 
+    /**
+     * Direct write without an archetype (stored as null = wildcard). Only the
+     * CLIENT uses this (ZoneSyncMessage carries just chunkX/chunkZ/zoneOrdinal
+     * -- archetype deliberately does NOT sync: the client never runs neighbor
+     * consensus, it only reads stored zones and falls back to deterministic
+     * Voronoi, so the archetype would be dead weight on the wire).
+     */
     public void setZone(int chunkX, int chunkZ, ZoneType zone) {
-        chunkZones.put(key(chunkX, chunkZ), zone);
+        chunkZones.put(key(chunkX, chunkZ), new ZoneEntry(zone, null));
         setDirtyDeferred();
     }
 
@@ -99,26 +138,33 @@ public class ZoneStorage extends SavedData {
      *
      * Neighbor consensus on 1.18.2+ does NOT use BiomeSource.getNoiseBiome() because
      * it requires a Climate.Sampler which is not available on worker threads.
-     * Instead, it searches for the nearest same-zone neighbor by stored entries only.
+     * Instead, it searches for the nearest stored SAME-ARCHETYPE neighbor (see
+     * ZoneEntry javadoc): adopting any stored neighbor regardless of biome let
+     * one early roll flood winner-takes-all through contiguously generated
+     * terrain across biome boundaries (measured: a contiguous 53x53-chunk
+     * swath + spawn region, 1,695 assigned chunks, collapsed to THREE zone
+     * families with zero exotics/hybrids despite ~10% declared weight).
+     * Zero same-archetype neighbors within CONSENSUS_RADIUS means a
+     * fresh deterministic Voronoi roll -- each biome region rolls its own zone.
      */
     public ZoneType getOrAssignZone(long seed, int chunkX, int chunkZ, BiomeType archetype) {
-        ZoneType existing = getZone(chunkX, chunkZ);
-        if (existing != null) return existing;
+        ZoneEntry existing = chunkZones.get(key(chunkX, chunkZ));
+        if (existing != null) return existing.zone;
 
-        ZoneType neighbor = findNeighborZone(chunkX, chunkZ);
+        ZoneType neighbor = findNeighborZone(chunkX, chunkZ, archetype);
         if (neighbor != null) {
-            ZoneType race = chunkZones.putIfAbsent(key(chunkX, chunkZ), neighbor);
+            ZoneEntry race = chunkZones.putIfAbsent(key(chunkX, chunkZ), new ZoneEntry(neighbor, archetype));
             setDirtyDeferred();
-            return race != null ? race : neighbor;
+            return race != null ? race.zone : neighbor;
         }
 
         int blockX = chunkX * 16 + 8;
         int blockZ = chunkZ * 16 + 8;
         ZoneType zone = ZoneResolver.getZone(seed, blockX, blockZ, archetype);
 
-        ZoneType raceWinner = chunkZones.putIfAbsent(key(chunkX, chunkZ), zone);
+        ZoneEntry raceWinner = chunkZones.putIfAbsent(key(chunkX, chunkZ), new ZoneEntry(zone, archetype));
         setDirtyDeferred();
-        return raceWinner != null ? raceWinner : zone;
+        return raceWinner != null ? raceWinner.zone : zone;
     }
 
     /**
@@ -141,20 +187,25 @@ public class ZoneStorage extends SavedData {
     }
 
     /**
-     * Searches outward in expanding square rings for the nearest chunk
-     * that already has a zone assigned. Does NOT check biome archetype --
-     * on 1.18.2+ we cannot safely call BiomeSource.getNoiseBiome() from
-     * worker threads without a Climate.Sampler.
+     * Searches outward in expanding square rings for the nearest stored chunk
+     * whose archetype matches the requester's EXACT BiomeType (the identity
+     * getOrAssignZone receives from BiomeDefinition.type() -- hills/base
+     * variants of one family already share a BiomeType, no extra grouping).
+     * Different-archetype neighbors are skipped and the ring search continues;
+     * legacy entries with null archetype are wildcard-adoptable. No biome
+     * lookups happen here -- the archetype arrives as a parameter, keeping
+     * this safe on worker threads (BiomeSource.getNoiseBiome() is not).
      */
-    private ZoneType findNeighborZone(int cx, int cz) {
+    private ZoneType findNeighborZone(int cx, int cz, BiomeType archetype) {
         for (int r = 1; r <= CONSENSUS_RADIUS; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.abs(dx) != r && Math.abs(dz) != r) continue;
 
-                    ZoneType z = chunkZones.get(key(cx + dx, cz + dz));
-                    if (z != null) {
-                        return z;
+                    ZoneEntry e = chunkZones.get(key(cx + dx, cz + dz));
+                    if (e != null
+                            && (e.archetype == null || archetype == null || e.archetype == archetype)) {
+                        return e.zone;
                     }
                 }
             }
@@ -171,7 +222,23 @@ public class ZoneStorage extends SavedData {
      * (DebugWorldGenDriver BBC_ZONETALLY). Decode keys with chunkXOf/chunkZOf.
      */
     public Map<Long, ZoneType> snapshotZones() {
-        return new HashMap<>(chunkZones);
+        Map<Long, ZoneType> out = new HashMap<>(chunkZones.size() * 2);
+        for (Map.Entry<Long, ZoneEntry> e : chunkZones.entrySet()) {
+            out.put(e.getKey(), e.getValue().zone);
+        }
+        return out;
+    }
+
+    /**
+     * Snapshot of every assigned chunk's stored archetype (null values for
+     * legacy/client entries), for the BBC_ZONETALLY per-archetype breakdown.
+     */
+    public Map<Long, BiomeType> snapshotArchetypes() {
+        Map<Long, BiomeType> out = new HashMap<>(chunkZones.size() * 2);
+        for (Map.Entry<Long, ZoneEntry> e : chunkZones.entrySet()) {
+            out.put(e.getKey(), e.getValue().archetype);
+        }
+        return out;
     }
 
     public static int chunkXOf(long key) { return keyX(key); }
@@ -192,6 +259,14 @@ public class ZoneStorage extends SavedData {
         }
     }
 
+    /**
+     * Three on-disk formats are readable (newest first):
+     * 1. chunkX/chunkZ int arrays + zoneNames + archetypeNames semicolon
+     *    strings (current; empty archetype token = null/wildcard entry)
+     * 2. chunkX/chunkZ + zoneNames only (pre-archetype) -> archetype = null,
+     *    wildcard-adoptable legacy data
+     * 3. chunkX/chunkZ + "zone" ordinal int array (legacy) -> archetype = null
+     */
     private void load(CompoundTag nbt) {
         chunkZones.clear();
 
@@ -202,11 +277,15 @@ public class ZoneStorage extends SavedData {
 
         if (nbt.contains("zoneNames")) {
             String[] names = nbt.getString("zoneNames").split(";", -1);
+            String[] archNames = nbt.contains("archetypeNames")
+                ? nbt.getString("archetypeNames").split(";", -1) : null;
             int count = Math.min(xs.length, Math.min(zs.length, names.length));
             for (int i = 0; i < count; i++) {
                 ZoneType zone = ZONE_BY_NAME.get(names[i]);
                 if (zone != null) {
-                    chunkZones.put(key(xs[i], zs[i]), zone);
+                    BiomeType archetype = (archNames != null && i < archNames.length)
+                        ? ARCHETYPE_BY_NAME.get(archNames[i]) : null;
+                    chunkZones.put(key(xs[i], zs[i]), new ZoneEntry(zone, archetype));
                 }
             }
         } else if (nbt.contains("zone")) {
@@ -215,7 +294,7 @@ public class ZoneStorage extends SavedData {
             for (int i = 0; i < count; i++) {
                 int ordinal = zones[i];
                 if (ordinal >= 0 && ordinal < ZONE_VALUES.length) {
-                    chunkZones.put(key(xs[i], zs[i]), ZONE_VALUES[ordinal]);
+                    chunkZones.put(key(xs[i], zs[i]), new ZoneEntry(ZONE_VALUES[ordinal], null));
                 }
             }
         }
@@ -224,23 +303,32 @@ public class ZoneStorage extends SavedData {
     @Override
     @SuppressWarnings("unchecked")
     public CompoundTag save(CompoundTag nbt) {
-        Map.Entry<Long, ZoneType>[] entries = chunkZones.entrySet().toArray(new Map.Entry[0]);
+        Map.Entry<Long, ZoneEntry>[] entries = chunkZones.entrySet().toArray(new Map.Entry[0]);
         int size = entries.length;
         int[] xs = new int[size];
         int[] zs = new int[size];
         StringBuilder names = new StringBuilder();
+        StringBuilder archs = new StringBuilder();
 
         for (int i = 0; i < size; i++) {
             long k = entries[i].getKey();
             xs[i] = keyX(k);
             zs[i] = keyZ(k);
-            if (i > 0) names.append(';');
-            names.append(entries[i].getValue().name());
+            if (i > 0) {
+                names.append(';');
+                archs.append(';');
+            }
+            ZoneEntry entry = entries[i].getValue();
+            names.append(entry.zone.name());
+            if (entry.archetype != null) {
+                archs.append(entry.archetype.name());
+            }
         }
 
         nbt.putIntArray("chunkX", xs);
         nbt.putIntArray("chunkZ", zs);
         nbt.putString("zoneNames", names.toString());
+        nbt.putString("archetypeNames", archs.toString());
         return nbt;
     }
 

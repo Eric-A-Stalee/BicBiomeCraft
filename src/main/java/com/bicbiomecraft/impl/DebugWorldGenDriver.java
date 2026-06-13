@@ -70,13 +70,16 @@ public final class DebugWorldGenDriver {
 
     /**
      * Realized sub-biome zone census, gated behind BBC_ZONETALLY=1. Dumps the
-     * authoritative in-memory ZoneStorage assignments accumulated during this
-     * boot's BBC_FORCEGEN generation: per-ZoneType chunk counts at INFO, and a
-     * per-chunk "[zonetally] chunk x,z ZONE" line at DEBUG (debug.log) for
+     * authoritative ZoneStorage assignments (fresh from this boot's
+     * BBC_FORCEGEN generation AND, now that persistence works, entries loaded
+     * from bicbiomecraft_zones.dat): per-ZoneType chunk counts at INFO, a
+     * per-archetype breakdown at INFO (the stored archetype that bounds
+     * neighbor consensus; "-" = legacy/null), and a per-chunk
+     * "[zonetally] chunk x,z ZONE ARCHETYPE" line at DEBUG (debug.log) for
      * offline aggregation. Measures REALIZED zone frequencies (after
      * neighbor-consensus dynamics), as opposed to the DECLARED weights in
-     * ZoneWeightTables. Run together with BBC_FORCEGEN — on its own the
-     * storage holds no fresh assignments and the tally is empty.
+     * ZoneWeightTables. On its own (no BBC_FORCEGEN) it dumps whatever the
+     * .dat held at boot — the persistence round-trip check.
      */
     private static void runZoneTally() {
         ZoneStorage storage = ZoneStorage.getServerInstance();
@@ -85,6 +88,7 @@ public final class DebugWorldGenDriver {
             return;
         }
         java.util.Map<Long, com.bicbiomecraft.data.ZoneType> snap = storage.snapshotZones();
+        java.util.Map<Long, com.bicbiomecraft.data.BiomeType> archSnap = storage.snapshotArchetypes();
         java.util.Map<com.bicbiomecraft.data.ZoneType, Integer> counts =
             new java.util.EnumMap<>(com.bicbiomecraft.data.ZoneType.class);
         for (com.bicbiomecraft.data.ZoneType z : snap.values()) {
@@ -97,10 +101,31 @@ public final class DebugWorldGenDriver {
             .forEach(e -> LOGGER.info("[zonetally]   {} = {} ({}%)",
                 e.getKey().name(), e.getValue(),
                 String.format("%.2f", 100.0 * e.getValue() / total)));
+
+        // Per-archetype realized distribution (archetype-bounded consensus
+        // means each archetype's biome regions roll zones independently).
+        java.util.Map<String, java.util.Map<com.bicbiomecraft.data.ZoneType, Integer>> byArch =
+            new java.util.TreeMap<>();
         for (java.util.Map.Entry<Long, com.bicbiomecraft.data.ZoneType> e : snap.entrySet()) {
-            LOGGER.debug("[zonetally] chunk {},{} {}",
+            com.bicbiomecraft.data.BiomeType arch = archSnap.get(e.getKey());
+            byArch.computeIfAbsent(arch == null ? "-" : arch.name(),
+                    k -> new java.util.EnumMap<>(com.bicbiomecraft.data.ZoneType.class))
+                .merge(e.getValue(), 1, Integer::sum);
+        }
+        for (java.util.Map.Entry<String, java.util.Map<com.bicbiomecraft.data.ZoneType, Integer>> a : byArch.entrySet()) {
+            int archTotal = a.getValue().values().stream().mapToInt(Integer::intValue).sum();
+            String dist = a.getValue().entrySet().stream()
+                .sorted(java.util.Map.Entry.<com.bicbiomecraft.data.ZoneType, Integer>comparingByValue().reversed())
+                .map(e -> e.getKey().name() + "=" + e.getValue())
+                .reduce((x, y) -> x + ", " + y).orElse("-");
+            LOGGER.info("[zonetally] archetype {} ({} chunks): {}", a.getKey(), archTotal, dist);
+        }
+
+        for (java.util.Map.Entry<Long, com.bicbiomecraft.data.ZoneType> e : snap.entrySet()) {
+            com.bicbiomecraft.data.BiomeType arch = archSnap.get(e.getKey());
+            LOGGER.debug("[zonetally] chunk {},{} {} {}",
                 ZoneStorage.chunkXOf(e.getKey()), ZoneStorage.chunkZOf(e.getKey()),
-                e.getValue().name());
+                e.getValue().name(), arch == null ? "-" : arch.name());
         }
     }
 
