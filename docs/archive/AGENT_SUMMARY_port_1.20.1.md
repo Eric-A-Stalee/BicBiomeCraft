@@ -419,3 +419,42 @@ the exotic zone and grows it into a contiguous multi-chunk region.
 - **PENDING**: dev server round-trip (NBT format upgrade), zone_decor log lines,
   exotic zone tally + coherence check. Must be verified in user's next Prism
   flight or via manual drive-server-zonetally.sh run.
+
+---
+
+## Session: Zone-boundary blending (2026-06-13)
+
+### Problem
+Screenshot evidence (2026-06-13_05.30.38.png) showed harsh chunk-aligned color
+boundaries where two different zones meet within the same biome archetype.
+Biome-archetype borders already had smooth transitions via c78797a (vanilla
+grass_block left at archetype edges, tinted by BlockColor handler), but
+zone-to-zone boundaries within the same archetype had no equivalent mechanism.
+
+### Changes
+- `ZoneSurfaceFeature`: added `ZONE_BLEND_WIDTH = 3` constant and
+  `isZoneBorderColumn()` / `isDifferentZoneSameArchetype()` methods. Per-column
+  surface replacement now checks 4 cardinal neighbor chunks via ZoneStorage; if
+  within 3 blocks of a chunk edge with a different-zone same-archetype neighbor,
+  places vanilla `grass_block` + `dirt` instead of the zone's
+  `ParameterizedGrassBlock`. The existing BlockColor handler tints vanilla grass
+  with position-blended zone colors, producing a smooth gradient.
+- `ZoneStorage`: added `getArchetype(chunkX, chunkZ)` to expose stored
+  `BiomeType` for neighbor archetype comparison.
+- Debug logging: `borderVanilla=N` count added to `[zone_surface]` log line;
+  `border_vanilla=minecraft:grass_block` entries appear in placement breakdown.
+
+### Design
+Composes with c78797a: archetype border -> vanilla grass (biome gating);
+zone border within archetype -> vanilla grass (this change); zone interior ->
+zone variant block. Null neighbor zones (generation frontier) treated as
+same-zone to avoid blend rings at world edge. Null archetypes (legacy saves)
+treated as wildcard (same-archetype).
+
+### Verification
+- **VERIFIED**: compileJava zero errors (19 deprecation warnings only)
+- **VERIFIED**: full build successful, jar deployed to Prism 1.20.1 mods
+- **NOT VERIFIED**: dev server log evidence (Bash permission denied for
+  runServer). Must verify in-game that `borderVanilla` counts appear in
+  `[zone_surface]` debug logs at zone boundary chunks and that the visual
+  transition is smooth.
