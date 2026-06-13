@@ -129,6 +129,17 @@ public class ZoneStorage extends SavedData {
     }
 
     /**
+     * Returns the stored BiomeType archetype for a chunk, or null if the chunk
+     * has no zone entry or was stored without an archetype (legacy/client sync).
+     * Used by zone-boundary blending to verify that adjacent chunks share the
+     * same archetype before creating a vanilla-grass buffer ring.
+     */
+    public BiomeType getArchetype(int chunkX, int chunkZ) {
+        ZoneEntry entry = chunkZones.get(key(chunkX, chunkZ));
+        return entry != null ? entry.archetype : null;
+    }
+
+    /**
      * Direct write without an archetype (stored as null = wildcard). Only the
      * CLIENT uses this (ZoneSyncMessage carries just chunkX/chunkZ/zoneOrdinal
      * -- archetype deliberately does NOT sync: the client never runs neighbor

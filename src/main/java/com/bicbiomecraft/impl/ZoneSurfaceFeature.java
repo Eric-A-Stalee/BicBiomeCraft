@@ -39,11 +39,27 @@ import org.apache.logging.log4j.Logger;
  *
  * For pure zones: uniform surface -- netherrack, glass, quartz, mycelium, or tung grass.
  * For hybrid zones: fine per-position noise mixes tung grass with the exotic surface.
+ *
+ * Zone-boundary blending: at zone transitions WITHIN the same biome archetype,
+ * columns within ZONE_BLEND_WIDTH blocks of a chunk edge are left as vanilla
+ * grass_block when the adjacent chunk has a different zone. The existing
+ * BlockColor handler tints vanilla grass with position-aware blended zone
+ * colors, producing a smooth gradient at zone borders — the same mechanism
+ * used for biome-archetype borders (commit c78797a).
  */
 public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
 
     private static final Logger LOGGER = LogManager.getLogger("BicBiomeCraft");
     private static boolean loggedOnce = false;
+
+    /**
+     * Number of blocks from a chunk edge within which vanilla grass_block is
+     * placed instead of the zone's ParameterizedGrassBlock, when the adjacent
+     * chunk belongs to a different zone of the same archetype. Creates a buffer
+     * ring that the BlockColor handler tints with a smooth position-blended
+     * gradient. 3 = a 3-block transition strip on each side of the boundary.
+     */
+    private static final int ZONE_BLEND_WIDTH = 3;
 
     public ZoneSurfaceFeature(Codec<NoneFeatureConfiguration> codec) {
         super(codec);
@@ -69,7 +85,13 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         // proving WHICH registered blocks the surface feature actually places.
         java.util.Map<String, Integer> placedCounts = new java.util.TreeMap<>();
         int foreignColumns = 0;
+        int borderVanillaColumns = 0;
         ParameterizedBiome firstPb = null;
+
+        // Resolve this chunk's zone once for the boundary check.
+        // The chunk-level zone is needed to compare against neighbors.
+        int thisChunkCX = chunkX >> 4;
+        int thisChunkCZ = chunkZ >> 4;
 
         // PER-COLUMN biome gating. This feature runs for every chunk that
         // contains at least one of our biomes, but border chunks also contain
@@ -108,7 +130,18 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
                     ZoneType effectiveZone = resolveEffectiveZone(
                         worldSeed, blockX, blockZ, definition.type(), storage);
 
-                    if (effectiveZone.isHybrid()) {
+                    // Zone-boundary blending: if this column is near a chunk
+                    // edge and the adjacent chunk has a DIFFERENT zone but the
+                    // SAME archetype, leave vanilla grass_block. The BlockColor
+                    // handler already tints vanilla grass with position-blended
+                    // zone colors, producing a smooth gradient — same mechanism
+                    // as biome-archetype borders (c78797a).
+                    if (isZoneBorderColumn(dx, dz, effectiveZone, definition.type(), storage, thisChunkCX, thisChunkCZ)) {
+                        topBlock = Blocks.GRASS_BLOCK.defaultBlockState();
+                        fillerBlock = Blocks.DIRT.defaultBlockState();
+                        countKey = "border_vanilla";
+                        borderVanillaColumns++;
+                    } else if (effectiveZone.isHybrid()) {
                         double mixValue = ZoneResolver.sampleMixNoise(worldSeed, blockX, blockZ);
                         if (mixValue < effectiveZone.secondaryMixRate()) {
                             BlockState[] exotic = getBlocksForPureZone(effectiveZone.pureVariant(), tungGrass, tungDirt);
@@ -118,6 +151,7 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
                             topBlock = getZoneGrassTop(effectiveZone, definition, tungGrass);
                             fillerBlock = getTungOrNativeFiller(definition, tungDirt);
                         }
+                        countKey = effectiveZone.name();
                     } else {
                         BlockState[] zoneBlocks = getBlocksForPureZone(effectiveZone, tungGrass, tungDirt);
                         if (zoneBlocks[0] == tungGrass.defaultBlockState()) {
@@ -127,8 +161,8 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
                             topBlock = zoneBlocks[0];
                             fillerBlock = zoneBlocks[1];
                         }
+                        countKey = effectiveZone.name();
                     }
-                    countKey = effectiveZone.name();
                 }
 
                 if (replaceColumnSurface(world, blockX, blockZ, topBlock, fillerBlock)) {
@@ -141,8 +175,8 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
 
         if (firstPb == null) return false;
 
-        LOGGER.debug("[zone_surface] chunk {},{} biome={} foreignCols={} placed={}",
-            chunkX >> 4, chunkZ >> 4, firstPb.getRegistryKey().location(), foreignColumns, placedCounts);
+        LOGGER.debug("[zone_surface] chunk {},{} biome={} foreignCols={} borderVanilla={} placed={}",
+            chunkX >> 4, chunkZ >> 4, firstPb.getRegistryKey().location(), foreignColumns, borderVanillaColumns, placedCounts);
 
         return true;
     }
@@ -242,6 +276,70 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         Block tungGrass = ZoneDecorationFeature.getCachedTungGrass();
         Block tungDirt = ZoneDecorationFeature.getCachedTungDirt();
         return block == tungGrass || block == tungDirt || block instanceof ParameterizedGrassBlock;
+    }
+
+    /**
+     * Returns true if a column at local offset (dx, dz) within a chunk should
+     * receive vanilla grass_block instead of the zone's ParameterizedGrassBlock,
+     * because it is within ZONE_BLEND_WIDTH blocks of a chunk boundary where the
+     * adjacent chunk has a different zone of the SAME archetype.
+     *
+     * Only fires when ZoneStorage is available and the neighbor chunk has been
+     * assigned (getZone returns non-null). Unassigned neighbors (generation
+     * frontier) are treated as same-zone to avoid blend rings at the world edge.
+     *
+     * This is intentionally separate from the biome-archetype border gating in
+     * c78797a: that gates on biome identity (lookupPB returns null for vanilla
+     * columns); this gates on zone identity within an archetype.
+     */
+    private static boolean isZoneBorderColumn(int dx, int dz, ZoneType thisZone,
+            BiomeType archetype, ZoneStorage storage, int chunkCX, int chunkCZ) {
+        if (storage == null) return false;
+
+        // Check west neighbor (dx < ZONE_BLEND_WIDTH means near the west edge)
+        if (dx < ZONE_BLEND_WIDTH) {
+            if (isDifferentZoneSameArchetype(storage, chunkCX - 1, chunkCZ, thisZone, archetype)) {
+                return true;
+            }
+        }
+        // Check east neighbor (dx >= 16 - ZONE_BLEND_WIDTH means near the east edge)
+        if (dx >= 16 - ZONE_BLEND_WIDTH) {
+            if (isDifferentZoneSameArchetype(storage, chunkCX + 1, chunkCZ, thisZone, archetype)) {
+                return true;
+            }
+        }
+        // Check north neighbor (dz < ZONE_BLEND_WIDTH means near the north edge)
+        if (dz < ZONE_BLEND_WIDTH) {
+            if (isDifferentZoneSameArchetype(storage, chunkCX, chunkCZ - 1, thisZone, archetype)) {
+                return true;
+            }
+        }
+        // Check south neighbor (dz >= 16 - ZONE_BLEND_WIDTH means near the south edge)
+        if (dz >= 16 - ZONE_BLEND_WIDTH) {
+            if (isDifferentZoneSameArchetype(storage, chunkCX, chunkCZ + 1, thisZone, archetype)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns true if the neighbor chunk at (ncx, ncz) has been assigned a zone
+     * that is DIFFERENT from thisZone AND shares the same archetype. Returns
+     * false if the neighbor is unassigned (null zone — generation frontier),
+     * has the same zone, or has a different archetype (cross-archetype borders
+     * are already handled by biome-level gating in c78797a).
+     */
+    private static boolean isDifferentZoneSameArchetype(ZoneStorage storage,
+            int ncx, int ncz, ZoneType thisZone, BiomeType archetype) {
+        ZoneType neighborZone = storage.getZone(ncx, ncz);
+        if (neighborZone == null) return false;         // unassigned = treat as same
+        if (neighborZone == thisZone) return false;     // same zone = no border
+        // Check archetype: only blend within same archetype
+        BiomeType neighborArchetype = storage.getArchetype(ncx, ncz);
+        // null archetype (legacy/client) = wildcard, treat as same archetype
+        if (neighborArchetype == null) return true;
+        return neighborArchetype == archetype;
     }
 
     private static ZoneType resolveEffectiveZone(long worldSeed, int blockX, int blockZ,
