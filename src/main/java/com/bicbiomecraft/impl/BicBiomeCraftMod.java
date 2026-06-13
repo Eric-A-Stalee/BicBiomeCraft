@@ -54,7 +54,7 @@ public class BicBiomeCraftMod implements ModInitializer {
             BiomePrevalenceFilter.CODEC);
 
         // Zone worldgen features + biome wiring
-        ZoneWorldGenHandler.register();
+        // ZoneWorldGenHandler.register() is called from ModWorldGen.register()
         ModWorldGen.register();
 
         ModRecipes.registerAll();
