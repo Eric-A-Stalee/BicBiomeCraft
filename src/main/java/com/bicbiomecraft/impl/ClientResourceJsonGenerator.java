@@ -185,8 +185,9 @@ public final class ClientResourceJsonGenerator {
     }
 
     private static String tintedSaplingBlockstateJson(String sapName) {
-        return "{\"variants\":{\"stage=0\":{\"model\":\"" + MOD_ID + ":block/" + sapName
-            + "\"},\"stage=1\":{\"model\":\"" + MOD_ID + ":block/" + sapName + "\"}}}\n";
+        // ParameterizedSaplingBlock extends BushBlock (not SaplingBlock), so it
+        // has no 'stage' blockstate property -- use empty variant key.
+        return "{\"variants\":{\"\":{\"model\":\"" + MOD_ID + ":block/" + sapName + "\"}}}\n";
     }
 
     private static String tintedSaplingBlockModelJson(String vanillaType) {
