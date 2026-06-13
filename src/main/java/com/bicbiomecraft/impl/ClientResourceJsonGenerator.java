@@ -1,14 +1,19 @@
 package com.bicbiomecraft.impl;
 
+import com.bicbiomecraft.data.TreeDefinition;
+import com.bicbiomecraft.data.TreeDefinitions;
+import com.bicbiomecraft.data.TreeShape;
 import com.bicbiomecraft.data.ZoneType;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Generates the client resource JSONs (blockstates + item models) for the 8
@@ -66,7 +71,140 @@ public final class ClientResourceJsonGenerator {
             entries.put("assets/" + MOD_ID + "/blockstates/" + name + ".json", grassBlockstateJson());
             entries.put("assets/" + MOD_ID + "/models/item/" + name + ".json", grassItemModelJson());
         }
+        // Tinted tree blocks: leaf, log, sapling models that reference vanilla
+        // textures with tintindex applied by the BlockColor handler at render time.
+        // These replace the Forge TintedBlockModelLoader which dynamically bakes
+        // vanilla models with tintindex=0.
+        generateTintedTreeEntries(entries);
         return entries;
+    }
+
+    /**
+     * Generates blockstate, block model, and item model JSONs for all tinted
+     * tree blocks (leaf, log, sapling). Each tinted tree definition has a
+     * vanillaTreeType ("oak", "birch", "spruce", "acacia") that determines
+     * which vanilla textures to reference.
+     */
+    private static void generateTintedTreeEntries(Map<String, String> entries) {
+        Set<String> handledLogs = new HashSet<>();
+        Set<String> handledLeaves = new HashSet<>();
+        Set<String> handledSaplings = new HashSet<>();
+
+        for (TreeDefinition tree : TreeDefinitions.ALL) {
+            if (tree.shape() != TreeShape.NORMAL) continue;
+            if (!tree.isTinted()) continue;
+            String vanillaType = tree.vanillaTreeType();
+            if (vanillaType == null) vanillaType = "oak";
+
+            // Leaf
+            if (tree.leafBlockId() != null && handledLeaves.add(tree.leafBlockId())) {
+                String leafName = tree.leafBlockId().replace("bicbiome:", "");
+                entries.put("assets/" + MOD_ID + "/blockstates/" + leafName + ".json",
+                    tintedLeafBlockstateJson(leafName));
+                entries.put("assets/" + MOD_ID + "/models/block/" + leafName + ".json",
+                    tintedLeafBlockModelJson(vanillaType));
+                entries.put("assets/" + MOD_ID + "/models/item/" + leafName + ".json",
+                    tintedLeafItemModelJson(leafName));
+            }
+
+            // Log
+            if (tree.logBlockId() != null && handledLogs.add(tree.logBlockId())) {
+                String logName = tree.logBlockId().replace("bicbiome:", "");
+                entries.put("assets/" + MOD_ID + "/blockstates/" + logName + ".json",
+                    tintedLogBlockstateJson(logName));
+                entries.put("assets/" + MOD_ID + "/models/block/" + logName + ".json",
+                    tintedLogBlockModelJson(vanillaType));
+                entries.put("assets/" + MOD_ID + "/models/block/" + logName + "_horizontal.json",
+                    tintedLogHorizontalBlockModelJson(vanillaType));
+                entries.put("assets/" + MOD_ID + "/models/item/" + logName + ".json",
+                    tintedLogItemModelJson(logName));
+            }
+
+            // Sapling
+            if (tree.saplingId() != null && handledSaplings.add(tree.saplingId())) {
+                String sapName = tree.saplingId().replace("bicbiome:", "");
+                entries.put("assets/" + MOD_ID + "/blockstates/" + sapName + ".json",
+                    tintedSaplingBlockstateJson(sapName));
+                entries.put("assets/" + MOD_ID + "/models/block/" + sapName + ".json",
+                    tintedSaplingBlockModelJson(vanillaType));
+                entries.put("assets/" + MOD_ID + "/models/item/" + sapName + ".json",
+                    tintedSaplingItemModelJson(vanillaType));
+            }
+        }
+    }
+
+    private static String tintedLeafBlockstateJson(String leafName) {
+        return "{\"variants\":{\"\":{\"model\":\"" + MOD_ID + ":block/" + leafName + "\"}}}\n";
+    }
+
+    private static String tintedLeafBlockModelJson(String vanillaType) {
+        return "{\n"
+            + "    \"parent\": \"minecraft:block/leaves\",\n"
+            + "    \"textures\": {\n"
+            + "        \"all\": \"minecraft:block/" + vanillaType + "_leaves\"\n"
+            + "    }\n"
+            + "}\n";
+    }
+
+    private static String tintedLeafItemModelJson(String leafName) {
+        return "{\"parent\":\"" + MOD_ID + ":block/" + leafName + "\"}\n";
+    }
+
+    private static String tintedLogBlockstateJson(String logName) {
+        return "{\n"
+            + "    \"variants\": {\n"
+            + "        \"axis=x\": {\"model\": \"" + MOD_ID + ":block/" + logName + "_horizontal\", \"x\": 90, \"y\": 90},\n"
+            + "        \"axis=y\": {\"model\": \"" + MOD_ID + ":block/" + logName + "\"},\n"
+            + "        \"axis=z\": {\"model\": \"" + MOD_ID + ":block/" + logName + "_horizontal\", \"x\": 90}\n"
+            + "    }\n"
+            + "}\n";
+    }
+
+    private static String tintedLogBlockModelJson(String vanillaType) {
+        return "{\n"
+            + "    \"parent\": \"minecraft:block/cube_column\",\n"
+            + "    \"textures\": {\n"
+            + "        \"end\": \"minecraft:block/" + vanillaType + "_log_top\",\n"
+            + "        \"side\": \"minecraft:block/" + vanillaType + "_log\"\n"
+            + "    }\n"
+            + "}\n";
+    }
+
+    private static String tintedLogHorizontalBlockModelJson(String vanillaType) {
+        return "{\n"
+            + "    \"parent\": \"minecraft:block/cube_column_horizontal\",\n"
+            + "    \"textures\": {\n"
+            + "        \"end\": \"minecraft:block/" + vanillaType + "_log_top\",\n"
+            + "        \"side\": \"minecraft:block/" + vanillaType + "_log\"\n"
+            + "    }\n"
+            + "}\n";
+    }
+
+    private static String tintedLogItemModelJson(String logName) {
+        return "{\"parent\":\"" + MOD_ID + ":block/" + logName + "\"}\n";
+    }
+
+    private static String tintedSaplingBlockstateJson(String sapName) {
+        return "{\"variants\":{\"stage=0\":{\"model\":\"" + MOD_ID + ":block/" + sapName
+            + "\"},\"stage=1\":{\"model\":\"" + MOD_ID + ":block/" + sapName + "\"}}}\n";
+    }
+
+    private static String tintedSaplingBlockModelJson(String vanillaType) {
+        return "{\n"
+            + "    \"parent\": \"minecraft:block/cross\",\n"
+            + "    \"textures\": {\n"
+            + "        \"cross\": \"minecraft:block/" + vanillaType + "_sapling\"\n"
+            + "    }\n"
+            + "}\n";
+    }
+
+    private static String tintedSaplingItemModelJson(String vanillaType) {
+        return "{\n"
+            + "    \"parent\": \"minecraft:item/generated\",\n"
+            + "    \"textures\": {\n"
+            + "        \"layer0\": \"minecraft:block/" + vanillaType + "_sapling\"\n"
+            + "    }\n"
+            + "}\n";
     }
 
     /**
