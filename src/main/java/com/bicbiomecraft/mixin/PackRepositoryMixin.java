@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.LinkedHashMap;
@@ -23,29 +24,24 @@ import java.util.Map;
 @Mixin(PackRepository.class)
 public class PackRepositoryMixin {
 
-    @Inject(method = "getAvailablePacks", at = @At("RETURN"), cancellable = true)
-    private void bicbiomecraft$addRuntimePacks(
-            CallbackInfoReturnable<java.util.Collection<Pack>> cir) {
-        java.util.Collection<Pack> original = cir.getReturnValue();
-        Map<String, Pack> combined = new LinkedHashMap<>();
+    @Shadow
+    private Map<String, Pack> available;
 
-        // Add all original packs
-        for (Pack pack : original) {
-            combined.put(pack.getId(), pack);
+    @Inject(method = "reload", at = @At("TAIL"))
+    private void bicbiomecraft$addRuntimePacks(CallbackInfo ci) {
+        // The 'available' field is an ImmutableMap after vanilla's reload.
+        // Build a new mutable map, add our packs, then replace the field.
+        Map<String, Pack> mutable = new LinkedHashMap<>(available);
+
+        Pack dataPack = RuntimeDataPack.makePack();
+        if (dataPack != null && !mutable.containsKey(dataPack.getId())) {
+            mutable.put(dataPack.getId(), dataPack);
+        }
+        Pack clientPack = RuntimeDataPack.makeClientResourcesPack();
+        if (clientPack != null && !mutable.containsKey(clientPack.getId())) {
+            mutable.put(clientPack.getId(), clientPack);
         }
 
-        // Add our runtime data pack if not already present
-        if (!combined.containsKey(RuntimeDataPack.PACK_ID)) {
-            Pack dataPack = RuntimeDataPack.makePack();
-            combined.put(dataPack.getId(), dataPack);
-        }
-
-        // Add our runtime client resources pack if not already present
-        if (!combined.containsKey(RuntimeDataPack.CLIENT_PACK_ID)) {
-            Pack clientPack = RuntimeDataPack.makeClientResourcesPack();
-            combined.put(clientPack.getId(), clientPack);
-        }
-
-        cir.setReturnValue(combined.values());
+        this.available = mutable;
     }
 }
