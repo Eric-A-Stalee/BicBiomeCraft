@@ -721,18 +721,72 @@ Major architecture additions beyond the port itself (full evidence: docs/archive
 
 Private backup remote: https://github.com/Eric-A-Stalee/BicBiomeCraft (all branches).
 
-### Subsequent Phases
+### Phase 7b: Forward Port to 1.20.1 + Zone System Fixes (COMPLETE 2026-06-13)
 
-Continue the pattern:
-- **1.8.9 → 1.12.2**: Incremental, document each change — DONE
-- **1.12.2 → 1.13+**: Major effort (The Flattening) — DONE
-- **1.13 → 1.18**: Incremental until world gen cliff — DONE
-- **1.18.2 → 1.19.4**: Diff-based forward port — DONE (Phase 7a above)
-- **1.19.4 → 1.20.1 (NEXT STEP)**: diff base `git diff mc/1.20.1..mc/1.19.4`. Must carry: coremod (re-verify
-  SRG name + record shapes), BiomePrevalenceFilter, runtime data/resource packs (re-verify pack_formats),
-  dual-name reflection (re-verify 1.20.1 SRG ids), biome modifiers. 1.20-specific cliffs: loot conditions
-  `alternative` → `any_of`, `BuildCreativeModeTabContentsEvent`, registry/Holder shifts. Verify in
-  production (Prism), not just dev — dev cannot catch SRG breaks.
+Full diff-based port from 1.19.4, all SRG ids unchanged, census byte-identical to 1.19.4.
+Zone system fixes discovered and resolved during production playtesting:
+
+- **Zone persistence**: flushDirty() had NO caller since the 1.14.4 consensus port — zones never
+  saved to disk. Fixed: ServerTickEvent + ServerStoppingEvent + LevelEvent.Save flush chain.
+- **Archetype-bounded consensus**: neighbor adoption gated by BiomeType — zones respect biome regions
+  instead of flooding winner-takes-all across archetype boundaries.
+- **NBT ListTag format**: semicolon-delimited string overflowed at ~5k chunks; per-entry ListTag
+  with 4-format legacy loading.
+- **Exotic seed-through**: weight-scaled override (EXOTIC_AMPLIFIER=2.0, EXOTIC_SEED_CAP=0.10) seeds
+  exotic zones into consensus-dominated terrain without flooding.
+- **Zone border blending**: ZONE_BLEND_WIDTH=3 vanilla grass buffer ring at zone transitions.
+- **Generation weights**: death 1→4, geometric 2→7 for census visibility.
+- Long census (4,088 chunks, 33 areas, ±30k): 21 biomes, 12 zones, DEATH confirmed at 289 chunks.
+
+### Phase 8: Fabric Port (COMPLETE 2026-06-13)
+
+Branch mc/1.20.1-fabric. The DRIVING GOAL of the project: Distant Horizons + Iris shaders at
+distance, which only works on Fabric 1.20.1 (Forge gets Oculus with no DH shader integration).
+
+**6 clean Mixins replace all Forge hacks:**
+- `OverworldBiomeBuilderMixin` — biome injection (replaces JS coremod, 6 lines vs bytecode patching)
+- `NoiseBasedChunkGeneratorAccessor` — terrain noise (replaces reflection + sun.misc.Unsafe)
+- `MultiNoiseBiomeSourceAccessor` — prevalence filter (replaces ObfuscationReflectionHelper)
+- `ChunkGeneratorAccessor` — biome source access
+- `PackRepositoryMixin` — runtime data/resource pack injection (replaces AddPackFindersEvent)
+- `ShovelItemMixin` — tinted grass shovel-flatten (replaces BlockToolModificationEvent)
+
+**Key architectural wins:**
+- No SRG names anywhere (Fabric resolves at compile time via intermediary mappings)
+- No dual-name reflection needed — the entire production-SRG failure class eliminated
+- Zero conflict with Sodium/Iris/DH (no Mixin targets overlap)
+- Data layer (26 files, 2500 lines) compiled identically — zero changes for Fabric
+- 60% of mod logic ported without modification
+
+**Runtime fixes (9 commits):**
+- @Mutable on final field accessors (Java 17 enforcement)
+- Holder.Reference Unsafe write (codec serialization crash)
+- ColorProviderRegistry instead of vanilla BlockColors (null during init)
+- PackRepository ImmutableMap → mutable copy + selected list injection
+- Double registration guard on ZoneWorldGenHandler
+- Runtime tinted tree model generation via ClientResourceJsonGenerator
+- Sapling blockstate fix (BushBlock has no stage property)
+- Climate box widening for rare archetypes (census-measured)
+
+**Production-verified with the full stack:**
+- Sodium 0.5.13 + Iris 1.7.6 + DH 2.2.1-a/3.0.3-b + Indium 1.0.36
+- FerriteCore + EntityCulling
+- ReTerraForged 0.0.6 (confirmed compatible — no compat code needed)
+- LBPR Reload 128x + Complementary Reimagined shaders
+- Census: 7,543 chunks, 13 zone types, 12 archetypes, exotic+hybrid 15.1%
+
+**ReTerraForged composability:** RTF modifies HOW terrain is shaped (mixins on RandomState,
+NoiseChunk, SurfaceSystem); BicBiomeCraft modifies WHAT biomes exist and what surfaces/zones
+they get (mixin on OverworldBiomeBuilder + biome source wrapper). They operate at different
+abstraction levels on the same vanilla contracts and compose without any compatibility code.
+
+### Subsequent Phases (all bonus rounds)
+
+- **#45 Frozen Death biome** — nether-through-cold, bidirectional hell (new content design)
+- **#36 Standalone library** — extract biome injection + distribution system for community use
+- **#37 Dye extractor** — crafting chain (tinted leaves → dye)
+- **#39/#43 Backports** — zone fixes + bug-class fixes to older branches
+- **NeoForge port** — nearly free from Forge 1.20.1 when needed
 
 ---
 
