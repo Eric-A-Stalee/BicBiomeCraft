@@ -115,6 +115,19 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         if (worldSeed == 0) worldSeed = world.getSeed();
         ZoneStorage storage = ZoneStorage.getServerInstance();
 
+        // DEBUG: per-chunk zone assignment log for census (zone_decor)
+        ZoneType decorZone = null;
+        if (zoneVariationEnabled && storage != null) {
+            decorZone = storage.getOrAssignZone(worldSeed,
+                (chunkX + 8) >> 4, (chunkZ + 8) >> 4, archetype);
+            LOGGER.debug("[zone_decor] chunk {},{} biome={} archetype={} zone={}",
+                chunkX >> 4, chunkZ >> 4, definition.id(), archetype.name(),
+                decorZone.name());
+        } else {
+            LOGGER.debug("[zone_decor] chunk {},{} biome={} archetype={} zone=NONE (variation disabled)",
+                chunkX >> 4, chunkZ >> 4, definition.id(), archetype.name());
+        }
+
         // --- Ore generation ---
         boolean isNetherZone = false;
         if (!zoneVariationEnabled) {
