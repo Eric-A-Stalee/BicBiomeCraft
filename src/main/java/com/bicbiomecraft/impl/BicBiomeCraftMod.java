@@ -62,6 +62,9 @@ public class BicBiomeCraftMod implements ModInitializer {
         // Runtime data pack startup log
         RuntimeDataPack.logStartup();
 
+        // Zone sync networking (server side)
+        ZoneSyncNetworking.registerServer();
+
         // Server lifecycle events (replaces Forge's LevelEvent, TickEvent, ServerStoppingEvent)
         ServerWorldEvents.LOAD.register((server, world) -> {
             if (world instanceof ServerLevel) {
