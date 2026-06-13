@@ -101,6 +101,18 @@ public enum ZoneType {
 
     public boolean isHybrid() { return hybrid; }
 
+    /**
+     * Whether this zone type belongs to the exotic or hybrid family:
+     * NETHER, GLASS, CRYSTAL, MUSHROOM, and their four hybrid variants.
+     * Used by the exotic seed-through override in consensus to identify
+     * Voronoi rolls worth overriding cosmetic consensus results.
+     */
+    public boolean isExoticOrHybrid() {
+        return this == NETHER || this == GLASS || this == CRYSTAL || this == MUSHROOM
+            || this == NETHER_HYBRID || this == GLASS_HYBRID
+            || this == CRYSTAL_HYBRID || this == MUSHROOM_HYBRID;
+    }
+
     /** TCL: wide/flat Cloud block attempts per chunk. */
     public int tclAttempts() { return tclAttempts; }
 

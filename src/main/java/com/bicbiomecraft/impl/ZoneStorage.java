@@ -141,6 +141,21 @@ public class ZoneStorage extends SavedData {
     }
 
     /**
+     * Probability that a frontier chunk overrides cosmetic consensus with an
+     * exotic/hybrid Voronoi roll.  ~1 in 7 eligible frontier chunks seeds a new
+     * exotic region; subsequent consensus naturally grows it into a contiguous
+     * multi-chunk patch. This is the INITIATION rate, not final coverage.
+     */
+    static final double EXOTIC_SEED_CHANCE = 0.15;
+
+    /**
+     * Seed offset for the exotic seed-through deterministic random, ensuring
+     * it is uncorrelated with the Voronoi cell hash and consensus neighbor
+     * search order.
+     */
+    private static final long EXOTIC_SEED_OFFSET = 0xEE501C_5EED_00L;
+
+    /**
      * Returns the zone for a chunk, assigning via neighbor consensus if not stored.
      * Thread-safe: uses ConcurrentHashMap for all state.
      *
@@ -154,6 +169,13 @@ public class ZoneStorage extends SavedData {
      * families with zero exotics/hybrids despite ~10% declared weight).
      * Zero same-archetype neighbors within CONSENSUS_RADIUS means a
      * fresh deterministic Voronoi roll -- each biome region rolls its own zone.
+     *
+     * EXOTIC SEED-THROUGH: when a consensus neighbor IS found but is cosmetic
+     * (not exotic/hybrid), also compute the Voronoi roll. If it produces an
+     * exotic or hybrid zone type, override the consensus result with probability
+     * EXOTIC_SEED_CHANCE. This seeds exotic regions into contiguous terrain
+     * where consensus would otherwise suppress them entirely. Never overrides
+     * exotic->cosmetic: exotic neighbors are always adopted.
      */
     public ZoneType getOrAssignZone(long seed, int chunkX, int chunkZ, BiomeType archetype) {
         ZoneEntry existing = chunkZones.get(key(chunkX, chunkZ));
@@ -161,9 +183,31 @@ public class ZoneStorage extends SavedData {
 
         ZoneType neighbor = findNeighborZone(chunkX, chunkZ, archetype);
         if (neighbor != null) {
-            ZoneEntry race = chunkZones.putIfAbsent(key(chunkX, chunkZ), new ZoneEntry(neighbor, archetype));
+            ZoneType assigned = neighbor;
+
+            // Exotic seed-through: if the consensus neighbor is cosmetic,
+            // check if the Voronoi roll produces an exotic/hybrid and
+            // probabilistically override.
+            if (!neighbor.isExoticOrHybrid()) {
+                int blockX = chunkX * 16 + 8;
+                int blockZ = chunkZ * 16 + 8;
+                ZoneType voronoiRoll = ZoneResolver.getZone(seed, blockX, blockZ, archetype);
+
+                if (voronoiRoll.isExoticOrHybrid()) {
+                    // Deterministic seeded random from world seed + chunk position
+                    // (same LCG-hash approach as ZoneResolver.hashCell)
+                    double seedRoll = exoticSeedRoll(seed, chunkX, chunkZ);
+                    if (seedRoll < EXOTIC_SEED_CHANCE) {
+                        assigned = voronoiRoll;
+                        LOGGER.info("[zone] Exotic seed-through: chunk {},{} zone={} overriding consensus neighbor {} (Voronoi roll, p={})",
+                            chunkX, chunkZ, voronoiRoll.name(), neighbor.name(), EXOTIC_SEED_CHANCE);
+                    }
+                }
+            }
+
+            ZoneEntry race = chunkZones.putIfAbsent(key(chunkX, chunkZ), new ZoneEntry(assigned, archetype));
             setDirtyDeferred();
-            return race != null ? race.zone : neighbor;
+            return race != null ? race.zone : assigned;
         }
 
         int blockX = chunkX * 16 + 8;
@@ -173,6 +217,20 @@ public class ZoneStorage extends SavedData {
         ZoneEntry raceWinner = chunkZones.putIfAbsent(key(chunkX, chunkZ), new ZoneEntry(zone, archetype));
         setDirtyDeferred();
         return raceWinner != null ? raceWinner.zone : zone;
+    }
+
+    /**
+     * Deterministic [0, 1) roll for exotic seed-through, seeded from world seed
+     * + chunk coordinates. Uses the same LCG hash approach as ZoneResolver to
+     * ensure good distribution and determinism across threads.
+     */
+    private static double exoticSeedRoll(long worldSeed, int chunkX, int chunkZ) {
+        long hash = (worldSeed + EXOTIC_SEED_OFFSET)
+                ^ ((long) chunkX * 6364136223846793005L)
+                ^ ((long) chunkZ * 1442695040888963407L);
+        hash = hash * 6364136223846793005L + 1442695040888963407L;
+        hash = hash * 6364136223846793005L + 1442695040888963407L;
+        return ((double) ((hash >>> 16) & 0xFFFFFFFFL)) / 4294967296.0;
     }
 
     /**
