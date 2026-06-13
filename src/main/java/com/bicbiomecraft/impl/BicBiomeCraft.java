@@ -117,6 +117,21 @@ public class BicBiomeCraft {
         MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldLoad);
         MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldUnload);
 
+        // ZoneStorage persistence: worker threads only raise a deferred dirty
+        // flag (SavedData.setDirty() must not be called off-thread); the server
+        // thread flushes it here so bicbiomecraft_zones.dat is actually written.
+        // The 1.7.10 original flushed from a server tick handler -- that wiring
+        // was lost in the 1.14.4+ ports, so zones silently reset every restart.
+        // Per-tick END flush is the primary mechanism (CAS no-op when clean);
+        // ServerStoppingEvent fires BEFORE stopServer()'s saveAllChunks, so the
+        // final save always sees the flag (worker assignments can land after
+        // the last tick -- and the headless BBC_FORCEGEN harness generates
+        // entirely before the first tick); LevelEvent.Save catches late
+        // assignments for the next save cycle.
+        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onServerTick);
+        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onServerStopping);
+        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldSave);
+
         // Terrain noise injection into NoiseRouter finalDensity
         MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldLoad);
         MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldUnload);
@@ -142,9 +157,40 @@ public class BicBiomeCraft {
         }
     }
 
+    /**
+     * Clear (and final-flush) the cached ZoneStorage only when the OVERWORLD
+     * unloads. The event fires for every dimension; clearing on any of them
+     * dropped the cache while the overworld was still live.
+     */
     private static void onWorldUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel) {
+        if (event.getLevel() instanceof ServerLevel
+                && ((ServerLevel) event.getLevel()).dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            ZoneStorage storage = ZoneStorage.getServerInstance();
+            if (storage != null) storage.flushDirty();
             ZoneStorage.clearServerInstance();
+        }
+    }
+
+    private static void onServerTick(net.minecraftforge.event.TickEvent.ServerTickEvent event) {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
+        ZoneStorage storage = ZoneStorage.getServerInstance();
+        if (storage != null) storage.flushDirty();
+    }
+
+    /**
+     * Fires after the tick loop exits but BEFORE stopServer()'s final
+     * saveAllChunks (verified against the Forge 1.20.1 MinecraftServer patch),
+     * so shutdown persists every assignment even if no tick ran after it.
+     */
+    private static void onServerStopping(net.minecraftforge.event.server.ServerStoppingEvent event) {
+        ZoneStorage storage = ZoneStorage.getServerInstance();
+        if (storage != null) storage.flushDirty();
+    }
+
+    private static void onWorldSave(net.minecraftforge.event.level.LevelEvent.Save event) {
+        if (event.getLevel() instanceof ServerLevel) {
+            ZoneStorage storage = ZoneStorage.getServerInstance();
+            if (storage != null) storage.flushDirty();
         }
     }
 

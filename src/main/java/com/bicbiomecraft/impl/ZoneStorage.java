@@ -25,6 +25,21 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * - setDirty() is deferred: sets a flag that the server tick flushes
  * - Cached singleton set during LevelEvent.Load, read from worker threads
  *
+ * PERSISTENCE (restored): worker threads only raise pendingDirty; the SERVER
+ * thread calls flushDirty() (TickEvent.ServerTickEvent END + ServerStopping +
+ * LevelEvent.Save + overworld unload, wired in BicBiomeCraft), which CASes the flag
+ * and calls the real setDirty() so DimensionDataStorage writes
+ * data/bicbiomecraft_zones.dat on the next level save. This wiring existed in
+ * the 1.7.10 original (server tick handler) and was lost in the 1.14.4+ ports
+ * -- without it no flushDirty() caller existed, setDirty() never fired and
+ * zones silently reset every server restart.
+ *
+ * The storage is a SINGLE per-server instance backed by the OVERWORLD's
+ * DimensionDataStorage (zones are a property of overworld terrain). Routing
+ * everything to the overworld matters: LevelEvent.Load fires for every
+ * dimension, and caching whichever dimension loaded last would scatter the
+ * .dat file into DIM folders depending on load order.
+ *
  * 1.19.4 mappings:
  * - SavedData (not WorldSavedData -- no name in constructor)
  * - computeIfAbsent(factory-from-nbt, factory-no-args, dataName)
@@ -162,6 +177,15 @@ public class ZoneStorage extends SavedData {
     public static int chunkXOf(long key) { return keyX(key); }
     public static int chunkZOf(long key) { return keyZ(key); }
 
+    /**
+     * SERVER-THREAD flush of the deferred dirty flag (see class javadoc).
+     * Wired in BicBiomeCraft: every ServerTickEvent END (primary -- the CAS
+     * makes the call free when nothing changed), on ServerStoppingEvent
+     * (BEFORE the final saveAllChunks, covering assignments after the last
+     * tick), on LevelEvent.Save (marks late worker-thread assignments for the
+     * NEXT save; the event fires after DimensionDataStorage.save()), and on
+     * overworld unload before clearServerInstance().
+     */
     public void flushDirty() {
         if (pendingDirty.compareAndSet(true, false)) {
             setDirty();
@@ -225,11 +249,16 @@ public class ZoneStorage extends SavedData {
             ZoneStorage cached = serverInstance;
             if (cached != null) return cached;
             if (world instanceof ServerLevel) {
+                // Always back the storage by the OVERWORLD's DimensionDataStorage
+                // (data/bicbiomecraft_zones.dat), regardless of which dimension
+                // asked -- zones describe overworld terrain.
                 ServerLevel sw = (ServerLevel) world;
-                ZoneStorage loaded = sw.getDataStorage().computeIfAbsent(ZoneStorage::new, ZoneStorage::new, DATA_NAME);
+                ServerLevel overworld = sw.getServer().overworld();
+                ServerLevel target = overworld != null ? overworld : sw;
+                ZoneStorage loaded = target.getDataStorage().computeIfAbsent(ZoneStorage::new, ZoneStorage::new, DATA_NAME);
                 serverInstance = loaded;
                 if (cachedWorldSeed == 0) {
-                    cachedWorldSeed = sw.getSeed();
+                    cachedWorldSeed = target.getSeed();
                 }
                 return loaded;
             }
@@ -237,7 +266,15 @@ public class ZoneStorage extends SavedData {
         return getClientInstance();
     }
 
+    /**
+     * Caches the per-server instance at LevelEvent.Load. Only the OVERWORLD
+     * creates/loads the instance: the event fires for every dimension, and
+     * before this guard the LAST dimension to load (usually the End) won the
+     * cache -- so the persisted file would have landed in that dimension's
+     * data folder instead of data/bicbiomecraft_zones.dat.
+     */
     public static void initServerInstance(ServerLevel serverWorld) {
+        if (serverWorld.dimension() != Level.OVERWORLD) return;
         ZoneStorage storage = serverWorld.getDataStorage().computeIfAbsent(ZoneStorage::new, ZoneStorage::new, DATA_NAME);
         serverInstance = storage;
         cachedWorldSeed = serverWorld.getSeed();
