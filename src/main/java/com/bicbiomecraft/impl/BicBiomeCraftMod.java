@@ -65,6 +65,9 @@ public class BicBiomeCraftMod implements ModInitializer {
         // Zone sync networking (server side)
         ZoneSyncNetworking.registerServer();
 
+        // Spawn filtering (zone-based mob control)
+        SubBiomeSpawnHandler.register();
+
         // Server lifecycle events (replaces Forge's LevelEvent, TickEvent, ServerStoppingEvent)
         ServerWorldEvents.LOAD.register((server, world) -> {
             if (world instanceof ServerLevel) {

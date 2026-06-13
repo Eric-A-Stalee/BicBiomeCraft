@@ -8,7 +8,8 @@
     "MultiNoiseBiomeSourceAccessor",
     "NoiseBasedChunkGeneratorAccessor",
     "OverworldBiomeBuilderMixin",
-    "PackRepositoryMixin"
+    "PackRepositoryMixin",
+    "ShovelItemMixin"
   ],
   "client": [
   ],
