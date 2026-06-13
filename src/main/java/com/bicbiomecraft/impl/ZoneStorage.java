@@ -4,6 +4,9 @@ import com.bicbiomecraft.data.BiomeType;
 import com.bicbiomecraft.data.ZoneResolver;
 import com.bicbiomecraft.data.ZoneType;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.server.level.ServerLevel;
@@ -12,6 +15,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * Per-world persistent storage that maps chunk coordinates to ZoneType.
@@ -49,6 +55,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * - WorldEvent -> LevelEvent (getWorld() -> getLevel())
  */
 public class ZoneStorage extends SavedData {
+
+    private static final Logger LOGGER = LogManager.getLogger("BicBiomeCraft");
 
     private static final String DATA_NAME = "bicbiomecraft_zones";
 
@@ -260,12 +268,15 @@ public class ZoneStorage extends SavedData {
     }
 
     /**
-     * Three on-disk formats are readable (newest first):
-     * 1. chunkX/chunkZ int arrays + zoneNames + archetypeNames semicolon
-     *    strings (current; empty archetype token = null/wildcard entry)
-     * 2. chunkX/chunkZ + zoneNames only (pre-archetype) -> archetype = null,
+     * Four on-disk formats are readable (newest first):
+     * 1. chunkX/chunkZ int arrays + zoneNameList + archetypeNameList (NBT
+     *    ListTag of StringTag) — current format, scales unboundedly (no single
+     *    string can exceed Java's 64KB modified-UTF8 limit)
+     * 2. chunkX/chunkZ + zoneNames + archetypeNames semicolon-delimited
+     *    strings (legacy 879d83c format; works for small worlds)
+     * 3. chunkX/chunkZ + zoneNames only (pre-archetype) -> archetype = null,
      *    wildcard-adoptable legacy data
-     * 3. chunkX/chunkZ + "zone" ordinal int array (legacy) -> archetype = null
+     * 4. chunkX/chunkZ + "zone" ordinal int array (ancient) -> archetype = null
      */
     private void load(CompoundTag nbt) {
         chunkZones.clear();
@@ -275,7 +286,28 @@ public class ZoneStorage extends SavedData {
         int[] xs = nbt.getIntArray("chunkX");
         int[] zs = nbt.getIntArray("chunkZ");
 
-        if (nbt.contains("zoneNames")) {
+        if (nbt.contains("zoneNameList", Tag.TAG_LIST)) {
+            // Format 1: list tags (current)
+            ListTag zoneList = nbt.getList("zoneNameList", Tag.TAG_STRING);
+            ListTag archList = nbt.contains("archetypeNameList", Tag.TAG_LIST)
+                ? nbt.getList("archetypeNameList", Tag.TAG_STRING) : null;
+            int count = Math.min(xs.length, Math.min(zs.length, zoneList.size()));
+            for (int i = 0; i < count; i++) {
+                ZoneType zone = ZONE_BY_NAME.get(zoneList.getString(i));
+                if (zone != null) {
+                    BiomeType archetype = null;
+                    if (archList != null && i < archList.size()) {
+                        String archName = archList.getString(i);
+                        if (!archName.isEmpty()) {
+                            archetype = ARCHETYPE_BY_NAME.get(archName);
+                        }
+                    }
+                    chunkZones.put(key(xs[i], zs[i]), new ZoneEntry(zone, archetype));
+                }
+            }
+            LOGGER.info("[zones] loaded {} chunks from list-tag format", chunkZones.size());
+        } else if (nbt.contains("zoneNames")) {
+            // Format 2/3: semicolon-delimited strings (legacy)
             String[] names = nbt.getString("zoneNames").split(";", -1);
             String[] archNames = nbt.contains("archetypeNames")
                 ? nbt.getString("archetypeNames").split(";", -1) : null;
@@ -288,7 +320,9 @@ public class ZoneStorage extends SavedData {
                     chunkZones.put(key(xs[i], zs[i]), new ZoneEntry(zone, archetype));
                 }
             }
+            LOGGER.info("[zones] loaded {} chunks from legacy semicolon-string format (will upgrade on save)", chunkZones.size());
         } else if (nbt.contains("zone")) {
+            // Format 4: ordinal int array (ancient)
             int[] zones = nbt.getIntArray("zone");
             int count = Math.min(xs.length, Math.min(zs.length, zones.length));
             for (int i = 0; i < count; i++) {
@@ -297,9 +331,16 @@ public class ZoneStorage extends SavedData {
                     chunkZones.put(key(xs[i], zs[i]), new ZoneEntry(ZONE_VALUES[ordinal], null));
                 }
             }
+            LOGGER.info("[zones] loaded {} chunks from ancient ordinal-int format (will upgrade on save)", chunkZones.size());
         }
     }
 
+    /**
+     * Saves in list-tag format: parallel IntArrays for chunkX/chunkZ plus
+     * ListTag(StringTag) for zoneNameList and archetypeNameList. Each entry
+     * is its own NBT string — no single string can grow past the 64KB
+     * modified-UTF8 limit that broke semicolon-delimited saves at ~10k chunks.
+     */
     @Override
     @SuppressWarnings("unchecked")
     public CompoundTag save(CompoundTag nbt) {
@@ -307,28 +348,25 @@ public class ZoneStorage extends SavedData {
         int size = entries.length;
         int[] xs = new int[size];
         int[] zs = new int[size];
-        StringBuilder names = new StringBuilder();
-        StringBuilder archs = new StringBuilder();
+        ListTag zoneList = new ListTag();
+        ListTag archList = new ListTag();
 
         for (int i = 0; i < size; i++) {
             long k = entries[i].getKey();
             xs[i] = keyX(k);
             zs[i] = keyZ(k);
-            if (i > 0) {
-                names.append(';');
-                archs.append(';');
-            }
             ZoneEntry entry = entries[i].getValue();
-            names.append(entry.zone.name());
-            if (entry.archetype != null) {
-                archs.append(entry.archetype.name());
-            }
+            zoneList.add(StringTag.valueOf(entry.zone.name()));
+            archList.add(StringTag.valueOf(entry.archetype != null ? entry.archetype.name() : ""));
         }
 
         nbt.putIntArray("chunkX", xs);
         nbt.putIntArray("chunkZ", zs);
-        nbt.putString("zoneNames", names.toString());
-        nbt.putString("archetypeNames", archs.toString());
+        nbt.put("zoneNameList", zoneList);
+        nbt.put("archetypeNameList", archList);
+        // Intentionally omit legacy zoneNames/archetypeNames strings —
+        // any save in the new format will be loaded by the new code path.
+        LOGGER.info("[zones] saved {} chunks in list-tag format", size);
         return nbt;
     }
 
