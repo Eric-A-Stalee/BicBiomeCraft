@@ -47,6 +47,12 @@ public class BicBiomeCraftMod implements ModInitializer {
         // Creative tab population
         registerCreativeTabs();
 
+        // Register BiomePrevalenceFilter codec as a biome source type
+        net.minecraft.core.Registry.register(
+            net.minecraft.core.registries.BuiltInRegistries.BIOME_SOURCE,
+            new net.minecraft.resources.ResourceLocation(MODID, "prevalence_filter"),
+            BiomePrevalenceFilter.CODEC);
+
         // Zone worldgen features + biome wiring
         ZoneWorldGenHandler.register();
         ModWorldGen.register();
@@ -61,8 +67,12 @@ public class BicBiomeCraftMod implements ModInitializer {
             if (world instanceof ServerLevel) {
                 ZoneStorage.initServerInstance((ServerLevel) world);
                 TerrainNoiseInjector.onWorldLoad((ServerLevel) world);
+                BiomePrevalenceFilter.onWorldLoad((ServerLevel) world);
             }
         });
+
+        // Headless worldgen verification driver (inert unless BBC_FORCEGEN is set)
+        ServerLifecycleEvents.SERVER_STARTED.register(DebugWorldGenDriver::onServerStarted);
 
         ServerWorldEvents.UNLOAD.register((server, world) -> {
             if (world instanceof ServerLevel) {
