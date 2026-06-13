@@ -1,6 +1,10 @@
 package com.bicbiomecraft.impl;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,7 +26,79 @@ public class BicBiomeCraftMod implements ModInitializer {
     public void onInitialize() {
         LOGGER.info("[BicBiomeCraft] Fabric mod initializing...");
 
-        // Phase 1: stub entrypoint
-        LOGGER.info("[BicBiomeCraft] Fabric mod initialized (stub).");
+        // Phase 2: Block, item, entity registration
+        ModBlocks.registerAll();
+        LOGGER.info("[BicBiomeCraft] Block registration complete.");
+
+        ModItems.registerAll();
+        LOGGER.info("[BicBiomeCraft] Item registration complete.");
+
+        ModEntities.registerAll();
+        ModEntities.registerAttributes();
+
+        // Biome metadata (ParameterizedBiome key maps -- NOT registry registration)
+        ModBiomes.registerAll();
+
+        // Creative tab population
+        registerCreativeTabs();
+
+        ModRecipes.registerAll();
+
+        LOGGER.info("[BicBiomeCraft] Fabric mod initialized.");
+    }
+
+    private void registerCreativeTabs() {
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.BUILDING_BLOCKS).register(content -> {
+            addBlockArrayToTab(content, ModBlocks.logBlocks);
+            addBlockArrayToTab(content, ModBlocks.leafBlocks);
+            addBlockArrayToTab(content, ModBlocks.saplingBlocks);
+            addBlockArrayToTab(content, ModBlocks.hugeSaplingBlocks);
+            addBlockArrayToTab(content, ModBlocks.cloudBlocks);
+        });
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.NATURAL_BLOCKS).register(content -> {
+            addBlockArrayToTab(content, ModBlocks.oreBlocks);
+            addBlockArrayToTab(content, ModBlocks.saplingBlocks);
+            addBlockArrayToTab(content, ModBlocks.hugeSaplingBlocks);
+            addBlockArrayToTab(content, ModBlocks.plantBlocks);
+            addBlockArrayToTab(content, ModBlocks.mossBlocks);
+            addBlockArrayToTab(content, ModBlocks.tintedGrassBlocks);
+        });
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(content -> {
+            addModItemsByType(content, ParameterizedSword.class);
+            addModItemsByType(content, ParameterizedArmor.class);
+            addModItemsByType(content, ParameterizedStaff.class);
+        });
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(content -> {
+            addModItemsByType(content, ParameterizedPickaxe.class);
+            addModItemsByType(content, ParameterizedAxe.class);
+            addModItemsByType(content, ParameterizedSpade.class);
+            addModItemsByType(content, ParameterizedHoe.class);
+        });
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(content -> {
+            addModItemsByType(content, ParameterizedIngot.class);
+        });
+    }
+
+    private static void addBlockArrayToTab(
+            net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroupEntries entries, Block[] blocks) {
+        if (blocks == null) return;
+        for (Block block : blocks) {
+            if (block != null && block.asItem() != net.minecraft.world.item.Items.AIR) {
+                entries.accept(block);
+            }
+        }
+    }
+
+    private static void addModItemsByType(
+            net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroupEntries entries, Class<?> itemClass) {
+        for (Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            if (itemClass.isInstance(item)) {
+                net.minecraft.resources.ResourceLocation key =
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+                if (key != null && key.getNamespace().equals(MODID)) {
+                    entries.accept(item);
+                }
+            }
+        }
     }
 }
