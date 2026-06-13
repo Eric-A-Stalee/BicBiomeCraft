@@ -140,10 +140,11 @@ public final class BiomePrevalenceFilter extends BiomeSource {
     };
 
     /**
-     * V7.0 generation weights, same order as RESERVED_BIOME_IDS. Each
+     * Generation weights, same order as RESERVED_BIOME_IDS. Each
      * archetype's weight is split evenly across its registered variants at a
-     * x2 integer scale so the ARCHETYPE proportions stay exactly 10:2:2:1
-     * (wland 10+10, pillar 4, triangle 4, death 1+1 — total 30).
+     * x2 integer scale so the ARCHETYPE proportions stay 10:7:7:4
+     * (wland 10+10, pillar 14, triangle 14, death 4+4 — total 56).
+     * Geometric bumped from V7.0's 2→7, death 1→4 for visibility (user tuning 2026-06-13).
      */
     private static final int[] RESERVED_WEIGHTS = {
         com.bicbiomecraft.data.BiomeType.WASTELAND.generationWeight(),
