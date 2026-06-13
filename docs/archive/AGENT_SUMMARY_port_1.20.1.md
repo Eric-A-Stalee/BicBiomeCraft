@@ -253,3 +253,102 @@ filter's seeded hashes behave identically.
   4. In-game rendering: 8 zone grass colors, sapling V7.0 art, clouds, entity
      textures, DH LOD colors (MapColor rename is name-only — same constants).
   5. Structures per affinity tags; mob spawns; F3 overlay zone line.
+
+---
+
+# Session: zone persistence + archetype-bounded consensus (gate bugs)
+
+Two gate-blocking zone-system bugs fixed on mc/1.20.1 (commits: "Restore zone
+persistence...", "Bound zone consensus by biome archetype..."). All evidence
+from the dev dedicated server, seed 8574293499477516019, BBC_FORCEGEN +
+BBC_ZONETALLY harness; raw logs/scripts in the session worktree `.scratch/harness/`.
+
+## Bug 1 — zones never persisted
+
+`ZoneStorage.flushDirty()` had NO caller: the worker-thread-deferred setDirty()
+flag was never flushed, so `bicbiomecraft_zones.dat` was never written. Proof:
+clean-stop BEFORE run left `world_ctg_before2/data/` with NO zones file.
+
+Fix: server-thread flush wiring in BicBiomeCraft — ServerTickEvent END (every
+tick, CAS no-op when clean; the 1.7.10 original's design), ServerStoppingEvent
+(fires BEFORE stopServer's saveAllChunks per the Forge 1.20.1 MinecraftServer
+patch; required because LevelEvent.Save posts AFTER DimensionDataStorage.save()
+and the headless harness generates entirely before the first tick), LevelEvent.Save
+(next-cycle catch-up), overworld Unload before clearServerInstance. Also routed
+the storage to the OVERWORLD DimensionDataStorage: LevelEvent.Load fires per
+dimension and the LAST one (the End) used to win the cache — the .dat would have
+landed in DIM1/data/.
+
+## Bug 2 — consensus was unbounded (winner-takes-all flood)
+
+findNeighborZone adopted ANY stored neighbor regardless of biome. Contiguous
+generation therefore collapsed to ~1 effective roll per connected landmass.
+
+Fix: each ZoneStorage entry stores the requesting BiomeType archetype
+(immutable ZoneEntry; putIfAbsent race semantics preserved; worker threads
+still do zero biome lookups — the archetype arrives as a parameter).
+findNeighborZone adopts only EXACT same-BiomeType neighbors (hills/base
+variants already share a BiomeType); zero same-archetype neighbors in the
+16-chunk ring → fresh deterministic Voronoi roll per biome region.
+NBT: `archetypeNames` parallel to `zoneNames`; loads new format, old
+zoneNames-only format (archetype=null = wildcard-adoptable legacy) and the
+legacy ordinal format. ZoneSyncMessage unchanged (zone-only): the client never
+runs consensus — verified, fallback path is stored-zone/Voronoi only.
+
+## Evidence
+
+Persistence round-trip (world_rt):
+- Boot A (forcegen 53x53 swath): 1,701 assignments; clean stop →
+  `world_rt/data/bicbiomecraft_zones.dat` EXISTS (2,484 B; final 64,454 B
+  uncompressed, 3,125 entries, parallel-array FORMAT CHECK PASS).
+- Boot B (reload, tally-only): 1,701/1,701 chunks IDENTICAL zone+archetype
+  (rt_compare.py: missing=0 mismatched=0).
+- Boot C (adjacent overlapping square, chunks 92..144): +1,424 new chunks,
+  all 1,701 prior chunks identical, 100.00% same-archetype 4-neighbour
+  coherence across the session boundary (zero speckle, FOREST/HILLS/
+  MOUNTAIN/WINTER all 100%).
+
+Contiguous census BEFORE -> AFTER (identical specs, fresh worlds, same seed):
+- Single 53x53 swath + spawn, BEFORE (no fix): 1,695 chunks -> THREE families
+  (WHITE 82.4%, TUNG 13.6%, GREEN 4.0%), zero exotics/hybrids — reproduces the
+  user's 8,572-chunk 3-family collapse.
+- Same swath AFTER: per-archetype independent zones (FOREST=GREEN, HILLS=TUNG,
+  MOUNTAIN=TUNG, WINTER=WHITE), 100% coherent regions.
+- 8 contiguous 31x31 swaths 6-12 km apart, BEFORE: 8/8 swaths exactly ONE
+  family each (flood crosses archetypes, e.g. swath 1 all-YELLOW across
+  WASTELAND+HILLS terrain).
+- Same 8 swaths AFTER: 18 independent archetype regions (swath 1 splits
+  YELLOW/WASTELAND + WHITE/HILLS; swath 3 ORANGE/HILLS + PURPLE/WINTER; swath 2
+  TUNG/FOREST + PURPLE/ALL_TREES), aggregate 6 families vs 4.
+- Roll-correctness: ms_predict.py — 18/18 archetype regions realize EXACTLY the
+  Voronoi roll predicted by the validated Python port at the region's first
+  chunk. Exotic share on these particular 19 seed-determined cells is 0 (these
+  cells roll TUNG-family; P(0)≈6%); the 10,000-cell offline sweep
+  (roll_rates.py) shows region-level rolls hit declared exotic+hybrid rates
+  per archetype (FOREST 12.88% vs 13.0 declared, HILLS 14.01% vs 14.0,
+  WASTELAND 11.28% vs 11.0, WINTER 18.37% vs 18.0 ...). With bounded consensus
+  the realized region-scale distribution IS this roll distribution.
+
+## User-world compatibility
+
+The user's existing 1.20.1 world has NO zones.dat (nothing was ever written),
+so all previously generated terrain has no stored zones. On first load with the
+fixed jar: chunks only get entries when worldgen features run, i.e. NEW chunks;
+old terrain keeps its already-placed surface blocks (they are baked into the
+chunks) but contributes no stored zones. New frontier chunks therefore roll
+fresh per-archetype zones that may differ from the adjacent old surfaces ONCE
+at the old/new boundary; from then on everything persists and stays stable
+across restarts. Legacy zoneNames-only data (none exists in practice) would
+load as wildcard-adoptable.
+
+## Risks / notes
+
+- Two same-archetype biome regions within 16 chunks of each other share one
+  zone (stored-entry consensus cannot see the unstored gap between them) —
+  matches the documented consensus design, bounded far tighter than before.
+- ZoneSurfaceFeature's per-column blend path still blends only
+  blend-compatible families at strip boundaries — unchanged.
+- Tuned weights/values untouched; thread-safety contract unchanged (javadoc'd).
+- Dev harness artifacts: run/world_ctg_before*, world_ctg_after, world_rt,
+  world_ms_before, world_ms_after in the dev workspace are disposable test
+  worlds; server.properties + drive.env restored to original/neutral.
