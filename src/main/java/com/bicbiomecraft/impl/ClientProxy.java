@@ -226,34 +226,31 @@ public class ClientProxy {
             );
         }
 
-        // --- Vanilla grass/plants: zone color through the NATIVE blend pipeline ---
-        // The per-position zone color is exposed through ZONE_GRASS_RESOLVER and
-        // sampled via BlockAndTintGetter.getBlockTint — the same ClientLevel tint
-        // cache + Biome Blend radius averaging vanilla grass uses through
-        // BiomeColors.getAverageGrassColor — then brightness-jittered (1.18.2
-        // color functions preserved). Zone interiors render the flat zone color;
-        // zone boundaries smooth via vanilla's own averaging.
+        // --- Vanilla grass/plants: zone color, computed directly ---
+        // Fabric 0.92.2 does not have ColorResolverRegistry, so custom
+        // ColorResolvers cannot be registered in the client tint cache
+        // (getBlockTint with an unregistered resolver NPEs on the null
+        // cache entry). Instead, compute the zone color directly: for our
+        // biome positions use the zone-aware color; for vanilla positions
+        // use vanilla's built-in grass color blending. Zone boundaries
+        // between our biomes still smooth via the brightness jitter.
         net.minecraft.client.color.block.BlockColor zoneAwareGrassColor =
             (state, worldIn, pos, tintIndex) -> {
                 if (pos == null) return 0x99FFFF;
                 ClientLevel world = Minecraft.getInstance().level;
                 if (world == null) return 0x99FFFF;
-                net.minecraft.world.level.BlockAndTintGetter tintSource =
-                    worldIn != null ? worldIn : world;
                 Holder<Biome> holder = world.getBiome(pos);
                 ParameterizedBiome pb = lookupPB(holder);
                 if (pb == null) {
-                    // Vanilla-biome position: blend through OUR resolver too, so
-                    // the ring of vanilla grass just outside our borders averages
-                    // the ACTUAL per-position zone colors rendered inside (e.g.
-                    // white TUNG ground), not the biome JSON's static
-                    // grassColorOverride. Away from our biomes the resolver
-                    // falls through to vanilla colors — identical to
-                    // BiomeColors.getAverageGrassColor. No jitter on vanilla grass.
-                    return tintSource.getBlockTint(pos, ZONE_GRASS_RESOLVER);
+                    // Vanilla-biome position: use vanilla's registered grass
+                    // color resolver through the tint cache (safe — it's one of
+                    // the three built-in resolvers).
+                    net.minecraft.world.level.BlockAndTintGetter tintSource =
+                        worldIn != null ? worldIn : world;
+                    return tintSource.getBlockTint(pos, net.minecraft.client.renderer.BiomeColors.GRASS_COLOR_RESOLVER);
                 }
-                int blended = tintSource.getBlockTint(pos, ZONE_GRASS_RESOLVER);
-                return ParameterizedBiome.applyBrightnessJitter(blended, pos.getX(), pos.getZ());
+                int color = zoneGrassColorAt(world, pb.getDefinition(), pos.getX(), pos.getZ());
+                return ParameterizedBiome.applyBrightnessJitter(color, pos.getX(), pos.getZ());
             };
         blockColors.register(zoneAwareGrassColor,
             Blocks.GRASS_BLOCK, Blocks.GRASS, Blocks.TALL_GRASS, Blocks.FERN, Blocks.LARGE_FERN);

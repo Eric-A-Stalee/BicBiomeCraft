@@ -12,6 +12,9 @@ import net.minecraft.world.level.levelgen.NoiseRouter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.lang.reflect.Field;
+import sun.misc.Unsafe;
+
 /**
  * Injects BicTerrainNoise into the NoiseRouter's finalDensity function.
  *
@@ -89,9 +92,26 @@ public final class TerrainNoiseInjector {
                     settings.useLegacyRandomSource()
             );
 
-            // Step 5: Replace the settings holder on the chunk generator
-            // Use Holder.direct() to wrap the new settings
-            accessor.bicbiomecraft$setSettings(Holder.direct(newSettings));
+            // Step 5: Replace the settings INSIDE the existing Holder.Reference.
+            // Using Holder.direct() would create a HolderHolder which crashes on
+            // serialization ("Calling .codec() on HolderHolder") when Minecraft
+            // saves the world. Instead, use Unsafe to write the new settings into
+            // the Reference's 'value' field — same approach as the Forge version.
+            if (settingsHolder instanceof Holder.Reference) {
+                Field unsafeField = Unsafe.class.getDeclaredField("theUnsafe");
+                unsafeField.setAccessible(true);
+                Unsafe unsafe = (Unsafe) unsafeField.get(null);
+                Field valueField = Holder.Reference.class.getDeclaredField("value");
+                long valueOffset = unsafe.objectFieldOffset(valueField);
+                unsafe.putObject(settingsHolder, valueOffset, newSettings);
+            } else {
+                // Fallback: if somehow not a Reference, use the accessor setter
+                // (this would create a HolderHolder and may crash on save, but
+                // at least the runtime injection works)
+                LOGGER.warn("[BicTerrain] settings holder is {} not Reference; using Holder.direct() fallback",
+                    settingsHolder.getClass().getSimpleName());
+                accessor.bicbiomecraft$setSettings(Holder.direct(newSettings));
+            }
 
             injected = true;
             LOGGER.info("[BicTerrain] Injected terrain noise into NoiseRouter finalDensity "
