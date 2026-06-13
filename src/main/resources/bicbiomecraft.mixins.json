@@ -4,6 +4,7 @@
   "package": "com.bicbiomecraft.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "NoiseBasedChunkGeneratorAccessor",
     "OverworldBiomeBuilderMixin",
     "PackRepositoryMixin"
   ],

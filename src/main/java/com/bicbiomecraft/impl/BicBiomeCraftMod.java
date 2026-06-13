@@ -60,15 +60,18 @@ public class BicBiomeCraftMod implements ModInitializer {
         ServerWorldEvents.LOAD.register((server, world) -> {
             if (world instanceof ServerLevel) {
                 ZoneStorage.initServerInstance((ServerLevel) world);
+                TerrainNoiseInjector.onWorldLoad((ServerLevel) world);
             }
         });
 
         ServerWorldEvents.UNLOAD.register((server, world) -> {
-            if (world instanceof ServerLevel
-                    && ((ServerLevel) world).dimension() == Level.OVERWORLD) {
-                ZoneStorage storage = ZoneStorage.getServerInstance();
-                if (storage != null) storage.flushDirty();
-                ZoneStorage.clearServerInstance();
+            if (world instanceof ServerLevel) {
+                TerrainNoiseInjector.onWorldUnload((ServerLevel) world);
+                if (((ServerLevel) world).dimension() == Level.OVERWORLD) {
+                    ZoneStorage storage = ZoneStorage.getServerInstance();
+                    if (storage != null) storage.flushDirty();
+                    ZoneStorage.clearServerInstance();
+                }
             }
         });
 
