@@ -1,9 +1,14 @@
 package com.bicbiomecraft.impl;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,7 +47,40 @@ public class BicBiomeCraftMod implements ModInitializer {
         // Creative tab population
         registerCreativeTabs();
 
+        // Zone worldgen features + biome wiring
+        ZoneWorldGenHandler.register();
+        ModWorldGen.register();
+
         ModRecipes.registerAll();
+
+        // Runtime data pack startup log
+        RuntimeDataPack.logStartup();
+
+        // Server lifecycle events (replaces Forge's LevelEvent, TickEvent, ServerStoppingEvent)
+        ServerWorldEvents.LOAD.register((server, world) -> {
+            if (world instanceof ServerLevel) {
+                ZoneStorage.initServerInstance((ServerLevel) world);
+            }
+        });
+
+        ServerWorldEvents.UNLOAD.register((server, world) -> {
+            if (world instanceof ServerLevel
+                    && ((ServerLevel) world).dimension() == Level.OVERWORLD) {
+                ZoneStorage storage = ZoneStorage.getServerInstance();
+                if (storage != null) storage.flushDirty();
+                ZoneStorage.clearServerInstance();
+            }
+        });
+
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            ZoneStorage storage = ZoneStorage.getServerInstance();
+            if (storage != null) storage.flushDirty();
+        });
+
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            ZoneStorage storage = ZoneStorage.getServerInstance();
+            if (storage != null) storage.flushDirty();
+        });
 
         LOGGER.info("[BicBiomeCraft] Fabric mod initialized.");
     }
