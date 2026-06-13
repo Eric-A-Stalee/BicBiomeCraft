@@ -34,20 +34,11 @@ public class BicBiomeCraftClient implements ClientModInitializer {
         // Render layers via Fabric API (replaces deprecated ItemBlockRenderTypes)
         registerRenderLayers();
 
-        // Block and item color handlers
-        // ClientProxy methods take BlockColors/ItemColors -- we pass from Minecraft.
-        // getBlockColors() is public; itemColors is private, accessed via the
-        // field directly using Fabric's access widener or a cast.
-        ClientProxy.registerBlockColors(Minecraft.getInstance().getBlockColors());
-        // For ItemColors, use the internal field (Fabric doesn't provide a getter)
-        try {
-            java.lang.reflect.Field itemColorsField = Minecraft.class.getDeclaredField("itemColors");
-            itemColorsField.setAccessible(true);
-            ClientProxy.registerItemColors(
-                (net.minecraft.client.color.item.ItemColors) itemColorsField.get(Minecraft.getInstance()));
-        } catch (Exception e) {
-            LOGGER.error("[BicBiomeCraft] Failed to access itemColors field", e);
-        }
+        // Block and item color handlers via Fabric's ColorProviderRegistry
+        // (available at init time, unlike Minecraft.getInstance().getBlockColors()
+        // which is null during onInitializeClient)
+        ClientProxy.registerBlockColors(ColorProviderRegistry.BLOCK);
+        ClientProxy.registerItemColors(ColorProviderRegistry.ITEM);
 
         // Model layer definitions
         EntityModelLayerRegistry.registerModelLayer(ModelTurret.LAYER_LOCATION, ModelTurret::createBodyLayer);

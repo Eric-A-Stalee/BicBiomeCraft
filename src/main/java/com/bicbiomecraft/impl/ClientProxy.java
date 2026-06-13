@@ -157,7 +157,7 @@ public class ClientProxy {
         return biome.getGrassColor(x, z);
     };
 
-    public static void registerBlockColors(BlockColors blockColors) {
+    public static void registerBlockColors(net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry<Block, net.minecraft.client.color.block.BlockColor> blockColors) {
         java.util.List<Block> tintedLogs=new java.util.ArrayList<>(),tintedLeaves=new java.util.ArrayList<>(),tintedSaplings=new java.util.ArrayList<>();
         java.util.Set<String> seen=new java.util.HashSet<>();
         for (TreeDefinition tree:TreeDefinitions.ALL) {
@@ -290,7 +290,7 @@ public class ClientProxy {
         );
     }
 
-    public static void registerItemColors(ItemColors itemColors) {
+    public static void registerItemColors(net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry<net.minecraft.world.level.ItemLike, net.minecraft.client.color.item.ItemColor> itemColors) {
         java.util.List<Block> tintedLogs=new java.util.ArrayList<>(),tintedLeaves=new java.util.ArrayList<>(),tintedSaplings=new java.util.ArrayList<>();
         java.util.Set<String> seen=new java.util.HashSet<>();
         for (TreeDefinition tree:TreeDefinitions.ALL) {
