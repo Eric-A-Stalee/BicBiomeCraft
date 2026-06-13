@@ -35,7 +35,12 @@ public class ZoneWorldGenHandler {
      * Register the Feature instances and wire them into biomes.
      * Called from onInitialize().
      */
+    private static boolean registered = false;
+
     public static void register() {
+        if (registered) return;
+        registered = true;
+
         // Register feature types
         ZONE_SURFACE_FEATURE = new ZoneSurfaceFeature(NoneFeatureConfiguration.CODEC);
         Registry.register(BuiltInRegistries.FEATURE,
