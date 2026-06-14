@@ -977,8 +977,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             if (world.getBlockState(new BlockPos(x, y, z)).isAir()) {
                 int roll = random.nextInt(20);
                 Block decoration;
-                if (roll < 8) decoration = Blocks.ICE;
-                else if (roll < 15) decoration = Blocks.PACKED_ICE;
+                if (roll < 10) decoration = Blocks.ICE;
+                else if (roll < 19) decoration = Blocks.PACKED_ICE;
                 else decoration = Blocks.GLOWSTONE;
                 world.setBlock(new BlockPos(x, y, z), decoration.defaultBlockState(), 2);
             }
@@ -1085,9 +1085,10 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         if (tclAttempts == 0 && ptclAttempts == 0 && ttpclAttempts == 0 && trclAttempts == 0) return;
 
         double cloudNoise = sampleCloudNoise(worldSeed, chunkX + 8, chunkZ + 8);
-        int baseY = 192 + (int)(cloudNoise * 40);
-        int altJitter = 8 + (int)(cloudNoise * 12);
-        double densityScale = 0.2 + cloudNoise * 0.3;
+        if (cloudNoise < 0.25) return;
+        int baseY = 192 + (int)(cloudNoise * 60);
+        int altJitter = 12 + (int)(cloudNoise * 20);
+        double densityScale = 0.04 + cloudNoise * 0.12;
 
         for (int i = 0; i < tclAttempts; i++) {
             if (random.nextDouble() > densityScale) continue;
@@ -1138,15 +1139,16 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
 
             if (cy < -64 || cy > 318) continue;
 
-            int radius = 1 + random.nextInt(3);
+            int radius = 1 + random.nextInt(2);
             int yThickness = 1 + random.nextInt(2);
             for (int dy = 0; dy < yThickness; dy++) {
                 int layerRadius = (dy == 0) ? radius : Math.max(1, radius - dy);
                 for (int dx = -layerRadius; dx <= layerRadius; dx++) {
                     for (int dz = -layerRadius; dz <= layerRadius; dz++) {
                         if (dx * dx + dz * dz > layerRadius * layerRadius) continue;
+                        if (random.nextInt(5) == 0) continue;
                         BlockPos bpos = new BlockPos(cx + dx, cy + dy, cz + dz);
-                        if (bpos.getY() > 318) continue;
+                        if (bpos.getY() > 510) continue;
                         if (world.getBlockState(bpos).isAir()) {
                             world.setBlock(bpos, cloudState, 2);
                         }

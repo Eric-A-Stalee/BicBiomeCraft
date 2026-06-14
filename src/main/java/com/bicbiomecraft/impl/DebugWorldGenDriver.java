@@ -56,31 +56,59 @@ public final class DebugWorldGenDriver {
                 runCensus(level, areaSpec.trim());
             }
         }
+        java.util.Set<Long> previousKeys = haveTally
+            ? new java.util.HashSet<>(getStoredKeys()) : null;
         if (haveForcegen) {
+            int areaIdx = 0;
             for (String areaSpec : spec.split(";")) {
+                areaIdx++;
                 generateArea(level, areaSpec.trim());
+                if (haveTally) {
+                    runAreaTally(areaIdx, areaSpec.trim(), previousKeys);
+                    previousKeys = new java.util.HashSet<>(getStoredKeys());
+                }
             }
         }
         if (haveTally) {
+            LOGGER.info("[zonetally] === GLOBAL TOTALS ===");
             runZoneTally();
         }
         LOGGER.info("[forcegen] all areas done — stopping server");
         server.halt(false);
     }
 
-    /**
-     * Realized sub-biome zone census, gated behind BBC_ZONETALLY=1. Dumps the
-     * authoritative ZoneStorage assignments (fresh from this boot's
-     * BBC_FORCEGEN generation AND, now that persistence works, entries loaded
-     * from bicbiomecraft_zones.dat): per-ZoneType chunk counts at INFO, a
-     * per-archetype breakdown at INFO (the stored archetype that bounds
-     * neighbor consensus; "-" = legacy/null), and a per-chunk
-     * "[zonetally] chunk x,z ZONE ARCHETYPE" line at DEBUG (debug.log) for
-     * offline aggregation. Measures REALIZED zone frequencies (after
-     * neighbor-consensus dynamics), as opposed to the DECLARED weights in
-     * ZoneWeightTables. On its own (no BBC_FORCEGEN) it dumps whatever the
-     * .dat held at boot — the persistence round-trip check.
-     */
+    private static java.util.Set<Long> getStoredKeys() {
+        ZoneStorage storage = ZoneStorage.getServerInstance();
+        if (storage == null) return java.util.Collections.emptySet();
+        return storage.snapshotZones().keySet();
+    }
+
+    private static void runAreaTally(int areaIdx, String areaSpec, java.util.Set<Long> previousKeys) {
+        ZoneStorage storage = ZoneStorage.getServerInstance();
+        if (storage == null) return;
+        java.util.Map<Long, com.bicbiomecraft.data.ZoneType> snap = storage.snapshotZones();
+        java.util.Map<Long, com.bicbiomecraft.data.BiomeType> archSnap = storage.snapshotArchetypes();
+        java.util.Map<String, java.util.Map<com.bicbiomecraft.data.ZoneType, Integer>> byArch = new java.util.TreeMap<>();
+        int newChunks = 0;
+        for (java.util.Map.Entry<Long, com.bicbiomecraft.data.ZoneType> e : snap.entrySet()) {
+            if (previousKeys != null && previousKeys.contains(e.getKey())) continue;
+            newChunks++;
+            com.bicbiomecraft.data.BiomeType arch = archSnap.get(e.getKey());
+            byArch.computeIfAbsent(arch == null ? "-" : arch.name(),
+                    k -> new java.util.EnumMap<>(com.bicbiomecraft.data.ZoneType.class))
+                .merge(e.getValue(), 1, Integer::sum);
+        }
+        LOGGER.info("[zonetally] --- area {} '{}': {} new zone chunks ---", areaIdx, areaSpec, newChunks);
+        for (java.util.Map.Entry<String, java.util.Map<com.bicbiomecraft.data.ZoneType, Integer>> a : byArch.entrySet()) {
+            int archTotal = a.getValue().values().stream().mapToInt(Integer::intValue).sum();
+            String dist = a.getValue().entrySet().stream()
+                .sorted(java.util.Map.Entry.<com.bicbiomecraft.data.ZoneType, Integer>comparingByValue().reversed())
+                .map(e -> e.getKey().name() + "=" + e.getValue())
+                .reduce((x, y) -> x + ", " + y).orElse("-");
+            LOGGER.info("[zonetally]   {} ({} chunks): {}", a.getKey(), archTotal, dist);
+        }
+    }
+
     private static void runZoneTally() {
         ZoneStorage storage = ZoneStorage.getServerInstance();
         if (storage == null) {
@@ -383,13 +411,28 @@ public final class DebugWorldGenDriver {
 
         int centerCX = center.getX() >> 4;
         int centerCZ = center.getZ() >> 4;
+        int side = 2 * radius + 1;
+        int totalChunks = side * side;
         int generated = 0;
+        long startMs = System.currentTimeMillis();
+        LOGGER.info("[forcegen] generating {} chunks ({}x{}) around chunk {},{}", totalChunks, side, side, centerCX, centerCZ);
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
                 level.getChunk(centerCX + dx, centerCZ + dz, ChunkStatus.FULL, true);
                 generated++;
+                if (generated % 1000 == 0) {
+                    long elapsed = System.currentTimeMillis() - startMs;
+                    double rate = 1000.0 * generated / Math.max(1, elapsed);
+                    double etaMin = (totalChunks - generated) / rate / 60.0;
+                    LOGGER.info("[forcegen] progress: {}/{} chunks ({} %) — {}/s — ETA {}",
+                        generated, totalChunks,
+                        String.format("%.1f", 100.0 * generated / totalChunks),
+                        String.format("%.0f", rate),
+                        String.format("%.1f min", etaMin));
+                }
             }
         }
-        LOGGER.info("[forcegen] generated {} chunks around chunk {},{}", generated, centerCX, centerCZ);
+        long totalSec = (System.currentTimeMillis() - startMs) / 1000;
+        LOGGER.info("[forcegen] generated {} chunks around chunk {},{} in {}m {}s", generated, centerCX, centerCZ, totalSec / 60, totalSec % 60);
     }
 }

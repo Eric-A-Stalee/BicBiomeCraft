@@ -9,7 +9,8 @@
     "NoiseBasedChunkGeneratorAccessor",
     "OverworldBiomeBuilderMixin",
     "PackRepositoryMixin",
-    "ShovelItemMixin"
+    "ShovelItemMixin",
+    "RTFBufferBitSetMixin"
   ],
   "client": [
   ],

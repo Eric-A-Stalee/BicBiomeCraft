@@ -97,14 +97,14 @@ public final class BiomeInjectionHook {
 
         switch (type) {
             case GRASSLAND:
-                temperature = Climate.Parameter.span(-0.15f, 0.55f);
+                temperature = Climate.Parameter.span(-0.25f, 0.60f);
                 humidity = Climate.Parameter.span(-1.0f, -0.1f);
                 continentalness = inland;
                 erosion = isHills ? moderate : Climate.Parameter.span(0.05f, 1.0f);
                 weirdness = fullRange;
                 break;
             case FOREST:
-                temperature = Climate.Parameter.span(-0.15f, 0.55f);
+                temperature = Climate.Parameter.span(-0.22f, 0.55f);
                 humidity = Climate.Parameter.span(-0.1f, 0.25f);    // was 0.3: narrow slightly, cede humid edge to jungle/swamp
                 continentalness = inland;
                 erosion = isHills ? moderate : rough;
@@ -220,8 +220,8 @@ public final class BiomeInjectionHook {
                 weirdness = fullRange;
                 break;
             case MEADOW:
-                temperature = Climate.Parameter.span(-0.15f, 0.55f);
-                humidity = Climate.Parameter.span(-0.1f, 0.3f);
+                temperature = Climate.Parameter.span(-0.25f, 0.60f);
+                humidity = Climate.Parameter.span(-0.15f, 0.35f);
                 continentalness = inland;
                 erosion = isHills ? moderate : veryRough;
                 // MEADOW-hills duplicates FOREST-hills (see the FOREST case);
@@ -250,7 +250,7 @@ public final class BiomeInjectionHook {
                     : Climate.Parameter.span(-1.0f, -0.6f);
                 break;
             case GLACIER:
-                temperature = Climate.Parameter.span(-1.0f, -0.40f);   // was -0.45: widen slightly into cold band
+                temperature = Climate.Parameter.span(-1.0f, -0.45f);
                 humidity = Climate.Parameter.span(-1.0f, 0.1f);
                 continentalness = inland;
                 erosion = isHills ? moderate : rough;
@@ -271,7 +271,7 @@ public final class BiomeInjectionHook {
                 weirdness = Climate.Parameter.span(0.05f, 1.0f);    // was 0.2: widen for more presence
                 break;
             case WINTER:
-                temperature = Climate.Parameter.span(-1.0f, -0.15f);
+                temperature = Climate.Parameter.span(-0.55f, -0.28f);
                 humidity = Climate.Parameter.span(-0.35f, 0.3f);
                 continentalness = inland;
                 erosion = isHills ? moderate : rough;
