@@ -3,6 +3,8 @@ package com.bicbiomecraft.impl;
 import com.bicbiomecraft.data.TreeDefinition;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.Material;
@@ -26,6 +28,16 @@ public class ParameterizedLeafBlock extends Block {
     }
     public int getTintColor() { return tree.isTinted() ? tree.tintColor() : 0xFFFFFF; }
     public String getVanillaTreeType() { return tree.vanillaTreeType(); }
+
+    @Override
+    public MutableComponent getName() {
+        if (tree.dyeColorName() != null && tree.vanillaTreeType() != null) {
+            return new TranslatableComponent("block.bicbiomecraft.tinted_format",
+                new TranslatableComponent("color.minecraft." + tree.dyeColorName()),
+                new TranslatableComponent("block.minecraft." + tree.vanillaTreeType() + "_leaves"));
+        }
+        return super.getName();
+    }
 
     @Override
     public void randomTick(BlockState state, ServerLevel world, BlockPos pos, Random rand) {

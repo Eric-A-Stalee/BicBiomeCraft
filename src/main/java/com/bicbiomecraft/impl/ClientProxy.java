@@ -198,7 +198,13 @@ public class ClientProxy {
             blockColors.register(
                 (state, worldIn, pos, tintIndex) -> {
                     if (state.getBlock() instanceof ParameterizedGrassBlock) {
-                        return ((ParameterizedGrassBlock) state.getBlock()).getTintColor();
+                        int color = ((ParameterizedGrassBlock) state.getBlock()).getTintColor();
+                        if (color == -1) {
+                            if (worldIn != null && pos != null)
+                                return net.minecraft.client.renderer.BiomeColors.getAverageGrassColor(worldIn, pos);
+                            return 0x91BD59;
+                        }
+                        return color;
                     }
                     return 0xFFFFFF;
                 },
@@ -213,9 +219,9 @@ public class ClientProxy {
         // worldIn (BlockAndTintGetter) cannot provide biome data reliably; use Minecraft.getInstance().level.
         blockColors.register(
             (state, worldIn, pos, tintIndex) -> {
-                if (pos == null) return 0x99FFFF;
+                if (pos == null) return 0x91BD59;
                 ClientLevel world = Minecraft.getInstance().level;
-                if (world == null) return 0x99FFFF;
+                if (world == null) return 0x91BD59;
                 Holder<Biome> holder = world.getBiome(pos);
                 ParameterizedBiome pb = ParameterizedBiome.getByBiome(holder.value());
                 if (pb == null) {
@@ -237,6 +243,9 @@ public class ClientProxy {
                     return new ChromaticColorProvider(0.007).getGrassColor(0L, pos.getX(), pos.getZ());
                 }
                 int baseColor = ParameterizedBiome.getColorForZone(zone, def);
+                if (baseColor == -1) {
+                    return net.minecraft.client.renderer.BiomeColors.getAverageGrassColor(world, pos);
+                }
                 return ParameterizedBiome.applyBrightnessJitter(baseColor, pos.getX(), pos.getZ());
             },
             Blocks.GRASS_BLOCK, Blocks.GRASS, Blocks.TALL_GRASS, Blocks.FERN, Blocks.LARGE_FERN

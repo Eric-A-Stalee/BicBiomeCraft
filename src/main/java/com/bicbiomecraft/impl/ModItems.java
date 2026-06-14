@@ -30,12 +30,30 @@ public class ModItems {
             if (blocks == null) continue;
             for (Block block : blocks) {
                 if (block != null) {
-                    BlockItem itemBlock = new BlockItem(block, new Item.Properties().tab(CreativeModeTab.TAB_BUILDING_BLOCKS));
+                    Item.Properties props = new Item.Properties().tab(CreativeModeTab.TAB_BUILDING_BLOCKS);
+                    BlockItem itemBlock = createBlockItem(block, props);
                     itemBlock.setRegistryName(block.getRegistryName());
                     registry.register(itemBlock);
                 }
             }
         }
+    }
+
+    private static BlockItem createBlockItem(Block block, Item.Properties props) {
+        if (block instanceof ParameterizedLeafBlock) {
+            ParameterizedLeafBlock leaf = (ParameterizedLeafBlock) block;
+            if (leaf.getTree().dyeColorName() != null)
+                return new TintedBlockItem(block, leaf.getTree(), "leaves", props);
+        } else if (block instanceof ParameterizedLogBlock) {
+            ParameterizedLogBlock log = (ParameterizedLogBlock) block;
+            if (log.getTree().dyeColorName() != null)
+                return new TintedBlockItem(block, log.getTree(), "log", props);
+        } else if (block instanceof ParameterizedSaplingBlock) {
+            ParameterizedSaplingBlock sap = (ParameterizedSaplingBlock) block;
+            if (sap.getTree().dyeColorName() != null)
+                return new TintedBlockItem(block, sap.getTree(), "sapling", props);
+        }
+        return new BlockItem(block, props);
     }
     private static void registerMaterialItems(IForgeRegistry<Item> registry) {
         for (MaterialDefinition mat : MaterialDefinitions.ALL) {

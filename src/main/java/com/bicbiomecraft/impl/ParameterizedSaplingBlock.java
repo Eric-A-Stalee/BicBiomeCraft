@@ -2,6 +2,8 @@ package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.TreeDefinition;
 import com.bicbiomecraft.data.ZoneType;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.BonemealableBlock;
@@ -22,6 +24,17 @@ public class ParameterizedSaplingBlock extends BushBlock implements Bonemealable
         this.tree = tree;
     }
     public TreeDefinition getTree() { return tree; }
+
+    @Override
+    public MutableComponent getName() {
+        if (tree.dyeColorName() != null && tree.vanillaTreeType() != null) {
+            return new TranslatableComponent("block.bicbiomecraft.tinted_format",
+                new TranslatableComponent("color.minecraft." + tree.dyeColorName()),
+                new TranslatableComponent("block.minecraft." + tree.vanillaTreeType() + "_sapling"));
+        }
+        return super.getName();
+    }
+
     public int getTintColor() {
         if (tree.tintColor() != 0) return tree.tintColor();
         return ZoneType.colorForFamily(tree.id());
