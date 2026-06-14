@@ -112,10 +112,10 @@ public final class TreeDefinitions {
 
     // === Purple Trees ===
     public static final TreeDefinition PURPLE_NORMAL = new TreeDefinition(
-        "bicbiome:purple_tree", "Purple Tree",
+        "bicbiome:purple_tree", "Purple Oak Tree",
         new String[]{"WorldGenTPurpleTree"},
         "bicbiome:purple_log", "bicbiome:purple_leaf", "bicbiome:purple_sapling", "bicbiome:huge_purple_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xAA00FF, "oak", "purple"
     );
 
     public static final TreeDefinition PURPLE_HUGE = new TreeDefinition(
@@ -141,10 +141,10 @@ public final class TreeDefinitions {
 
     // === White Trees ===
     public static final TreeDefinition WHITE_NORMAL = new TreeDefinition(
-        "bicbiome:white_tree", "White Tree",
+        "bicbiome:white_tree", "White Oak Tree",
         new String[]{"WorldGenTWhiteTree"},
         "bicbiome:white_log", "bicbiome:white_leaf", "bicbiome:white_sapling", "bicbiome:huge_white_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xEEEEFF, "oak", "white"
     );
 
     public static final TreeDefinition WHITE_HUGE = new TreeDefinition(
@@ -170,10 +170,10 @@ public final class TreeDefinitions {
 
     // === Yellow Trees ===
     public static final TreeDefinition YELLOW_NORMAL = new TreeDefinition(
-        "bicbiome:yellow_tree", "Yellow Tree",
+        "bicbiome:yellow_tree", "Yellow Oak Tree",
         new String[]{"WorldGenTYellowTree"},
         "bicbiome:yellow_log", "bicbiome:yellow_leaf", "bicbiome:yellow_sapling", "bicbiome:huge_yellow_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xFFFF00, "oak", "yellow"
     );
 
     public static final TreeDefinition YELLOW_HUGE = new TreeDefinition(

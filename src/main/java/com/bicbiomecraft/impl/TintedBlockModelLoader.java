@@ -125,7 +125,7 @@ public class TintedBlockModelLoader {
     private static final String[] VANILLA_TYPES = { "birch", "spruce", "acacia" };
 
     /** Colors that get tinted oak blocks (blue_log, green_leaf, etc. -- no "_oak_" infix). */
-    private static final String[] OAK_TINTED_COLORS = { "blue", "green", "orange", "red" };
+    private static final String[] OAK_TINTED_COLORS = { "blue", "green", "orange", "red", "purple", "white", "yellow" };
 
     /** All tree color names that get dynamically-generated saplings. */
     private static final String[] ALL_TREE_COLORS = {
