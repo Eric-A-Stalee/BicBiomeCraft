@@ -97,15 +97,15 @@ public final class BiomeInjectionHook {
 
         switch (type) {
             case GRASSLAND:
-                temperature = Climate.Parameter.span(-0.15f, 0.55f);
+                temperature = Climate.Parameter.span(-0.25f, 0.60f);
                 humidity = Climate.Parameter.span(-1.0f, -0.1f);
                 continentalness = inland;
                 erosion = isHills ? moderate : Climate.Parameter.span(0.05f, 1.0f);
                 weirdness = fullRange;
                 break;
             case FOREST:
-                temperature = Climate.Parameter.span(-0.15f, 0.55f);
-                humidity = Climate.Parameter.span(-0.1f, 0.3f);
+                temperature = Climate.Parameter.span(-0.22f, 0.55f);
+                humidity = Climate.Parameter.span(-0.1f, 0.25f); // was 0.3: narrow slightly, cede humid edge to jungle/swamp
                 continentalness = inland;
                 erosion = isHills ? moderate : rough;
                 // Duplicate-point caveat: FOREST-hills and MEADOW-hills share
@@ -121,14 +121,14 @@ public final class BiomeInjectionHook {
                 weirdness = fullRange;
                 break;
             case JUNGLE:
-                temperature = Climate.Parameter.span(0.2f, 1.0f);
-                humidity = Climate.Parameter.span(0.1f, 1.0f);
+                temperature = Climate.Parameter.span(0.15f, 1.0f); // was 0.2: widen into temperate for more presence
+                humidity = Climate.Parameter.span(0.0f, 1.0f); // was 0.1: widen into moderate humidity
                 continentalness = inland;
                 erosion = isHills ? moderate : rough;
                 weirdness = fullRange;
                 break;
             case MEGA_JUNGLE:
-                temperature = Climate.Parameter.span(0.2f, 1.0f);
+                temperature = Climate.Parameter.span(0.15f, 1.0f); // was 0.2: match JUNGLE lower bound
                 humidity = Climate.Parameter.span(0.3f, 1.0f);
                 continentalness = inland;
                 erosion = isHills ? moderate : rough;
@@ -167,7 +167,7 @@ public final class BiomeInjectionHook {
                 break;
             case DESERT_MOUNTAIN:
                 temperature = Climate.Parameter.span(0.55f, 1.0f);
-                humidity = Climate.Parameter.span(-1.0f, -0.35f);
+                humidity = Climate.Parameter.span(-1.0f, -0.25f); // was -0.35: widen dry band for more presence
                 continentalness = inland;
                 erosion = isHills ? flat : moderate;
                 weirdness = fullRange;
@@ -209,7 +209,7 @@ public final class BiomeInjectionHook {
             case ISLAND:
                 temperature = Climate.Parameter.span(0.2f, 1.0f);
                 humidity = Climate.Parameter.span(-0.1f, 0.3f);
-                continentalness = coastal;
+                continentalness = Climate.Parameter.span(-0.25f, 0.05f); // was coastal [-0.19,0.03]: widen for more coastal presence
                 erosion = veryRough;
                 // Duplicate-point caveat: no isHills branch, identical points,
                 // only fisland_island can win. Splitting this box was MEASURED
@@ -220,8 +220,8 @@ public final class BiomeInjectionHook {
                 weirdness = fullRange;
                 break;
             case MEADOW:
-                temperature = Climate.Parameter.span(-0.15f, 0.55f);
-                humidity = Climate.Parameter.span(-0.1f, 0.3f);
+                temperature = Climate.Parameter.span(-0.25f, 0.60f);
+                humidity = Climate.Parameter.span(-0.15f, 0.35f);
                 continentalness = inland;
                 erosion = isHills ? moderate : veryRough;
                 // MEADOW-hills duplicates FOREST-hills (see the FOREST case);
@@ -257,7 +257,7 @@ public final class BiomeInjectionHook {
                 weirdness = fullRange;
                 break;
             case RAINFOREST:
-                temperature = Climate.Parameter.span(0.2f, 0.55f);
+                temperature = Climate.Parameter.span(0.15f, 0.60f); // was [0.2,0.55]: widen T band for more presence
                 humidity = Climate.Parameter.span(0.3f, 1.0f);
                 continentalness = inland;
                 erosion = isHills ? moderate : rough;
@@ -268,10 +268,10 @@ public final class BiomeInjectionHook {
                 humidity = Climate.Parameter.span(0.1f, 1.0f);
                 continentalness = inland;
                 erosion = isHills ? moderate : rough;
-                weirdness = Climate.Parameter.span(0.2f, 1.0f);
+                weirdness = Climate.Parameter.span(0.05f, 1.0f); // was 0.2: widen for more presence
                 break;
             case WINTER:
-                temperature = Climate.Parameter.span(-1.0f, -0.15f);
+                temperature = Climate.Parameter.span(-0.55f, -0.28f);
                 humidity = Climate.Parameter.span(-0.35f, 0.3f);
                 continentalness = inland;
                 erosion = isHills ? moderate : rough;
