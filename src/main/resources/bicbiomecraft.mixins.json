@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "ChunkGeneratorAccessor",
+    "HolderReferenceAccessor",
     "MultiNoiseBiomeSourceAccessor",
     "NoiseBasedChunkGeneratorAccessor",
     "OverworldBiomeBuilderMixin",

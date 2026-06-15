@@ -1,5 +1,6 @@
 package com.bicbiomecraft.impl;
 
+import com.bicbiomecraft.mixin.HolderReferenceAccessor;
 import com.bicbiomecraft.mixin.NoiseBasedChunkGeneratorAccessor;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
@@ -11,9 +12,6 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.lang.reflect.Field;
-import sun.misc.Unsafe;
 
 /**
  * Injects BicTerrainNoise into the NoiseRouter's finalDensity function.
@@ -98,12 +96,10 @@ public final class TerrainNoiseInjector {
             // saves the world. Instead, use Unsafe to write the new settings into
             // the Reference's 'value' field — same approach as the Forge version.
             if (settingsHolder instanceof Holder.Reference) {
-                Field unsafeField = Unsafe.class.getDeclaredField("theUnsafe");
-                unsafeField.setAccessible(true);
-                Unsafe unsafe = (Unsafe) unsafeField.get(null);
-                Field valueField = Holder.Reference.class.getDeclaredField("value");
-                long valueOffset = unsafe.objectFieldOffset(valueField);
-                unsafe.putObject(settingsHolder, valueOffset, newSettings);
+                @SuppressWarnings("unchecked")
+                HolderReferenceAccessor<NoiseGeneratorSettings> ref =
+                        (HolderReferenceAccessor<NoiseGeneratorSettings>) (Object) settingsHolder;
+                ref.bicbiomecraft$bindValue(newSettings);
             } else {
                 // Fallback: if somehow not a Reference, use the accessor setter
                 // (this would create a HolderHolder and may crash on save, but
