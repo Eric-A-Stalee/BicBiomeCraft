@@ -38,7 +38,8 @@ public class ModItems {
             if (blocks == null) continue;
             for (Block block : blocks) {
                 if (block != null) {
-                    BlockItem itemBlock = new BlockItem(block, new Item.Properties());
+                    Item.Properties props = new Item.Properties();
+                    BlockItem itemBlock = createBlockItem(block, props);
                     ResourceLocation key = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block);
                     if (key != null) {
                         helper.register(key, itemBlock);
@@ -46,6 +47,23 @@ public class ModItems {
                 }
             }
         }
+    }
+
+    private static BlockItem createBlockItem(Block block, Item.Properties props) {
+        if (block instanceof ParameterizedLeafBlock) {
+            ParameterizedLeafBlock leaf = (ParameterizedLeafBlock) block;
+            if (leaf.getTree().dyeColorName() != null)
+                return new TintedBlockItem(block, leaf.getTree(), "leaves", props);
+        } else if (block instanceof ParameterizedLogBlock) {
+            ParameterizedLogBlock log = (ParameterizedLogBlock) block;
+            if (log.getTree().dyeColorName() != null)
+                return new TintedBlockItem(block, log.getTree(), "log", props);
+        } else if (block instanceof ParameterizedSaplingBlock) {
+            ParameterizedSaplingBlock sap = (ParameterizedSaplingBlock) block;
+            if (sap.getTree().dyeColorName() != null)
+                return new TintedBlockItem(block, sap.getTree(), "sapling", props);
+        }
+        return new BlockItem(block, props);
     }
     private static void registerMaterialItems(RegisterEvent.RegisterHelper<Item> helper) {
         for (MaterialDefinition mat : MaterialDefinitions.ALL) {
