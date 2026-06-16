@@ -38,7 +38,7 @@ public class ModItems {
             if (blocks == null) continue;
             for (Block block : blocks) {
                 if (block != null) {
-                    BlockItem itemBlock = new BlockItem(block, new Item.Properties());
+                    BlockItem itemBlock = createBlockItem(block, new Item.Properties());
                     ResourceLocation key = BuiltInRegistries.BLOCK.getKey(block);
                     if (key != null) {
                         Registry.register(BuiltInRegistries.ITEM, key, itemBlock);
@@ -46,6 +46,16 @@ public class ModItems {
                 }
             }
         }
+    }
+
+    private static BlockItem createBlockItem(Block block, Item.Properties props) {
+        if (block instanceof ParameterizedLeafBlock leaf && leaf.getTree().dyeColorName() != null)
+            return new TintedBlockItem(block, leaf.getTree(), "leaves", props);
+        if (block instanceof ParameterizedLogBlock log && log.getTree().dyeColorName() != null)
+            return new TintedBlockItem(block, log.getTree(), "log", props);
+        if (block instanceof ParameterizedSaplingBlock sap && sap.getTree().dyeColorName() != null)
+            return new TintedBlockItem(block, sap.getTree(), "sapling", props);
+        return new BlockItem(block, props);
     }
 
     private static void registerMaterialItems() {
