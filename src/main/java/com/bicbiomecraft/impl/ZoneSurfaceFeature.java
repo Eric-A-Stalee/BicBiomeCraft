@@ -37,8 +37,9 @@ import org.apache.logging.log4j.Logger;
  *
  * Replaces: ZoneSurfaceBuilder from 1.16.5.
  *
- * For pure zones: uniform surface -- netherrack, glass, quartz, mycelium, or tung grass.
- * For hybrid zones: fine per-position noise mixes tung grass with the exotic surface.
+ * For pure zones: uniform surface -- netherrack, glass, quartz, mycelium, or grass.
+ * For hybrid zones: fine per-position noise mixes grass with the exotic surface.
+ * TUNG zone uses vanilla grass_block; colored zones use ParameterizedGrassBlock.
  *
  * Zone-boundary blending: at zone transitions WITHIN the same biome archetype,
  * columns within ZONE_BLEND_WIDTH blocks of a chunk edge are left as vanilla
@@ -149,14 +150,14 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
                             fillerBlock = exotic[1];
                         } else {
                             topBlock = getZoneGrassTop(effectiveZone, definition, tungGrass);
-                            fillerBlock = getTungOrNativeFiller(definition, tungDirt);
+                            fillerBlock = getTungOrNativeFiller(effectiveZone, definition, tungDirt);
                         }
                         countKey = effectiveZone.name();
                     } else {
                         BlockState[] zoneBlocks = getBlocksForPureZone(effectiveZone, tungGrass, tungDirt);
                         if (zoneBlocks[0] == tungGrass.defaultBlockState()) {
                             topBlock = getZoneGrassTop(effectiveZone, definition, tungGrass);
-                            fillerBlock = getTungOrNativeFiller(definition, tungDirt);
+                            fillerBlock = getTungOrNativeFiller(effectiveZone, definition, tungDirt);
                         } else {
                             topBlock = zoneBlocks[0];
                             fillerBlock = zoneBlocks[1];
@@ -395,23 +396,35 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /**
-     * Returns the per-zone tinted grass block for cosmetic zones.
-     * Falls back to tungGrass / native surface if no tinted grass is registered.
+     * Returns the surface grass block for the given zone.
+     *
+     * TUNG zone uses vanilla grass_block (the BlockColor handler in ClientProxy
+     * already tints vanilla grass per-zone, so no custom block is needed).
+     *
+     * All other grass zones (BLUE, GREEN, ORANGE, PURPLE, RED, YELLOW, WHITE)
+     * use their per-zone ParameterizedGrassBlock from tintedGrassMap, which
+     * bakes in their zone color directly.
      */
     private static BlockState getZoneGrassTop(ZoneType zone, BiomeDefinition definition, Block tungGrass) {
-        if (ModBlocks.tintedGrassMap != null) {
-            String zoneName = zone.name().toLowerCase();
-            // For hybrid zones, use the tung grass variant
-            if (zone.isHybrid()) zoneName = "tung";
-            // The cosmetic TUNG zone is "neutral/inherit": it places the grass
-            // variant matching the biome definition's color identity (its
-            // ColorScheme), mirroring how TUNG-zone trees inherit the
-            // definition's tree family. Plain-TUNG / unmapped schemes keep tung.
-            else if (zone == ZoneType.TUNG) zoneName = ParameterizedBiome.getTungGrassVariant(definition);
-            Block tintedGrass = ModBlocks.tintedGrassMap.get(zoneName);
-            if (tintedGrass != null) return tintedGrass.defaultBlockState();
+        // Exotic / native-surface biomes still use their own surface block.
+        Block nativeTop = resolveBlock(definition.surfaceBlockA());
+        if (nativeTop != null && nativeTop != Blocks.AIR && nativeTop != tungGrass
+                && !(nativeTop instanceof ParameterizedGrassBlock)) {
+            return nativeTop.defaultBlockState();
         }
-        return getTungOrNativeTop(definition, tungGrass);
+        // TUNG zone: use vanilla grass_block (BlockColor handler tints it).
+        if (zone == ZoneType.TUNG) {
+            return Blocks.GRASS_BLOCK.defaultBlockState();
+        }
+        // Other grass zones: use the per-zone ParameterizedGrassBlock.
+        if (ModBlocks.tintedGrassMap != null) {
+            Block zoneGrass = ModBlocks.tintedGrassMap.get(zone.name().toLowerCase(java.util.Locale.ROOT));
+            if (zoneGrass != null) {
+                return zoneGrass.defaultBlockState();
+            }
+        }
+        // Fallback: vanilla grass_block.
+        return Blocks.GRASS_BLOCK.defaultBlockState();
     }
 
     private static BlockState getTungOrNativeTop(BiomeDefinition definition, Block tungGrass) {
@@ -422,12 +435,12 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         return tungGrass.defaultBlockState();
     }
 
-    private static BlockState getTungOrNativeFiller(BiomeDefinition definition, Block tungDirt) {
+    private static BlockState getTungOrNativeFiller(ZoneType zone, BiomeDefinition definition, Block tungDirt) {
         Block filler = resolveBlock(definition.surfaceBlockB());
-        if (filler != null && filler != Blocks.AIR) {
+        if (filler != null && filler != Blocks.AIR && filler != tungDirt) {
             return filler.defaultBlockState();
         }
-        return tungDirt.defaultBlockState();
+        return Blocks.DIRT.defaultBlockState();
     }
 
     private static Block resolveBlock(String id) {

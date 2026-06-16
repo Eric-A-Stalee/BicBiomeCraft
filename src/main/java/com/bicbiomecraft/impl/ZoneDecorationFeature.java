@@ -530,14 +530,11 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /**
-     * Soil check for vegetation on zone surfaces. ZoneSurfaceFeature replaces every
-     * grassy zone column with a per-zone tinted ParameterizedGrassBlock (blue, green,
-     * ... — not just the tung variant), so comparing against the single cached tung
-     * grass block meant vegetation never spawned on zone-tinted surfaces. Same bug
-     * class as the tree-soil fix in ParameterizedTreeGenerator.isSoilBlock.
+     * Soil check for vegetation on zone surfaces. TUNG zone uses vanilla
+     * grass_block; other zones use ParameterizedGrassBlock. Accept all three:
      */
     static boolean isZoneGrass(Block block, Block tungGrass) {
-        return block == tungGrass || block instanceof ParameterizedGrassBlock;
+        return block == Blocks.GRASS_BLOCK || block == tungGrass || block instanceof ParameterizedGrassBlock;
     }
 
     static Block getCachedTungGrass() {

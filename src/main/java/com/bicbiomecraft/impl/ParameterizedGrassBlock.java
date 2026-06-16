@@ -1,5 +1,7 @@
 package com.bicbiomecraft.impl;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.level.block.GrassBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.MapColor;
@@ -36,6 +38,13 @@ public class ParameterizedGrassBlock extends GrassBlock {
     public int getTintColor() { return tintColor; }
 
     public String getZoneName() { return zoneName; }
+
+    @Override
+    public MutableComponent getName() {
+        return Component.translatable("block.bicbiomecraft.tinted_format",
+            Component.translatable("color.minecraft." + zoneName),
+            Component.translatable("block.minecraft.grass_block"));
+    }
 
     /**
      * Maps a zone tint color to the nearest vanilla MaterialColor constant.

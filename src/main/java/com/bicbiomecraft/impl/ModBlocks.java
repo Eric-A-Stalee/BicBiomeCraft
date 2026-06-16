@@ -166,7 +166,7 @@ public class ModBlocks {
     }
 
     private static final ZoneType[] GRASS_ZONES = {
-        ZoneType.TUNG, ZoneType.BLUE, ZoneType.GREEN, ZoneType.ORANGE,
+        ZoneType.BLUE, ZoneType.GREEN, ZoneType.ORANGE,
         ZoneType.PURPLE, ZoneType.RED, ZoneType.YELLOW, ZoneType.WHITE
     };
 
@@ -181,9 +181,6 @@ public class ModBlocks {
             REGISTRY.put("bicbiome:" + blockName, grass);
             tintedGrassMap.put(zoneName, grass);
             grassList.add(grass);
-            if (zone == ZoneType.TUNG) {
-                REGISTRY.put("bicbiome:tung_grass", grass);
-            }
         }
         tintedGrassBlocks = grassList.toArray(new Block[0]);
     }

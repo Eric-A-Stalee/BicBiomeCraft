@@ -161,22 +161,51 @@ public final class ClientResourceJsonGenerator {
     }
 
     private static String tintedLogBlockModelJson(String vanillaType) {
+        // cube_column parent does NOT include tintindex on its element faces, so
+        // the BlockColor handler is never called and logs render untinted.
+        // Use explicit elements with tintindex=0 on all faces instead.
         return "{\n"
-            + "    \"parent\": \"minecraft:block/cube_column\",\n"
             + "    \"textures\": {\n"
             + "        \"end\": \"minecraft:block/" + vanillaType + "_log_top\",\n"
-            + "        \"side\": \"minecraft:block/" + vanillaType + "_log\"\n"
-            + "    }\n"
+            + "        \"side\": \"minecraft:block/" + vanillaType + "_log\",\n"
+            + "        \"particle\": \"minecraft:block/" + vanillaType + "_log\"\n"
+            + "    },\n"
+            + "    \"elements\": [{\n"
+            + "        \"from\": [0, 0, 0],\n"
+            + "        \"to\": [16, 16, 16],\n"
+            + "        \"faces\": {\n"
+            + "            \"down\":  {\"texture\": \"#end\",  \"cullface\": \"down\",  \"tintindex\": 0},\n"
+            + "            \"up\":    {\"texture\": \"#end\",  \"cullface\": \"up\",    \"tintindex\": 0},\n"
+            + "            \"north\": {\"texture\": \"#side\", \"cullface\": \"north\", \"tintindex\": 0},\n"
+            + "            \"south\": {\"texture\": \"#side\", \"cullface\": \"south\", \"tintindex\": 0},\n"
+            + "            \"west\":  {\"texture\": \"#side\", \"cullface\": \"west\",  \"tintindex\": 0},\n"
+            + "            \"east\":  {\"texture\": \"#side\", \"cullface\": \"east\",  \"tintindex\": 0}\n"
+            + "        }\n"
+            + "    }]\n"
             + "}\n";
     }
 
     private static String tintedLogHorizontalBlockModelJson(String vanillaType) {
+        // Horizontal variant: end faces go on N/S, side faces go on E/W/top/bottom.
+        // West/east side faces use rotation=90 so the grain runs along the log axis.
         return "{\n"
-            + "    \"parent\": \"minecraft:block/cube_column_horizontal\",\n"
             + "    \"textures\": {\n"
             + "        \"end\": \"minecraft:block/" + vanillaType + "_log_top\",\n"
-            + "        \"side\": \"minecraft:block/" + vanillaType + "_log\"\n"
-            + "    }\n"
+            + "        \"side\": \"minecraft:block/" + vanillaType + "_log\",\n"
+            + "        \"particle\": \"minecraft:block/" + vanillaType + "_log\"\n"
+            + "    },\n"
+            + "    \"elements\": [{\n"
+            + "        \"from\": [0, 0, 0],\n"
+            + "        \"to\": [16, 16, 16],\n"
+            + "        \"faces\": {\n"
+            + "            \"down\":  {\"texture\": \"#side\", \"cullface\": \"down\",  \"tintindex\": 0},\n"
+            + "            \"up\":    {\"texture\": \"#side\", \"cullface\": \"up\",    \"tintindex\": 0},\n"
+            + "            \"north\": {\"texture\": \"#end\",  \"cullface\": \"north\", \"tintindex\": 0},\n"
+            + "            \"south\": {\"texture\": \"#end\",  \"cullface\": \"south\", \"tintindex\": 0},\n"
+            + "            \"west\":  {\"texture\": \"#side\", \"cullface\": \"west\",  \"tintindex\": 0, \"rotation\": 90},\n"
+            + "            \"east\":  {\"texture\": \"#side\", \"cullface\": \"east\",  \"tintindex\": 0, \"rotation\": 90}\n"
+            + "        }\n"
+            + "    }]\n"
             + "}\n";
     }
 

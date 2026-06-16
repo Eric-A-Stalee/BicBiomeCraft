@@ -190,9 +190,8 @@ public class ParameterizedTreeGenerator {
         Block soil = world.getBlockState(pos).getBlock();
         if (soil instanceof CloudBlock) return false;
         // ZoneSurfaceFeature (LOCAL_MODIFICATIONS, runs before trees at
-        // VEGETAL_DECORATION) replaces every grassy zone column with a per-zone
-        // tinted ParameterizedGrassBlock. Not accepting it here meant the soil
-        // check failed for ALL grassy zone surfaces -> zero trees in our biomes.
+        // VEGETAL_DECORATION) places vanilla grass_block on all grassy zone columns.
+        // Also accept legacy ParameterizedGrassBlock from existing generated chunks.
         if (soil instanceof ParameterizedGrassBlock) return true;
         if (soil == Blocks.GRASS_BLOCK || soil == Blocks.DIRT || soil == Blocks.NETHERRACK || soil == Blocks.SOUL_SAND || soil == Blocks.MYCELIUM || soil == Blocks.QUARTZ_BLOCK || soil == Blocks.GLASS) return true;
         // Use the cached zone blocks: the old ModBlocks.get("tung_grass") lookup
