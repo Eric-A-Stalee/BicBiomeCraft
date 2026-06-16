@@ -236,20 +236,20 @@ public class ClientProxy {
         // between our biomes still smooth via the brightness jitter.
         net.minecraft.client.color.block.BlockColor zoneAwareGrassColor =
             (state, worldIn, pos, tintIndex) -> {
-                if (pos == null) return 0x99FFFF;
+                if (pos == null) return net.minecraft.world.level.GrassColor.get(0.5, 1.0);
                 ClientLevel world = Minecraft.getInstance().level;
-                if (world == null) return 0x99FFFF;
+                if (world == null) return net.minecraft.world.level.GrassColor.get(0.5, 1.0);
+                net.minecraft.world.level.BlockAndTintGetter tintSource =
+                    worldIn != null ? worldIn : world;
                 Holder<Biome> holder = world.getBiome(pos);
                 ParameterizedBiome pb = lookupPB(holder);
                 if (pb == null) {
-                    // Vanilla-biome position: use vanilla's registered grass
-                    // color resolver through the tint cache (safe — it's one of
-                    // the three built-in resolvers).
-                    net.minecraft.world.level.BlockAndTintGetter tintSource =
-                        worldIn != null ? worldIn : world;
                     return tintSource.getBlockTint(pos, net.minecraft.client.renderer.BiomeColors.GRASS_COLOR_RESOLVER);
                 }
                 int color = zoneGrassColorAt(world, pb.getDefinition(), pos.getX(), pos.getZ());
+                if (color == -1) {
+                    return tintSource.getBlockTint(pos, net.minecraft.client.renderer.BiomeColors.GRASS_COLOR_RESOLVER);
+                }
                 return ParameterizedBiome.applyBrightnessJitter(color, pos.getX(), pos.getZ());
             };
         blockColors.register(zoneAwareGrassColor,
