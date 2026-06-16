@@ -24,9 +24,9 @@ package com.bicbiomecraft.data;
  */
 public enum ZoneType {
 
-    // --- Cosmetic zones: tung grass surface, color via grass/foliage rendering ---
-    //                                                                                               tcl ptcl ttpcl trcl
-    TUNG("Tung", "bicbiome:tung_grass", "bicbiome:tung_dirt", "tung", false, false, ColorScheme.TUNG, 0x99FFFF, 1, 0, 1, 0),
+    // --- Cosmetic zones: color via grass/foliage rendering ---
+    //                                                                                                       tcl ptcl ttpcl trcl
+    TUNG("Tung", "minecraft:grass_block", "minecraft:dirt", "tung", false, false, ColorScheme.TUNG, -1, 1, 0, 1, 0),
 
     PURPLE("Purple", "bicbiome:tung_grass", "bicbiome:tung_dirt", "purple", false, false, ColorScheme.PURPLE, 0xAA00FF, 0, 0, 0, 0),
 
