@@ -35,7 +35,7 @@ public final class TreeDefinitions {
         "bicbiome:tung_huge_tree", "Huge Tung Tree",
         new String[]{"WorldGenTTungHugeTrees"},
         "bicbiome:tung_log", "bicbiome:tung_leaf", "bicbiome:tung_sapling", "bicbiome:huge_tung_sapling",
-        10, 20, 3, TreeShape.HUGE, true, 0.4f
+        10, 180, 3, TreeShape.HUGE, true, 0.4f
     );
 
     public static final TreeDefinition TUNG_PILLAR = new TreeDefinition(
@@ -64,7 +64,7 @@ public final class TreeDefinitions {
         "bicbiome:nether_huge_tree", "Huge Nether Tree",
         new String[]{"WorldGenTNetherHugeTrees"},
         "bicbiome:nether_log", "bicbiome:nether_leaf", "bicbiome:nether_sapling", "bicbiome:huge_nether_sapling",
-        10, 20, 3, TreeShape.HUGE, true, 0.4f
+        10, 180, 3, TreeShape.HUGE, true, 0.4f
     );
 
     public static final TreeDefinition NETHER_PILLAR = new TreeDefinition(
@@ -93,7 +93,7 @@ public final class TreeDefinitions {
         "bicbiome:glass_huge_tree", "Huge Glass Tree",
         new String[]{"WorldGenTGlassHugeTrees"},
         "bicbiome:glass_log", "bicbiome:glass_leaf", "bicbiome:glass_sapling", "bicbiome:huge_glass_sapling",
-        10, 20, 3, TreeShape.HUGE, true, 0.4f
+        10, 180, 3, TreeShape.HUGE, true, 0.4f
     );
 
     public static final TreeDefinition GLASS_PILLAR = new TreeDefinition(
@@ -122,7 +122,7 @@ public final class TreeDefinitions {
         "bicbiome:purple_huge_tree", "Huge Purple Tree",
         new String[]{"WorldGenTPurpleHugeTrees"},
         "bicbiome:purple_log", "bicbiome:purple_leaf", "bicbiome:purple_sapling", "bicbiome:huge_purple_sapling",
-        10, 20, 3, TreeShape.HUGE, true, 0.4f
+        10, 180, 3, TreeShape.HUGE, true, 0.4f
     );
 
     public static final TreeDefinition PURPLE_PILLAR = new TreeDefinition(
@@ -151,7 +151,7 @@ public final class TreeDefinitions {
         "bicbiome:white_huge_tree", "Huge White Tree",
         new String[]{"WorldGenTWhiteHugeTrees"},
         "bicbiome:white_log", "bicbiome:white_leaf", "bicbiome:white_sapling", "bicbiome:huge_white_sapling",
-        10, 20, 3, TreeShape.HUGE, true, 0.4f
+        10, 180, 3, TreeShape.HUGE, true, 0.4f
     );
 
     public static final TreeDefinition WHITE_PILLAR = new TreeDefinition(
@@ -180,7 +180,7 @@ public final class TreeDefinitions {
         "bicbiome:yellow_huge_tree", "Huge Yellow Tree",
         new String[]{"WorldGenTYellowHugeTrees"},
         "bicbiome:yellow_log", "bicbiome:yellow_leaf", "bicbiome:yellow_sapling", "bicbiome:huge_yellow_sapling",
-        10, 20, 3, TreeShape.HUGE, true, 0.4f
+        10, 180, 3, TreeShape.HUGE, true, 0.4f
     );
 
     public static final TreeDefinition YELLOW_PILLAR = new TreeDefinition(
