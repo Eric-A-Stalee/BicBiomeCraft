@@ -44,6 +44,8 @@ public class BicBiomeCraft {
     public BicBiomeCraft(FMLJavaModLoadingContext context) {
         instance = this;
 
+        BiomeInjectionHook.init();
+
         IEventBus modBus = context.getModEventBus();
         MOD_BUS = modBus;
         modBus.addListener(this::commonSetup);
