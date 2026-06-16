@@ -112,10 +112,10 @@ public final class TreeDefinitions {
 
     // === Purple Trees ===
     public static final TreeDefinition PURPLE_NORMAL = new TreeDefinition(
-        "bicbiome:purple_tree", "Purple Tree",
+        "bicbiome:purple_tree", "Purple Oak Tree",
         new String[]{"WorldGenTPurpleTree"},
         "bicbiome:purple_log", "bicbiome:purple_leaf", "bicbiome:purple_sapling", "bicbiome:huge_purple_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xAA00FF, "oak", "purple"
     );
 
     public static final TreeDefinition PURPLE_HUGE = new TreeDefinition(
@@ -141,10 +141,10 @@ public final class TreeDefinitions {
 
     // === White Trees ===
     public static final TreeDefinition WHITE_NORMAL = new TreeDefinition(
-        "bicbiome:white_tree", "White Tree",
+        "bicbiome:white_tree", "White Oak Tree",
         new String[]{"WorldGenTWhiteTree"},
         "bicbiome:white_log", "bicbiome:white_leaf", "bicbiome:white_sapling", "bicbiome:huge_white_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xEEEEFF, "oak", "white"
     );
 
     public static final TreeDefinition WHITE_HUGE = new TreeDefinition(
@@ -170,10 +170,10 @@ public final class TreeDefinitions {
 
     // === Yellow Trees ===
     public static final TreeDefinition YELLOW_NORMAL = new TreeDefinition(
-        "bicbiome:yellow_tree", "Yellow Tree",
+        "bicbiome:yellow_tree", "Yellow Oak Tree",
         new String[]{"WorldGenTYellowTree"},
         "bicbiome:yellow_log", "bicbiome:yellow_leaf", "bicbiome:yellow_sapling", "bicbiome:huge_yellow_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xFFFF00, "oak", "yellow"
     );
 
     public static final TreeDefinition YELLOW_HUGE = new TreeDefinition(
@@ -206,28 +206,28 @@ public final class TreeDefinitions {
         "bicbiome:blue_tree", "Blue Oak Tree",
         new String[]{"Tinted oak -- completing V7.0 dead-code BiomeGenBlueGrass/BlueJungle"},
         "bicbiome:blue_log", "bicbiome:blue_leaf", "bicbiome:blue_sapling", "bicbiome:huge_blue_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0x4488FF, "oak"
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0x4488FF, "oak", "blue"
     );
 
     public static final TreeDefinition GREEN_OAK = new TreeDefinition(
         "bicbiome:green_tree", "Green Oak Tree",
         new String[]{"Tinted oak -- completing V7.0 dead-code BiomeGenGreenGrass/GreenJungle"},
         "bicbiome:green_log", "bicbiome:green_leaf", "bicbiome:green_sapling", "bicbiome:huge_green_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0x66CC00, "oak"
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0x66CC00, "oak", "green"
     );
 
     public static final TreeDefinition ORANGE_OAK = new TreeDefinition(
         "bicbiome:orange_tree", "Orange Oak Tree",
         new String[]{"Tinted oak -- completing V7.0 dead-code BiomeGenOrangeGrass/OrangeJungle"},
         "bicbiome:orange_log", "bicbiome:orange_leaf", "bicbiome:orange_sapling", "bicbiome:huge_orange_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xFF8800, "oak"
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xFF8800, "oak", "orange"
     );
 
     public static final TreeDefinition RED_OAK = new TreeDefinition(
         "bicbiome:red_tree", "Red Oak Tree",
         new String[]{"Tinted oak -- completing V7.0 dead-code BiomeGenRedGrass/RedJungle"},
         "bicbiome:red_log", "bicbiome:red_leaf", "bicbiome:red_sapling", "bicbiome:huge_red_sapling",
-        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xCC3300, "oak"
+        5, 8, 2, TreeShape.NORMAL, false, 0.2f, 0xCC3300, "oak", "red"
     );
 
     // === Archetype-specific shape variants ===
@@ -331,7 +331,7 @@ public final class TreeDefinitions {
                     "bicbiome:" + colorName + "_" + vanillaType + "_sapling",
                     null,
                     5, 8, 2, TreeShape.NORMAL, false, 0.2f,
-                    tintColor, vanillaType
+                    tintColor, vanillaType, colorName
                 );
                 idx++;
             }

@@ -16,6 +16,7 @@ public final class TreeDefinition {
     private final float branchChance;
     private final int tintColor;
     private final String vanillaTreeType;
+    private final String dyeColorName;
 
     /** 13-param constructor: no tint, no vanilla type. */
     public TreeDefinition(
@@ -34,7 +35,7 @@ public final class TreeDefinition {
             float branchChance) {
         this(id, displayName, consolidatedFrom, logBlockId, leafBlockId,
              saplingId, hugeSaplingId, minHeight, maxHeight, leafRadius,
-             shape, hasVines, branchChance, 0, null);
+             shape, hasVines, branchChance, 0, null, null);
     }
 
     /** 14-param constructor: tint but no vanilla type. */
@@ -55,10 +56,10 @@ public final class TreeDefinition {
             int tintColor) {
         this(id, displayName, consolidatedFrom, logBlockId, leafBlockId,
              saplingId, hugeSaplingId, minHeight, maxHeight, leafRadius,
-             shape, hasVines, branchChance, tintColor, null);
+             shape, hasVines, branchChance, tintColor, null, null);
     }
 
-    /** Canonical 15-param constructor. */
+    /** 15-param constructor: tint + vanilla type but no dye color name. */
     public TreeDefinition(
             String id,
             String displayName,
@@ -75,6 +76,29 @@ public final class TreeDefinition {
             float branchChance,
             int tintColor,
             String vanillaTreeType) {
+        this(id, displayName, consolidatedFrom, logBlockId, leafBlockId,
+             saplingId, hugeSaplingId, minHeight, maxHeight, leafRadius,
+             shape, hasVines, branchChance, tintColor, vanillaTreeType, null);
+    }
+
+    /** Canonical 16-param constructor. */
+    public TreeDefinition(
+            String id,
+            String displayName,
+            String[] consolidatedFrom,
+            String logBlockId,
+            String leafBlockId,
+            String saplingId,
+            String hugeSaplingId,
+            int minHeight,
+            int maxHeight,
+            int leafRadius,
+            TreeShape shape,
+            boolean hasVines,
+            float branchChance,
+            int tintColor,
+            String vanillaTreeType,
+            String dyeColorName) {
         this.id = id;
         this.displayName = displayName;
         this.consolidatedFrom = consolidatedFrom;
@@ -90,6 +114,7 @@ public final class TreeDefinition {
         this.branchChance = branchChance;
         this.tintColor = tintColor;
         this.vanillaTreeType = vanillaTreeType;
+        this.dyeColorName = dyeColorName;
     }
 
     public String id() { return id; }
@@ -118,4 +143,11 @@ public final class TreeDefinition {
      * to actual vanilla texture names for dynamic model generation.
      */
     public String vanillaTreeType() { return vanillaTreeType; }
+
+    /**
+     * MC DyeColor name for i18n: "blue", "green", etc.
+     * Maps to "color.minecraft.{name}" translation key.
+     * Null = non-tinted or custom-textured (uses static lang entry).
+     */
+    public String dyeColorName() { return dyeColorName; }
 }
