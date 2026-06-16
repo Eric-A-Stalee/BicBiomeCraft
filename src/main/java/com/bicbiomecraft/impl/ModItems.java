@@ -62,6 +62,14 @@ public class ModItems {
             ParameterizedSaplingBlock sap = (ParameterizedSaplingBlock) block;
             if (sap.getTree().dyeColorName() != null)
                 return new TintedBlockItem(block, sap.getTree(), "sapling", props);
+        } else if (block instanceof ParameterizedGrassBlock) {
+            ParameterizedGrassBlock grass = (ParameterizedGrassBlock) block;
+            return new BlockItem(block, props) {
+                @Override
+                public net.minecraft.network.chat.Component getName(net.minecraft.world.item.ItemStack stack) {
+                    return grass.getName();
+                }
+            };
         }
         return new BlockItem(block, props);
     }

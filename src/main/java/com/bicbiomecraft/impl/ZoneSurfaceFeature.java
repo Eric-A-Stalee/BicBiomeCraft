@@ -399,15 +399,10 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
      * Falls back to tungGrass / native surface if no tinted grass is registered.
      */
     private static BlockState getZoneGrassTop(ZoneType zone, BiomeDefinition definition, Block tungGrass) {
+        if (zone == ZoneType.TUNG) return Blocks.GRASS_BLOCK.defaultBlockState();
         if (ModBlocks.tintedGrassMap != null) {
             String zoneName = zone.name().toLowerCase();
-            // For hybrid zones, use the tung grass variant
-            if (zone.isHybrid()) zoneName = "tung";
-            // The cosmetic TUNG zone is "neutral/inherit": it places the grass
-            // variant matching the biome definition's color identity (its
-            // ColorScheme), mirroring how TUNG-zone trees inherit the
-            // definition's tree family. Plain-TUNG / unmapped schemes keep tung.
-            else if (zone == ZoneType.TUNG) zoneName = ParameterizedBiome.getTungGrassVariant(definition);
+            if (zone.isHybrid()) zoneName = ParameterizedBiome.getTungGrassVariant(definition);
             Block tintedGrass = ModBlocks.tintedGrassMap.get(zoneName);
             if (tintedGrass != null) return tintedGrass.defaultBlockState();
         }

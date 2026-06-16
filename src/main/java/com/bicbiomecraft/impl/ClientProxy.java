@@ -215,7 +215,8 @@ public class ClientProxy {
             if (keyOpt.isPresent()) {
                 ParameterizedBiome pb = ParameterizedBiome.getByKey(keyOpt.get());
                 if (pb != null) {
-                    return zoneGrassColorAt(level, pb.getDefinition(), bx, bz);
+                    int color = zoneGrassColorAt(level, pb.getDefinition(), bx, bz);
+                    if (color != -1) return color;
                 }
             }
         }
@@ -300,21 +301,14 @@ public class ClientProxy {
         // zone boundaries smooth via vanilla's own averaging.
         net.minecraft.client.color.block.BlockColor zoneAwareGrassColor =
             (state, worldIn, pos, tintIndex) -> {
-                if (pos == null) return 0x99FFFF;
+                if (pos == null) return net.minecraft.world.level.GrassColor.get(0.5, 1.0);
                 ClientLevel world = Minecraft.getInstance().level;
-                if (world == null) return 0x99FFFF;
+                if (world == null) return net.minecraft.world.level.GrassColor.get(0.5, 1.0);
                 net.minecraft.world.level.BlockAndTintGetter tintSource =
                     worldIn != null ? worldIn : world;
                 Holder<Biome> holder = world.getBiome(pos);
                 ParameterizedBiome pb = lookupPB(holder);
                 if (pb == null) {
-                    // Vanilla-biome position: blend through OUR resolver too, so
-                    // the ring of vanilla grass just outside our borders averages
-                    // the ACTUAL per-position zone colors rendered inside (e.g.
-                    // white TUNG ground), not the biome JSON's static
-                    // grassColorOverride. Away from our biomes the resolver
-                    // falls through to vanilla colors — identical to
-                    // BiomeColors.getAverageGrassColor. No jitter on vanilla grass.
                     return tintSource.getBlockTint(pos, ZONE_GRASS_RESOLVER);
                 }
                 int blended = tintSource.getBlockTint(pos, ZONE_GRASS_RESOLVER);

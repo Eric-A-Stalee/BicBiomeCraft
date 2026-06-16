@@ -519,13 +519,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
 
     static void ensureZoneBlocksCached() {
         if (zoneBlocksCached) return;
-        // "bicbiome:tung_grass" resolves to the TUNG ParameterizedGrassBlock via the
-        // ModBlocks registry alias. "bicbiome:tung_dirt" has NO registered block on
-        // any version (1.18.2 included) — vanilla DIRT is the intended filler.
-        Block tungGrass = ModBlocks.get("bicbiome:tung_grass");
-        Block tungDirt = ModBlocks.get("bicbiome:tung_dirt");
-        cachedTungGrass = tungGrass != null ? tungGrass : Blocks.GRASS_BLOCK;
-        cachedTungDirt = tungDirt != null ? tungDirt : Blocks.DIRT;
+        cachedTungGrass = Blocks.GRASS_BLOCK;
+        cachedTungDirt = Blocks.DIRT;
         zoneBlocksCached = true;
     }
 
@@ -537,7 +532,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
      * class as the tree-soil fix in ParameterizedTreeGenerator.isSoilBlock.
      */
     static boolean isZoneGrass(Block block, Block tungGrass) {
-        return block == tungGrass || block instanceof ParameterizedGrassBlock;
+        return block == Blocks.GRASS_BLOCK || block == tungGrass || block instanceof ParameterizedGrassBlock;
     }
 
     static Block getCachedTungGrass() {

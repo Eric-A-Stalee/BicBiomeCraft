@@ -37,6 +37,13 @@ public class ParameterizedGrassBlock extends GrassBlock {
 
     public String getZoneName() { return zoneName; }
 
+    @Override
+    public net.minecraft.network.chat.MutableComponent getName() {
+        return net.minecraft.network.chat.Component.translatable("block.bicbiomecraft.tinted_format",
+            net.minecraft.network.chat.Component.translatable("color.minecraft." + zoneName),
+            net.minecraft.network.chat.Component.translatable("block.minecraft.grass_block"));
+    }
+
     /**
      * Maps a zone tint color to the nearest vanilla MaterialColor constant.
      * MaterialColor is what the map renderer and Distant Horizons use for block colors.

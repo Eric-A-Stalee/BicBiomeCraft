@@ -41,15 +41,10 @@ public final class ClientResourceJsonGenerator {
 
     private ClientResourceJsonGenerator() {}
 
-    /**
-     * The zones that get tinted grass blocks, derived from the data layer:
-     * non-hybrid zones whose surface is the canonical "bicbiome:tung_grass".
-     * Yields exactly the set registered by ModBlocks.registerTintedGrassBlocks
-     * (TUNG, PURPLE, WHITE, YELLOW, BLUE, GREEN, ORANGE, RED — hybrids share
-     * the TUNG block; exotic zones have non-grass surfaces).
-     */
     private static boolean hasTintedGrassBlock(ZoneType zone) {
-        return !zone.isHybrid() && "bicbiome:tung_grass".equals(zone.surfaceBlock());
+        return !zone.isHybrid()
+            && zone != ZoneType.TUNG
+            && "bicbiome:tung_grass".equals(zone.surfaceBlock());
     }
 
     /**
