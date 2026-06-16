@@ -1619,7 +1619,7 @@ public final class BiomeDefinitions {
         0.5f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
-        14,                 // treesPerChunk
+        0,                  // treesPerChunk
         2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
         1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
@@ -1652,7 +1652,7 @@ public final class BiomeDefinitions {
         0.5f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
-        14,                 // treesPerChunk
+        0,                  // treesPerChunk
         2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
         1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
@@ -1685,7 +1685,7 @@ public final class BiomeDefinitions {
         0.5f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
-        14,                 // treesPerChunk
+        0,                  // treesPerChunk
         2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
         1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
@@ -1718,7 +1718,7 @@ public final class BiomeDefinitions {
         0.5f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
-        14,                 // treesPerChunk
+        0,                  // treesPerChunk
         2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
         1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
@@ -1751,7 +1751,7 @@ public final class BiomeDefinitions {
         0.5f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
-        14,                 // treesPerChunk
+        0,                  // treesPerChunk
         2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
         1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
@@ -1784,7 +1784,7 @@ public final class BiomeDefinitions {
         0.5f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
-        14,                 // treesPerChunk
+        0,                  // treesPerChunk
         2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
         1,                  // grassPerChunk (BiomeDecoratorBicBiome default)
         0,                  // deadBushPerChunk
