@@ -22,6 +22,10 @@ public final class BiomeInjectionHook {
 
     private BiomeInjectionHook() {}
 
+    public static void init() {
+        com.bicbiomecraft.biomefix.BiomeInjectionAPI.register(BiomeInjectionHook::injectBiomes);
+    }
+
     public static void injectBiomes(Consumer<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> consumer) {
         LOGGER.info("BiomeInjectionHook.injectBiomes() called by coremod");
 
