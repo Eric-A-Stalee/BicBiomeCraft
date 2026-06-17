@@ -253,7 +253,7 @@ public final class BiomeInjectionHook {
                     : Climate.Parameter.span(-1.0f, -0.6f);
                 break;
             case GLACIER:
-                temperature = Climate.Parameter.span(-1.0f, -0.45f);
+                temperature = Climate.Parameter.span(-1.0f, -0.3f);
                 humidity = Climate.Parameter.span(-1.0f, 0.1f);
 
                 erosion = isHills ? moderate : rough;
