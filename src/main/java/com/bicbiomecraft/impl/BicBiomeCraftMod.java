@@ -31,6 +31,8 @@ public class BicBiomeCraftMod implements ModInitializer {
     public void onInitialize() {
         LOGGER.info("[BicBiomeCraft] Fabric mod initializing...");
 
+        BiomeInjectionHook.init();
+
         // Phase 2: Block, item, entity registration
         ModBlocks.registerAll();
         LOGGER.info("[BicBiomeCraft] Block registration complete.");

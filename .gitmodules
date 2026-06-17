@@ -1,0 +1,3 @@
+[submodule "libs/BiomeInjectionFix"]
+	path = libs/BiomeInjectionFix
+	url = https://github.com/Eric-A-Stalee/BiomeInjectionFix.git

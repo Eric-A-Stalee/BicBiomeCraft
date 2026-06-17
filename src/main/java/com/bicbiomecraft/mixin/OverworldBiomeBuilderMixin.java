@@ -1,6 +1,6 @@
 package com.bicbiomecraft.mixin;
 
-import com.bicbiomecraft.impl.BiomeInjectionHook;
+import com.bicbiomecraft.biomefix.BiomeInjectionAPI;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
@@ -30,6 +30,6 @@ public class OverworldBiomeBuilderMixin {
     protected void bicbiomecraft$injectBiomes(
             Consumer<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> consumer,
             CallbackInfo ci) {
-        BiomeInjectionHook.injectBiomes(consumer);
+        BiomeInjectionAPI.fireAll(consumer);
     }
 }
