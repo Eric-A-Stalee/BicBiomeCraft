@@ -10,7 +10,6 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
@@ -41,12 +40,10 @@ public class BicBiomeCraft {
 
     private static final String PROTOCOL_VERSION = "1";
 
-    public BicBiomeCraft(FMLJavaModLoadingContext context) {
+    public BicBiomeCraft(IEventBus modBus) {
         instance = this;
 
         BiomeInjectionHook.init();
-
-        IEventBus modBus = context.getModEventBus();
         MOD_BUS = modBus;
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::clientSetup);
