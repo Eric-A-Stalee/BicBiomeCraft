@@ -47,7 +47,7 @@ public enum BiomeType {
                     EnumSet.of(STRONGHOLD, MINESHAFT, PILLAGER_OUTPOST, RUINED_PORTAL_MOUNTAIN)),
     DESERT_MOUNTAIN("desert", 4,  0, "bicbiome:tung_alpine_tree",   TerrainProfile.SURFACE, TerrainProfile.HILLS_DRAMATIC, ZoneWeightTables.DESERT_MOUNTAIN,
                     new TreeTypeWeight[] { new TreeTypeWeight("acacia", 1.0) }, 1.3f,
-                    0.55f, 1.0f, -1.0f, -0.25f, -0.11f, 1.0f,
+                    0.55f, 1.0f, -1.0f, -0.15f, -0.11f, 1.0f,
                     EnumSet.of(STRONGHOLD, MINESHAFT, DESERT_PYRAMID, VILLAGE_DESERT, PILLAGER_OUTPOST, RUINED_PORTAL_MOUNTAIN, RUINED_PORTAL_DESERT)),
     GEOMETRIC_PILLAR  ("cool", 7, 0, "bicbiome:tung_pillar_tree",   TerrainProfile.SURFACE, null,                          ZoneWeightTables.GEOMETRIC_PILLAR,
                     null, 0.5f,
