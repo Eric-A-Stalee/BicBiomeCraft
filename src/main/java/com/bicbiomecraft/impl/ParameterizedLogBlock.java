@@ -11,8 +11,14 @@ import net.minecraft.world.level.material.MapColor;
 public class ParameterizedLogBlock extends RotatedPillarBlock {
     private final TreeDefinition tree;
     public ParameterizedLogBlock(TreeDefinition tree) {
-        super(Block.Properties.of().mapColor(MapColor.WOOD).strength(2.0F).sound(SoundType.WOOD));
+        super(makeProperties(tree));
         this.tree = tree;
+    }
+
+    private static Block.Properties makeProperties(TreeDefinition tree) {
+        Block.Properties props = Block.Properties.of().mapColor(MapColor.WOOD).strength(2.0F).sound(SoundType.WOOD);
+        if (tree.id().contains("glass")) props.noOcclusion();
+        return props;
     }
     public int getTintColor() { return tree.isTinted() ? tree.tintColor() : 0xFFFFFF; }
     public String getVanillaTreeType() { return tree.vanillaTreeType(); }
