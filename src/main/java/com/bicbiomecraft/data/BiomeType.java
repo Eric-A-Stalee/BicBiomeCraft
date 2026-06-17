@@ -79,7 +79,7 @@ public enum BiomeType {
                     EnumSet.of(STRONGHOLD, MINESHAFT, RUINED_PORTAL_STANDARD)),
     GLACIER        ("icy",    8,  0, "bicbiome:tung_tree",          TerrainProfile.SURFACE, TerrainProfile.HILLS_MODERATE, ZoneWeightTables.GLACIER,
                     new TreeTypeWeight[] { new TreeTypeWeight("spruce", 0.67), new TreeTypeWeight("oak", 0.33) }, 0.7f,
-                    -1.0f, -0.3f, -1.0f, 0.1f, 0.2f, 1.0f,
+                    -1.0f, -0.3f, -1.0f, 0.1f, 0.3f, 1.0f,
                     EnumSet.of(STRONGHOLD, MINESHAFT, IGLOO, RUINED_PORTAL_STANDARD)),
     RAINFOREST     ("warm",   2, 105, "bicbiome:tung_tree",          TerrainProfile.SURFACE, TerrainProfile.HILLS_JUNGLE,   ZoneWeightTables.TUNG_DOMINANT,
                     new TreeTypeWeight[] { new TreeTypeWeight("oak", 1.0) }, 0.6f,
