@@ -107,9 +107,9 @@ public final class BiomeDefinitions {
         0.5f,               // rainfall (base variant from xz.java; Desert=0.0, Hot=0.0, Cold=0.5, DaFuck=1.0, Forest=0.8)
         false,              // enableSnow
         false,              // disableRain
-        0,                  // treesPerChunk (default)
+        1,                  // treesPerChunk
         2,                  // flowersPerChunk (BiomeDecoratorBicBiome default)
-        3,                  // grassPerChunk (V7.0 was 1; bumped for visible tallgrass in open grasslands)
+        5,                  // grassPerChunk
         0,                  // deadBushPerChunk
         0,                  // mushroomsPerChunk
         0,                  // reedsPerChunk
@@ -138,8 +138,8 @@ public final class BiomeDefinitions {
         new String[]{"BiomeGenTungeadow"},
         BiomeType.MEADOW,
         0x006600,           // skyColor
-        2.3f,               // temperature
-        3.0f,               // rainfall
+        0.6f,               // temperature
+        0.85f,              // rainfall
         false,              // enableSnow
         false,              // disableRain
         -1,                 // treesPerChunk (none)
@@ -627,8 +627,8 @@ public final class BiomeDefinitions {
         new String[]{"BiomeGenTungGSwamp"},
         BiomeType.SWAMP,
         0x00FF00,           // skyColor
-        0.6f,               // temperature
-        0.7f,               // rainfall
+        0.8f,               // temperature
+        0.9f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
         2,                  // treesPerChunk
