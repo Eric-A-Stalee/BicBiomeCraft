@@ -23,7 +23,7 @@ public final class BiomeInjectionHook {
     private BiomeInjectionHook() {}
 
     public static void init() {
-        com.bicbiomecraft.biomefix.BiomeInjectionAPI.register(BiomeInjectionHook::injectBiomes);
+        com.bicbiomecraft.biomefix.BiomeInjectionAPI.register("bicbiomecraft", 0.40f, BiomeInjectionHook::injectBiomes);
     }
 
     public static void injectBiomes(Consumer<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> consumer) {
