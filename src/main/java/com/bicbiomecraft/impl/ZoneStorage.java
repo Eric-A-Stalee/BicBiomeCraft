@@ -88,7 +88,7 @@ public class ZoneStorage extends SavedData {
 
     private final Map<Long, ZoneEntry> chunkZones = new ConcurrentHashMap<>();
 
-    private static final int CONSENSUS_RADIUS = 4;
+    private static final int CONSENSUS_RADIUS = 6;
 
     private static final ZoneType[] ZONE_VALUES = ZoneType.values();
 

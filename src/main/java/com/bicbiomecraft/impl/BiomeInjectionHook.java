@@ -23,7 +23,8 @@ public final class BiomeInjectionHook {
     private BiomeInjectionHook() {}
 
     public static void init() {
-        com.bicbiomecraft.biomefix.BiomeInjectionAPI.register(BiomeInjectionHook::injectBiomes);
+        com.bicbiomecraft.biomefix.BiomeInjectionAPI.register("bicbiomecraft", 0.40f, BiomeInjectionHook::injectBiomes);
+        assignFamilies();
     }
 
     public static void injectBiomes(Consumer<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> consumer) {
@@ -61,6 +62,57 @@ public final class BiomeInjectionHook {
         }
 
         LOGGER.info("Coremod hook: injected {} biomes into OverworldBiomeBuilder", count);
+    }
+
+    private static void assignFamilies() {
+        for (BiomeDefinition def : BiomeDefinitions.REGISTERED_ARCHETYPES) {
+            BiomeType type = def.type();
+            String baseName = def.id().replace("bicbiome:", "");
+            int family = familyForType(type);
+
+            String baseRegName = baseName + "_" + type.baseProfile().id();
+            ResourceKey<Biome> baseKey = ResourceKey.create(Registries.BIOME,
+                new ResourceLocation(BicBiomeCraft.MODID, baseRegName));
+            if (family >= 0) {
+                com.bicbiomecraft.biomefix.BiomeInjectionAPI.setFamily(baseKey, family);
+            }
+
+            if (type.hillsProfile() != null && hasHillsProfile(def)) {
+                String hillsRegName = baseName + "_" + type.hillsProfile().id();
+                ResourceKey<Biome> hillsKey = ResourceKey.create(Registries.BIOME,
+                    new ResourceLocation(BicBiomeCraft.MODID, hillsRegName));
+                if (family >= 0) {
+                    com.bicbiomecraft.biomefix.BiomeInjectionAPI.setFamily(hillsKey, family);
+                }
+            }
+        }
+        LOGGER.info("Biome family assignments registered for region coherence");
+    }
+
+    private static int familyForType(BiomeType type) {
+        switch (type) {
+            case GLACIER:
+            case WINTER:
+            case MOUNTAIN:
+            case DESERT_MOUNTAIN:
+                return 0;
+            case FOREST:
+            case JUNGLE:
+            case MEGA_JUNGLE:
+            case RAINFOREST:
+                return 1;
+            case SWAMP:
+            case ISLAND:
+                return 2;
+            case GRASSLAND:
+            case MEADOW:
+            case SAVANNA:
+            case ALL_TREES:
+            case HILLS:
+                return 3;
+            default:
+                return -1;
+        }
     }
 
     private static boolean hasHillsProfile(BiomeDefinition def) {
