@@ -1,7 +1,6 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.biomefix.SimplexNoise2D;
-import com.bicbiomecraft.data.ColorScheme;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -77,9 +76,6 @@ public final class BiomePrevalenceFilter extends BiomeSource {
         instance.group(
             BiomeSource.CODEC.fieldOf("delegate").forGetter(f -> f.delegate)
         ).apply(instance, BiomePrevalenceFilter::new));
-
-    /** Fraction of plain-TUNG/ORANGE biome cells kept (USER: cut by ~65%). */
-    private static final double KEEP_RATIO = 0.35;
 
     private static final double NOISE_SCALE = 2500.0;
     private static final double TRANSITION_WIDTH = 0.15;
@@ -182,7 +178,6 @@ public final class BiomePrevalenceFilter extends BiomeSource {
     /** winner id -> silenced sibling id (both bicbiomecraft paths). */
     private static final String[][] VARIANT_ROTATION = {
         { "tung_ghills_surface", "tung_ghills_hills_moderate" },     // HILLS: base/hills duplicate
-        { "tung_sforest_hills_moderate", "tung_meadow_hills_moderate" }, // FOREST-hills == MEADOW-hills
         { "tung_fisland_island", "tung_fisland_hills_gentle" },      // ISLAND: base/hills duplicate
     };
 
@@ -268,8 +263,6 @@ public final class BiomePrevalenceFilter extends BiomeSource {
     }
 
     private final BiomeSource delegate;
-    /** Set on LevelEvent.Load (not known at codec-decode time). */
-    private volatile MultiNoiseBiomeSource vanillaOnly;
     /** Reserved-archetype holders, same order as RESERVED_BIOME_IDS; null until initialized. */
     private volatile Holder<Biome>[] reservedBiomes;
     /** Rotation winner key -> sibling holder; null until initialized. */
@@ -277,7 +270,6 @@ public final class BiomePrevalenceFilter extends BiomeSource {
     /** Shadow winner key -> resolved group; null until initialized. */
     private volatile java.util.Map<ResourceKey<Biome>, ShadowGroup> shadowGroups;
     private volatile long worldSeed;
-    private volatile SimplexNoise2D noiseThin;
     private volatile SimplexNoise2D noiseRotate;
     private volatile SimplexNoise2D noiseShadow;
     private volatile SimplexNoise2D noiseReserve;
@@ -304,15 +296,9 @@ public final class BiomePrevalenceFilter extends BiomeSource {
     @Override
     public Holder<Biome> getNoiseBiome(int qx, int qy, int qz, Climate.Sampler sampler) {
         Holder<Biome> chosen = delegate.getNoiseBiome(qx, qy, qz, sampler);
-        MultiNoiseBiomeSource fallback = this.vanillaOnly;
-        if (fallback != null && isThinned(chosen) && !cellKept(qx, qz)) {
-            chosen = fallback.getNoiseBiome(qx, qy, qz, sampler);
-        }
         // Variant rotation (duplicate-point fix): if the SURVIVING pick is a
         // twin that permanently shadows its sibling, hand half its cells to
-        // the sibling. Runs after thinning so culled cells are not
-        // resurrected; only ever swaps a biome for its own sibling variant,
-        // so no other biome's share can move.
+        // the sibling.
         java.util.Map<ResourceKey<Biome>, Holder<Biome>> rotation = this.rotationSiblings;
         if (rotation != null) {
             Optional<ResourceKey<Biome>> keyOpt = chosen.unwrapKey();
@@ -447,28 +433,10 @@ public final class BiomePrevalenceFilter extends BiomeSource {
         return ((h & 0xFFFFL) / (double) 0xFFFFL - 0.5) * TRANSITION_WIDTH;
     }
 
-    /** Plain TUNG-scheme and ORANGE-scheme definitions are thinned. */
-    private static boolean isThinned(Holder<Biome> biome) {
-        Optional<ResourceKey<Biome>> keyOpt = biome.unwrapKey();
-        if (keyOpt.isEmpty()) return false;
-        ParameterizedBiome pb = ParameterizedBiome.getByKey(keyOpt.get());
-        if (pb == null) return false;
-        ColorScheme scheme = pb.getDefinition().colorScheme();
-        return scheme == ColorScheme.TUNG || scheme == ColorScheme.ORANGE;
-    }
-
-    private boolean cellKept(int qx, int qz) {
-        double blockX = qx * 4.0;
-        double blockZ = qz * 4.0;
-        double n = noiseThin.sample(blockX / NOISE_SCALE, blockZ / NOISE_SCALE);
-        double unit = (n + 1.0) * 0.5 + positionJitter(worldSeed, qx, qz, 0xD1342543DE82EF95L);
-        return unit < KEEP_RATIO;
-    }
 
     /** Builds the vanilla-only fallback list from the delegate's parameters. */
     private void initialize(long seed) throws Exception {
         this.worldSeed = seed;
-        this.noiseThin = new SimplexNoise2D(seed);
         this.noiseRotate = new SimplexNoise2D(seed ^ 0x9E3779B97F4A7C15L);
         this.noiseShadow = new SimplexNoise2D(seed ^ 0x6C62272E07BB0142L);
         this.noiseReserve = new SimplexNoise2D(seed ^ 0x517CC1B727220A95L);
@@ -478,33 +446,18 @@ public final class BiomePrevalenceFilter extends BiomeSource {
         if (this.rotationSiblings == null) {
             resolveRotationSiblings();
         }
-        if (this.vanillaOnly != null) return;
+        if (this.shadowGroups != null) return;
         if (!(delegate instanceof MultiNoiseBiomeSource)) {
             LOGGER.warn("[prevalence] delegate is {} (not MultiNoiseBiomeSource); filter inactive (passthrough)",
                 delegate.getClass().getSimpleName());
             return;
         }
-        // Use Mixin accessor instead of reflection (Forge used SRG m_274409_)
         @SuppressWarnings("unchecked")
         Climate.ParameterList<Holder<Biome>> all =
             ((MultiNoiseBiomeSourceAccessor) (Object) delegate).bicbiomecraft$parameters();
 
-        if (this.shadowGroups == null) {
-            resolveShadowGroups(all);
-        }
-
-        List<Pair<Climate.ParameterPoint, Holder<Biome>>> vanillaEntries = new ArrayList<>();
-        for (Pair<Climate.ParameterPoint, Holder<Biome>> entry : all.values()) {
-            boolean ours = entry.getSecond().unwrapKey()
-                .map(k -> k.location().getNamespace().equals(BicBiomeCraftMod.MODID))
-                .orElse(false);
-            if (!ours) vanillaEntries.add(entry);
-        }
-        int removed = all.values().size() - vanillaEntries.size();
-        this.vanillaOnly = MultiNoiseBiomeSource.createFromList(new Climate.ParameterList<>(vanillaEntries));
-        LOGGER.info("[prevalence] BiomePrevalenceFilter active: plain TUNG/ORANGE kept at {}%"
-            + " (noise scale {} blocks); vanilla-only fallback list has {} entries ({} mod entries excluded).",
-            (int) (KEEP_RATIO * 100), (int) NOISE_SCALE, vanillaEntries.size(), removed);
+        resolveShadowGroups(all);
+        LOGGER.info("[prevalence] BiomePrevalenceFilter active: variant rotation, shadow rotation, reserved cells");
     }
 
     /** Resolves the reserved-archetype holders from the delegate's biome set (task #40). */
