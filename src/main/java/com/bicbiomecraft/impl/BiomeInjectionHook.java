@@ -64,17 +64,23 @@ public final class BiomeInjectionHook {
         LOGGER.info("Coremod hook: injected {} biomes into OverworldBiomeBuilder", count);
     }
 
+    private static final float TUNG_PREVALENCE_TARGET = 0.15f;
+
     private static void assignFamilies() {
         for (BiomeDefinition def : BiomeDefinitions.REGISTERED_ARCHETYPES) {
             BiomeType type = def.type();
             String baseName = def.id().replace("bicbiome:", "");
             int family = familyForType(type);
+            boolean isTung = def.colorScheme() == com.bicbiomecraft.data.ColorScheme.TUNG;
 
             String baseRegName = baseName + "_" + type.baseProfile().id();
             ResourceKey<Biome> baseKey = ResourceKey.create(Registries.BIOME,
                 new ResourceLocation(BicBiomeCraftMod.MODID, baseRegName));
             if (family >= 0) {
                 com.bicbiomecraft.biomefix.BiomeInjectionAPI.setFamily(baseKey, family);
+            }
+            if (isTung) {
+                com.bicbiomecraft.biomefix.BiomeInjectionAPI.setDefaultTarget(baseKey, TUNG_PREVALENCE_TARGET);
             }
 
             if (type.hillsProfile() != null && hasHillsProfile(def)) {
@@ -84,9 +90,12 @@ public final class BiomeInjectionHook {
                 if (family >= 0) {
                     com.bicbiomecraft.biomefix.BiomeInjectionAPI.setFamily(hillsKey, family);
                 }
+                if (isTung) {
+                    com.bicbiomecraft.biomefix.BiomeInjectionAPI.setDefaultTarget(hillsKey, TUNG_PREVALENCE_TARGET);
+                }
             }
         }
-        LOGGER.info("Biome family assignments registered for region coherence");
+        LOGGER.info("Biome family and prevalence defaults registered");
     }
 
     private static int familyForType(BiomeType type) {
