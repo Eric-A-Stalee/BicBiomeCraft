@@ -24,7 +24,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraftforge.common.MinecraftForge;
+import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Client-side setup for Forge 1.19.4.
@@ -40,11 +40,13 @@ import net.minecraftforge.common.MinecraftForge;
  */
 public class ClientProxy {
     private static TintedBlockModelLoader tintedModelLoader;
-    public static void registerTintedModelLoader() {
+    public static void initTintedModelLoader() {
         tintedModelLoader = new TintedBlockModelLoader();
         tintedModelLoader.register();
-        // Register on mod event bus so ModelEvent.ModifyBakingResult fires the @SubscribeEvent handler
-        net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus().register(tintedModelLoader);
+        BicBiomeCraft.MOD_BUS.register(tintedModelLoader);
+    }
+    public static void registerTintedModelLoader() {
+        // Model loader already initialized and registered on mod bus in initTintedModelLoader()
     }
     public static void registerModels() { System.out.println("[BicBiomeCraft] Model registration: using JSON blockstates + TintedBlockModelLoader."); }
 
@@ -142,25 +144,25 @@ public class ClientProxy {
     public static void registerRenderers() {
         EntityRenderers.register(ModEntities.TUNG_MONSTER, (context) ->
             new RenderBicBiomeMob(context, new HumanoidModel(bakeOldFormatModel()), 0.5F,
-                new ResourceLocation("bicbiomecraft","textures/entity/tung_monster.png")));
+                ResourceLocation.fromNamespaceAndPath("bicbiomecraft","textures/entity/tung_monster.png")));
         EntityRenderers.register(ModEntities.TUNG_SOUL_EATER, (context) ->
             new RenderBicBiomeMob(context, createFlyingHumanoidModel(), 0.5F,
-                new ResourceLocation("bicbiomecraft","textures/entity/tung_soul_eater.png")));
+                ResourceLocation.fromNamespaceAndPath("bicbiomecraft","textures/entity/tung_soul_eater.png")));
         EntityRenderers.register(ModEntities.TUNG_BOSS, (context) ->
             new RenderBicBiomeMob(context, createFlyingHumanoidModel(), 0.5F,
-                new ResourceLocation("bicbiomecraft","textures/entity/tung_evil_fire.png")));
+                ResourceLocation.fromNamespaceAndPath("bicbiomecraft","textures/entity/tung_evil_fire.png")));
         EntityRenderers.register(ModEntities.WONDERER, (context) ->
             new RenderBicBiomeMob(context, new HumanoidModel(bakeOldFormatModel()), 0.5F,
-                new ResourceLocation("bicbiomecraft","textures/entity/wonderer.png")));
+                ResourceLocation.fromNamespaceAndPath("bicbiomecraft","textures/entity/wonderer.png")));
         EntityRenderers.register(ModEntities.NINJA, (context) ->
             new RenderBicBiomeMob(context, new HumanoidModel(bakeOldFormatModel()), 0.5F,
-                new ResourceLocation("bicbiomecraft","textures/entity/ninja.png")));
+                ResourceLocation.fromNamespaceAndPath("bicbiomecraft","textures/entity/ninja.png")));
         EntityRenderers.register(ModEntities.TUNG_TURRET, (context) -> new RenderTurret(context));
         EntityRenderers.register(ModEntities.TUNG_FIREBALL, (context) -> new RenderProjectile(context));
         // ParameterizedProjectile extends Arrow — uses vanilla arrow renderer
         EntityRenderers.register((EntityType) ModEntities.PARAMETERIZED_PROJECTILE,
             (EntityRendererProvider) (context) -> new net.minecraft.client.renderer.entity.TippableArrowRenderer((EntityRendererProvider.Context) context));
-        MinecraftForge.EVENT_BUS.register(new SubBiomeOverlay());
+        NeoForge.EVENT_BUS.register(new SubBiomeOverlay());
     }
 
     /** Key-based ParameterizedBiome lookup — getByBiome cannot work with JSON biomes. */
@@ -315,7 +317,7 @@ public class ClientProxy {
                 return ParameterizedBiome.applyBrightnessJitter(blended, pos.getX(), pos.getZ());
             };
         blockColors.register(zoneAwareGrassColor,
-            Blocks.GRASS_BLOCK, Blocks.GRASS, Blocks.TALL_GRASS, Blocks.FERN, Blocks.LARGE_FERN);
+            Blocks.GRASS_BLOCK, Blocks.SHORT_GRASS, Blocks.TALL_GRASS, Blocks.FERN, Blocks.LARGE_FERN);
 
         // --- Zone-aware foliage color handler ---
         blockColors.register(

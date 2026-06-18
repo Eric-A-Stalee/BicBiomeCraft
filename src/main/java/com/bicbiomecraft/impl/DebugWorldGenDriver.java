@@ -5,8 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.chunk.ChunkStatus;
-import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -196,9 +196,11 @@ public final class DebugWorldGenDriver {
         }
         net.minecraft.world.level.biome.Climate.ParameterList<Holder<Biome>> list;
         try {
+            // TODO: Replace with Access Transformer for 1.21.1
+            // ObfuscationReflectionHelper removed in NeoForge 1.21; use plain reflection for now
             java.lang.reflect.Method parametersMethod =
-                net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
-                    net.minecraft.world.level.biome.MultiNoiseBiomeSource.class, "m_274409_");
+                net.minecraft.world.level.biome.MultiNoiseBiomeSource.class.getDeclaredMethod("parameters");
+            parametersMethod.setAccessible(true);
             list = (net.minecraft.world.level.biome.Climate.ParameterList<Holder<Biome>>)
                 parametersMethod.invoke(src);
         } catch (Exception e) {

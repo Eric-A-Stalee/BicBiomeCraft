@@ -2,6 +2,7 @@ package com.bicbiomecraft.impl;
 
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
@@ -12,8 +13,9 @@ import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import net.neoforged.neoforge.event.level.LevelEvent;
+// TODO: Replace reflection with Access Transformer for 1.21.1
+// import net.minecraftforge.fml.util.ObfuscationReflectionHelper; // removed in NeoForge 1.21
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -73,7 +75,7 @@ public final class BiomePrevalenceFilter extends BiomeSource {
 
     private static final Logger LOGGER = LogManager.getLogger("BicBiomeCraft");
 
-    public static final Codec<BiomePrevalenceFilter> CODEC = RecordCodecBuilder.create(instance ->
+    public static final MapCodec<BiomePrevalenceFilter> CODEC = RecordCodecBuilder.mapCodec(instance ->
         instance.group(
             BiomeSource.CODEC.fieldOf("delegate").forGetter(f -> f.delegate)
         ).apply(instance, BiomePrevalenceFilter::new));
@@ -285,7 +287,7 @@ public final class BiomePrevalenceFilter extends BiomeSource {
     }
 
     @Override
-    protected Codec<? extends BiomeSource> codec() {
+    protected MapCodec<? extends BiomeSource> codec() {
         return CODEC;
     }
 
@@ -452,10 +454,10 @@ public final class BiomePrevalenceFilter extends BiomeSource {
                 delegate.getClass().getSimpleName());
             return;
         }
-        // private Climate.ParameterList<Holder<Biome>> parameters() — resolves
-        // the direct-vs-preset Either (SRG m_274409_).
-        Method parametersMethod = ObfuscationReflectionHelper.findMethod(
-            MultiNoiseBiomeSource.class, "m_274409_");
+        // TODO: Replace with Access Transformer for 1.21.1
+        // ObfuscationReflectionHelper removed in NeoForge 1.21; use plain reflection
+        Method parametersMethod = MultiNoiseBiomeSource.class.getDeclaredMethod("parameters");
+        parametersMethod.setAccessible(true);
         @SuppressWarnings("unchecked")
         Climate.ParameterList<Holder<Biome>> all =
             (Climate.ParameterList<Holder<Biome>>) parametersMethod.invoke(delegate);
@@ -591,8 +593,10 @@ public final class BiomePrevalenceFilter extends BiomeSource {
             BiomePrevalenceFilter filter = new BiomePrevalenceFilter(source);
             filter.initialize(level.getSeed());
 
-            // protected final BiomeSource biomeSource (SRG f_62137_)
-            Field biomeSourceField = ObfuscationReflectionHelper.findField(ChunkGenerator.class, "f_62137_");
+            // TODO: Replace with Access Transformer for 1.21.1
+            // ObfuscationReflectionHelper removed in NeoForge 1.21; use plain reflection
+            Field biomeSourceField = ChunkGenerator.class.getDeclaredField("biomeSource");
+            biomeSourceField.setAccessible(true);
             biomeSourceField.set(generator, filter);
         } catch (Throwable t) {
             LOGGER.error("[prevalence] Failed to install BiomePrevalenceFilter", t);

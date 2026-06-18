@@ -1,5 +1,6 @@
 package com.bicbiomecraft.impl;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.SoundType;
@@ -25,6 +26,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * 1.20.1: Material removed -> Properties.of().mapColor(MapColor.PLANT).
  */
 public class BicPlantBlock extends BushBlock {
+    private static final MapCodec<BicPlantBlock> CODEC = MapCodec.unit(() -> { throw new UnsupportedOperationException("BicPlantBlock is not data-driven"); });
+    @Override public MapCodec<BicPlantBlock> codec() { return CODEC; }
 
     private static final VoxelShape SHAPE = Block.box(
         4.8, 0.0, 4.8, 11.2, 9.6, 11.2);

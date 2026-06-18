@@ -9,7 +9,7 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
-import net.minecraftforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -33,7 +33,7 @@ import sun.misc.Unsafe;
  *       -> NoiseRouter.finalDensity (DensityFunction)
  *
  * 1.19.4 changes from 1.18.2 (verified against srg_to_official_1.19.4.tsrg):
- * - WorldEvent -> LevelEvent (net.minecraftforge.event.level), getWorld() -> getLevel()
+ * - WorldEvent -> LevelEvent (net.neoforged.neoforge.event.level), getWorld() -> getLevel()
  * - NoiseRouterWithOnlyNoises -> NoiseRouter (merged in 1.19; same 15 components,
  *   vegetation moved to position 5 in the canonical constructor)
  * - NoiseGeneratorSettings record gained spawnTarget (List<Climate.ParameterPoint>)

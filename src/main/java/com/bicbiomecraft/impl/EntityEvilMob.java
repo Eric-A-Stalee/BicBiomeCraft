@@ -3,7 +3,7 @@ package com.bicbiomecraft.impl;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LevelReader;
 
@@ -29,7 +29,7 @@ public abstract class EntityEvilMob extends Monster {
 
     protected EntityEvilMob(EntityType<? extends Monster> type, Level world) {
         super(type, world);
-        this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 0.0F);
+        this.setPathfindingMalus(PathType.DANGER_FIRE, 0.0F);
     }
 
     @Override

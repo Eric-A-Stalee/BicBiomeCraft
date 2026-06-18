@@ -17,6 +17,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 
+import com.mojang.serialization.MapCodec;
 import java.util.Random;
 
 /**
@@ -32,6 +33,8 @@ import java.util.Random;
  * - ParameterizedTreeGenerator still takes java.util.Random (bridge via new Random)
  */
 public class ParameterizedHugeSaplingBlock extends BushBlock implements BonemealableBlock {
+    private static final MapCodec<ParameterizedHugeSaplingBlock> CODEC = MapCodec.unit(() -> { throw new UnsupportedOperationException("ParameterizedHugeSaplingBlock is not data-driven"); });
+    @Override public MapCodec<ParameterizedHugeSaplingBlock> codec() { return CODEC; }
 
     public static final BooleanProperty READY = BooleanProperty.create("ready");
 
@@ -78,7 +81,7 @@ public class ParameterizedHugeSaplingBlock extends BushBlock implements Bonemeal
     }
 
     @Override
-    public boolean isValidBonemealTarget(LevelReader world, BlockPos pos, BlockState state, boolean isClient) {
+    public boolean isValidBonemealTarget(LevelReader world, BlockPos pos, BlockState state) {
         return true;
     }
 

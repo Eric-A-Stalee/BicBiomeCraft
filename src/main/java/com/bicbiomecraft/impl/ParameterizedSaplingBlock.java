@@ -17,6 +17,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 
+import com.mojang.serialization.MapCodec;
 import java.util.Random;
 
 /**
@@ -28,6 +29,10 @@ import java.util.Random;
  *   or just pass it since RandomSource extends Random behavior
  */
 public class ParameterizedSaplingBlock extends BushBlock implements BonemealableBlock {
+    // 1.21: BushBlock requires codec() override. This block is registered programmatically,
+    // not via data-driven JSON, so the codec is not used in practice.
+    private static final MapCodec<ParameterizedSaplingBlock> CODEC = MapCodec.unit(() -> { throw new UnsupportedOperationException("ParameterizedSaplingBlock is not data-driven"); });
+    @Override public MapCodec<ParameterizedSaplingBlock> codec() { return CODEC; }
     private final TreeDefinition tree;
     public ParameterizedSaplingBlock(TreeDefinition tree) {
         super(Block.Properties.of().mapColor(MapColor.PLANT).noCollission().sound(SoundType.GRASS).randomTicks());
@@ -67,7 +72,7 @@ public class ParameterizedSaplingBlock extends BushBlock implements Bonemealable
             world.setBlockAndUpdate(pos, this.defaultBlockState());
         }
     }
-    @Override public boolean isValidBonemealTarget(LevelReader world, BlockPos pos, BlockState state, boolean isClient) { return true; }
+    @Override public boolean isValidBonemealTarget(LevelReader world, BlockPos pos, BlockState state) { return true; }
     @Override public boolean isBonemealSuccess(Level world, RandomSource rand, BlockPos pos, BlockState state) { return rand.nextFloat() < 0.45f; }
     @Override public void performBonemeal(ServerLevel world, RandomSource rand, BlockPos pos, BlockState state) { growTree(world, pos, new Random(rand.nextLong())); }
 }

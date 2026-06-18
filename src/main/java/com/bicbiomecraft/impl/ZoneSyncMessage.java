@@ -1,37 +1,25 @@
 package com.bicbiomecraft.impl;
 
-import net.minecraft.network.FriendlyByteBuf;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 
-/**
- * Network packet that carries a single chunk's zone assignment from server to client.
- * Migrated to 1.18.2: PacketBuffer -> FriendlyByteBuf
- */
-public class ZoneSyncMessage {
+public record ZoneSyncMessage(int chunkX, int chunkZ, int zoneOrdinal) implements CustomPacketPayload {
 
-    int chunkX;
-    int chunkZ;
-    int zoneOrdinal;
+    public static final CustomPacketPayload.Type<ZoneSyncMessage> TYPE =
+        new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, "zone_sync"));
 
-    public ZoneSyncMessage() {
-    }
+    public static final StreamCodec<ByteBuf, ZoneSyncMessage> STREAM_CODEC =
+        StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, ZoneSyncMessage::chunkX,
+            ByteBufCodecs.VAR_INT, ZoneSyncMessage::chunkZ,
+            ByteBufCodecs.VAR_INT, ZoneSyncMessage::zoneOrdinal,
+            ZoneSyncMessage::new);
 
-    public ZoneSyncMessage(int chunkX, int chunkZ, int zoneOrdinal) {
-        this.chunkX = chunkX;
-        this.chunkZ = chunkZ;
-        this.zoneOrdinal = zoneOrdinal;
-    }
-
-    public static void encode(ZoneSyncMessage msg, FriendlyByteBuf buf) {
-        buf.writeInt(msg.chunkX);
-        buf.writeInt(msg.chunkZ);
-        buf.writeInt(msg.zoneOrdinal);
-    }
-
-    public static ZoneSyncMessage decode(FriendlyByteBuf buf) {
-        ZoneSyncMessage msg = new ZoneSyncMessage();
-        msg.chunkX = buf.readInt();
-        msg.chunkZ = buf.readInt();
-        msg.zoneOrdinal = buf.readInt();
-        return msg;
+    @Override
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 }

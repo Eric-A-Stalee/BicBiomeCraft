@@ -15,7 +15,7 @@ import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraftforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -130,7 +130,7 @@ public final class BiomeSourceInjector {
     private static int addBiomeEntry(List<Pair<Climate.ParameterPoint, Holder<Biome>>> list,
             Registry<Biome> registry, String regName, BiomeType type, boolean isHills) {
         ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME,
-            new net.minecraft.resources.ResourceLocation(BicBiomeCraft.MODID, regName));
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, regName));
 
         // 1.19.4: getHolder returns Optional<Holder.Reference<Biome>>
         Optional<Holder.Reference<Biome>> holderOpt = registry.getHolder(key);

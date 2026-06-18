@@ -42,7 +42,7 @@ public class EntityTungBoss extends Monster {
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
-    @Override protected void defineSynchedData() { super.defineSynchedData(); this.entityData.define(DW_CHARGE, (byte) 0); }
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) { super.defineSynchedData(builder); builder.define(DW_CHARGE, (byte) 0); }
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 5000.0D).add(Attributes.MOVEMENT_SPEED, 0.8D).add(Attributes.FOLLOW_RANGE, 64.0D).add(Attributes.KNOCKBACK_RESISTANCE, 1.0D);
     }
@@ -88,8 +88,8 @@ public class EntityTungBoss extends Monster {
         }
         return super.hurt(source, amount);
     }
-    @Override protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
-        super.dropCustomDeathLoot(source, looting, recentlyHit);
+    @Override protected void dropCustomDeathLoot(net.minecraft.server.level.ServerLevel serverLevel, DamageSource source, boolean recentlyHit) {
+        super.dropCustomDeathLoot(serverLevel, source, recentlyHit);
         this.spawnAtLocation(ModItems.get("tung_chops"));
         this.spawnAtLocation(Items.ARROW);
         if (this.random.nextInt(3) == 0) {

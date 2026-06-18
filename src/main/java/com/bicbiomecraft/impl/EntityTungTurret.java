@@ -49,16 +49,16 @@ public class EntityTungTurret extends Monster {
         return nearest;
     }
     private void fireAt(LivingEntity target, double dx, double dy, double dz) {
-        Arrow arrow = new Arrow(this.level(), this);
+        Arrow arrow = new Arrow(this.level(), this, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
         double speed = Math.sqrt(dx*dx+dy*dy+dz*dz);
         arrow.setDeltaMovement((dx/speed)*1.6D,(dy/speed)*1.6D+0.2D,(dz/speed)*1.6D);
-        if (definition.type() == TurretDefinition.TurretType.FIRE) arrow.setSecondsOnFire(100);
+        if (definition.type() == TurretDefinition.TurretType.FIRE) arrow.igniteForSeconds(100);
         this.level().addFreshEntity(arrow);
         this.playSound(SoundEvents.ARROW_SHOOT, 1.0F, 1.0F/(this.random.nextFloat()*0.4F+0.8F));
     }
     @Override protected SoundEvent getAmbientSound() { return null; }
-    @Override protected SoundEvent getHurtSound(DamageSource src) { return SoundEvents.UI_BUTTON_CLICK.get(); }
-    @Override protected SoundEvent getDeathSound() { return SoundEvents.GENERIC_EXPLODE; }
+    @Override protected SoundEvent getHurtSound(DamageSource src) { return SoundEvents.UI_BUTTON_CLICK.value(); }
+    @Override protected SoundEvent getDeathSound() { return SoundEvents.GENERIC_EXPLODE.value(); }
     @Override public boolean removeWhenFarAway(double d) { return false; }
     @Override public void addAdditionalSaveData(CompoundTag tag) { super.addAdditionalSaveData(tag); tag.putString("TurretDefId",definition.id()); tag.putInt("FireCooldown",fireCooldown); }
     @Override public void readAdditionalSaveData(CompoundTag tag) {

@@ -167,7 +167,7 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
 
                 if (replaceColumnSurface(world, blockX, blockZ, topBlock, fillerBlock)) {
                     net.minecraft.resources.ResourceLocation placedId =
-                        net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(topBlock.getBlock());
+                        net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(topBlock.getBlock());
                     placedCounts.merge(countKey + "=" + placedId, 1, Integer::sum);
                 }
             }
@@ -429,8 +429,8 @@ public class ZoneSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         if (id == null) return null;
         Block modBlock = ModBlocks.get(id);
         if (modBlock != null) return modBlock;
-        net.minecraft.resources.ResourceLocation rl = new net.minecraft.resources.ResourceLocation(id);
-        Block block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(rl);
+        net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.parse(id);
+        Block block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(rl);
         if (block == null || block == Blocks.AIR) return null;
         return block;
     }

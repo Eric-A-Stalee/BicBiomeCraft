@@ -1,47 +1,56 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.MaterialDefinition;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.sounds.SoundEvent;
+
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
- * ArmorMaterial for Forge 1.19.4.
+ * ArmorMaterial factory for 1.21.1.
  *
- * Migrated from 1.18.2:
- * - getDurabilityForSlot(EquipmentSlot) -> getDurabilityForType(ArmorItem.Type)
- * - getDefenseForSlot(EquipmentSlot) -> getDefenseForType(ArmorItem.Type)
- * - ArmorItem constructor now takes ArmorItem.Type instead of EquipmentSlot
+ * In 1.21, ArmorMaterial is a final record (not an interface). Material instances
+ * are data-driven and must be registered as Holders. For programmatic registration
+ * we create ArmorMaterial records and wrap them in direct Holders.
  */
-public class BicArmorMaterial implements ArmorMaterial {
-    private final MaterialDefinition material;
-    private final String name;
+public class BicArmorMaterial {
+    private static final Map<String, Holder<ArmorMaterial>> HOLDER_CACHE = new HashMap<>();
     private static final int[] DURABILITY_BY_TYPE = {11, 16, 15, 13}; // BOOTS, LEGGINGS, CHESTPLATE, HELMET
 
-    public BicArmorMaterial(MaterialDefinition material) {
-        this.material = material;
-        this.name = "bicbiomecraft:" + material.id().replace("bicbiome:", "");
+    public static Holder<ArmorMaterial> getOrCreate(MaterialDefinition material) {
+        return HOLDER_CACHE.computeIfAbsent(material.id(), id -> {
+            MaterialDefinition.ArmorStats stats = material.armorStats();
+            Map<ArmorItem.Type, Integer> defense = new EnumMap<>(ArmorItem.Type.class);
+            defense.put(ArmorItem.Type.BOOTS, stats.boots());
+            defense.put(ArmorItem.Type.LEGGINGS, stats.leggings());
+            defense.put(ArmorItem.Type.CHESTPLATE, stats.chestplate());
+            defense.put(ArmorItem.Type.HELMET, stats.helmet());
+
+            String layerName = "bicbiomecraft:" + material.id().replace("bicbiome:", "");
+            ArmorMaterial mat = new ArmorMaterial(
+                defense,
+                stats.enchantability(),
+                SoundEvents.ARMOR_EQUIP_IRON,
+                () -> Ingredient.EMPTY,
+                List.of(new ArmorMaterial.Layer(ResourceLocation.parse(layerName))),
+                0.0F,
+                0.0F
+            );
+            return Holder.direct(mat);
+        });
     }
 
-    @Override public int getDurabilityForType(ArmorItem.Type type) {
+    /** Returns the durability multiplier for a given armor type based on material stats. */
+    public static int getDurability(MaterialDefinition material, ArmorItem.Type type) {
         return DURABILITY_BY_TYPE[type.ordinal()] * (material.armorStats().durability() / 15);
     }
-    @Override public int getDefenseForType(ArmorItem.Type type) {
-        MaterialDefinition.ArmorStats stats = material.armorStats();
-        switch (type) {
-            case BOOTS:      return stats.boots();
-            case LEGGINGS:   return stats.leggings();
-            case CHESTPLATE: return stats.chestplate();
-            case HELMET:     return stats.helmet();
-            default:         return 0;
-        }
-    }
-    @Override public int getEnchantmentValue() { return material.armorStats().enchantability(); }
-    @Override public SoundEvent getEquipSound() { return SoundEvents.ARMOR_EQUIP_IRON; }
-    @Override public Ingredient getRepairIngredient() { return Ingredient.EMPTY; }
-    @Override public String getName() { return name; }
-    @Override public float getToughness() { return 0.0F; }
-    @Override public float getKnockbackResistance() { return 0.0F; }
 }

@@ -424,7 +424,7 @@ public class ZoneStorage extends SavedData {
      */
     @Override
     @SuppressWarnings("unchecked")
-    public CompoundTag save(CompoundTag nbt) {
+    public CompoundTag save(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries) {
         Map.Entry<Long, ZoneEntry>[] entries = chunkZones.entrySet().toArray(new Map.Entry[0]);
         int size = entries.length;
         int[] xs = new int[size];
@@ -462,7 +462,8 @@ public class ZoneStorage extends SavedData {
                 ServerLevel sw = (ServerLevel) world;
                 ServerLevel overworld = sw.getServer().overworld();
                 ServerLevel target = overworld != null ? overworld : sw;
-                ZoneStorage loaded = target.getDataStorage().computeIfAbsent(ZoneStorage::new, ZoneStorage::new, DATA_NAME);
+                ZoneStorage loaded = target.getDataStorage().computeIfAbsent(
+                    new SavedData.Factory<>(ZoneStorage::new, (nbt, provider) -> new ZoneStorage(nbt)), DATA_NAME);
                 serverInstance = loaded;
                 if (cachedWorldSeed == 0) {
                     cachedWorldSeed = target.getSeed();
@@ -482,7 +483,8 @@ public class ZoneStorage extends SavedData {
      */
     public static void initServerInstance(ServerLevel serverWorld) {
         if (serverWorld.dimension() != Level.OVERWORLD) return;
-        ZoneStorage storage = serverWorld.getDataStorage().computeIfAbsent(ZoneStorage::new, ZoneStorage::new, DATA_NAME);
+        ZoneStorage storage = serverWorld.getDataStorage().computeIfAbsent(
+            new SavedData.Factory<>(ZoneStorage::new, (nbt, provider) -> new ZoneStorage(nbt)), DATA_NAME);
         serverInstance = storage;
         cachedWorldSeed = serverWorld.getSeed();
     }

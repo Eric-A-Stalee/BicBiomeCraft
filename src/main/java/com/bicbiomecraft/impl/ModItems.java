@@ -8,7 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BlockItem;
-import net.minecraftforge.registries.RegisterEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -19,7 +19,7 @@ import java.util.Map;
  * Migrated from 1.18.2:
  * - setRegistryName() removed -> RegisterEvent.RegisterHelper.register(ResourceLocation, T)
  * - IForgeRegistry<Item> -> RegisterEvent.RegisterHelper<Item>
- * - block.getRegistryName() removed -> ForgeRegistries.BLOCKS.getKey(block)
+ * - block.getRegistryName() removed -> BuiltInRegistries.BLOCK.getKey(block)
  */
 public class ModItems {
     private static final Map<String, Item> REGISTRY = new HashMap<>();
@@ -40,7 +40,7 @@ public class ModItems {
                 if (block != null) {
                     Item.Properties props = new Item.Properties();
                     BlockItem itemBlock = createBlockItem(block, props);
-                    ResourceLocation key = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(block);
+                    ResourceLocation key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block);
                     if (key != null) {
                         helper.register(key, itemBlock);
                     }
@@ -92,7 +92,7 @@ public class ModItems {
         for (StaffDefinition staff : StaffDefinitions.ALL) { register(helper, new ParameterizedStaff(staff), stripNamespace(staff.id())); }
     }
     private static void register(RegisterEvent.RegisterHelper<Item> helper, Item item, String name) {
-        helper.register(new ResourceLocation(BicBiomeCraft.MODID, name), item);
+        helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, name), item);
         REGISTRY.put(name, item);
     }
     private static String stripNamespace(String id) { int c = id.indexOf(':'); return c >= 0 ? id.substring(c + 1) : id; }

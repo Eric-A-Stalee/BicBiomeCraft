@@ -1,9 +1,9 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.ZoneType;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.network.NetworkDirection;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerLevel;
@@ -13,14 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-/**
- * Server-side zone sync via player tick polling.
- * Migrated to 1.18.2:
- * - ServerPlayerEntity -> ServerPlayer
- * - World -> Level
- * - ServerWorld -> ServerLevel
- * - NetworkDirection: net.minecraftforge.fml.network -> net.minecraftforge.network
- */
 public class ZoneSyncEventHandler {
 
     private final Map<ServerPlayer, Set<Long>> sentChunks = new WeakHashMap<>();
@@ -30,12 +22,13 @@ public class ZoneSyncEventHandler {
     }
 
     @SubscribeEvent
-    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
-        if (!(event.player instanceof ServerPlayer)) return;
-        if (BicBiomeCraft.NETWORK == null) return;
+    public void onServerTick(ServerTickEvent.Post event) {
+        for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+            syncForPlayer(player);
+        }
+    }
 
-        ServerPlayer player = (ServerPlayer) event.player;
+    private void syncForPlayer(ServerPlayer player) {
         Level world = player.level();
         if (world == null || world.isClientSide || player.connection == null) return;
         if (!(world instanceof ServerLevel)) return;
@@ -61,10 +54,8 @@ public class ZoneSyncEventHandler {
 
                 ZoneType zone = storage.getZone(cx, cz);
                 if (zone != null) {
-                    BicBiomeCraft.NETWORK.sendTo(
-                        new ZoneSyncMessage(cx, cz, zone.ordinal()),
-                        player.connection.connection,
-                        NetworkDirection.PLAY_TO_CLIENT);
+                    PacketDistributor.sendToPlayer(player,
+                        new ZoneSyncMessage(cx, cz, zone.ordinal()));
                     sent.add(key);
                     count++;
                 }

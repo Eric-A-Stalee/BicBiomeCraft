@@ -4,22 +4,22 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.AddPackFindersEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.simple.SimpleChannel;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /**
  * Main mod entry point for BicBiomeCraft on Forge 1.19.4.
  *
  * Migrated from 1.18.2:
  * - FMLJavaModLoadingContext constructor param pattern (1.19.4+)
- * - WorldEvent.Load/Unload -> LevelEvent.Load/Unload (package net.minecraftforge.event.level)
- * - BlockEvent moved: net.minecraftforge.event.world -> net.minecraftforge.event.level
+ * - WorldEvent.Load/Unload -> LevelEvent.Load/Unload (package net.neoforged.neoforge.event.level)
+ * - BlockEvent moved: net.neoforged.neoforge.event.world -> net.neoforged.neoforge.event.level
  * - Terrain noise: TerrainNoiseInjector wraps NoiseRouter finalDensity at world load.
  *   BicTerrainNoise provides 3-octave fractal noise via DensityFunction wrapper.
  * - Biome injection into MultiNoiseBiomeSource handled by JS coremod
@@ -35,7 +35,6 @@ public class BicBiomeCraft {
     public static final String VERSION = "8.0.0-1.19.4";
 
     public static BicBiomeCraft instance;
-    public static SimpleChannel NETWORK;
     public static IEventBus MOD_BUS;
 
     private static final String PROTOCOL_VERSION = "1";
@@ -48,6 +47,7 @@ public class BicBiomeCraft {
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::clientSetup);
         modBus.addListener(this::addPackFinders);
+        modBus.addListener(this::registerPayloads);
 
         modBus.register(new RegistrationHandler());
 
@@ -55,8 +55,9 @@ public class BicBiomeCraft {
         // event bus classloads every @SubscribeEvent parameter type, so this
         // registration must be dist-guarded or the DEDICATED SERVER crashes at
         // CONSTRUCT (task #38).
-        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             modBus.register(new ClientRegistrationHandler());
+            ClientProxy.initTintedModelLoader();
         }
 
         RuntimeDataPack.logStartup();
@@ -83,16 +84,13 @@ public class BicBiomeCraft {
         }
     }
 
-    private void commonSetup(FMLCommonSetupEvent event) {
-        NETWORK = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(MODID, "main"),
-            () -> PROTOCOL_VERSION,
-            PROTOCOL_VERSION::equals,
-            PROTOCOL_VERSION::equals
-        );
-        NETWORK.registerMessage(0, ZoneSyncMessage.class,
-            ZoneSyncMessage::encode, ZoneSyncMessage::decode, ZoneSyncHandler::handle);
+    private void registerPayloads(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar(MODID).versioned(PROTOCOL_VERSION);
+        registrar.playToClient(ZoneSyncMessage.TYPE, ZoneSyncMessage.STREAM_CODEC,
+            ZoneSyncHandler::handleClient);
+    }
 
+    private void commonSetup(FMLCommonSetupEvent event) {
         ModBiomes.registerAll();
 
         // Entity attributes registered via EntityAttributeCreationEvent in RegistrationHandler
@@ -101,20 +99,20 @@ public class BicBiomeCraft {
         ModRecipes.registerAll();
 
         // Register tinted grass blocks as shovel-flattenable via BlockToolModificationEvent
-        // (1.19.4: BlockEvent lives in net.minecraftforge.event.level)
-        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.level.BlockEvent.BlockToolModificationEvent e) -> {
-            if (e.getToolAction() == net.minecraftforge.common.ToolActions.SHOVEL_FLATTEN
+        // (1.19.4: BlockEvent lives in net.neoforged.neoforge.event.level)
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockEvent.BlockToolModificationEvent e) -> {
+            if (e.getItemAbility() == net.neoforged.neoforge.common.ItemAbilities.SHOVEL_FLATTEN
                     && e.getState().getBlock() instanceof ParameterizedGrassBlock) {
                 e.setFinalState(net.minecraft.world.level.block.Blocks.DIRT_PATH.defaultBlockState());
             }
         });
 
-        MinecraftForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
-        MinecraftForge.EVENT_BUS.register(new ZoneSyncEventHandler());
+        NeoForge.EVENT_BUS.register(new SubBiomeSpawnHandler());
+        NeoForge.EVENT_BUS.register(new ZoneSyncEventHandler());
 
         // LevelEvent.Load/Unload for ZoneStorage caching
-        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldLoad);
-        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldUnload);
+        NeoForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldLoad);
+        NeoForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldUnload);
 
         // ZoneStorage persistence: worker threads only raise a deferred dirty
         // flag (SavedData.setDirty() must not be called off-thread); the server
@@ -127,21 +125,21 @@ public class BicBiomeCraft {
         // the last tick -- and the headless BBC_FORCEGEN harness generates
         // entirely before the first tick); LevelEvent.Save catches late
         // assignments for the next save cycle.
-        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onServerTick);
-        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onServerStopping);
-        MinecraftForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldSave);
+        NeoForge.EVENT_BUS.addListener(BicBiomeCraft::onServerTick);
+        NeoForge.EVENT_BUS.addListener(BicBiomeCraft::onServerStopping);
+        NeoForge.EVENT_BUS.addListener(BicBiomeCraft::onWorldSave);
 
         // Terrain noise injection into NoiseRouter finalDensity
-        MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldLoad);
-        MinecraftForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldUnload);
+        NeoForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldLoad);
+        NeoForge.EVENT_BUS.addListener(TerrainNoiseInjector::onWorldUnload);
 
         // Plain TUNG/ORANGE biome prevalence thinning (USER decision, playtest
         // 2026-06-12): wraps the overworld biome source at world load.
-        MinecraftForge.EVENT_BUS.addListener(BiomePrevalenceFilter::onWorldLoad);
+        NeoForge.EVENT_BUS.addListener(BiomePrevalenceFilter::onWorldLoad);
 
         // Headless worldgen verification driver — inert unless the BBC_FORCEGEN
         // environment variable is set (see DebugWorldGenDriver javadoc).
-        MinecraftForge.EVENT_BUS.addListener(DebugWorldGenDriver::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(DebugWorldGenDriver::onServerStarted);
 
         // Biome injection into MultiNoiseBiomeSource handled by JS coremod
         // (biome_injection_transformer.js -> BiomeInjectionHook.injectBiomes)
@@ -149,7 +147,7 @@ public class BicBiomeCraft {
         ModWorldGen.register();
     }
 
-    private static void onWorldLoad(net.minecraftforge.event.level.LevelEvent.Load event) {
+    private static void onWorldLoad(net.neoforged.neoforge.event.level.LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel) {
             ServerLevel serverWorld = (ServerLevel) event.getLevel();
             ZoneStorage.initServerInstance(serverWorld);
@@ -161,7 +159,7 @@ public class BicBiomeCraft {
      * unloads. The event fires for every dimension; clearing on any of them
      * dropped the cache while the overworld was still live.
      */
-    private static void onWorldUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+    private static void onWorldUnload(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel
                 && ((ServerLevel) event.getLevel()).dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             ZoneStorage storage = ZoneStorage.getServerInstance();
@@ -170,8 +168,7 @@ public class BicBiomeCraft {
         }
     }
 
-    private static void onServerTick(net.minecraftforge.event.TickEvent.ServerTickEvent event) {
-        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
+    private static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
         ZoneStorage storage = ZoneStorage.getServerInstance();
         if (storage != null) storage.flushDirty();
     }
@@ -181,12 +178,12 @@ public class BicBiomeCraft {
      * saveAllChunks (verified against the Forge 1.20.1 MinecraftServer patch),
      * so shutdown persists every assignment even if no tick ran after it.
      */
-    private static void onServerStopping(net.minecraftforge.event.server.ServerStoppingEvent event) {
+    private static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
         ZoneStorage storage = ZoneStorage.getServerInstance();
         if (storage != null) storage.flushDirty();
     }
 
-    private static void onWorldSave(net.minecraftforge.event.level.LevelEvent.Save event) {
+    private static void onWorldSave(net.neoforged.neoforge.event.level.LevelEvent.Save event) {
         if (event.getLevel() instanceof ServerLevel) {
             ZoneStorage storage = ZoneStorage.getServerInstance();
             if (storage != null) storage.flushDirty();

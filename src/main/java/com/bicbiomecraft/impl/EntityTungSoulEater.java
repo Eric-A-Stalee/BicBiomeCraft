@@ -34,7 +34,7 @@ public class EntityTungSoulEater extends EntityEvilMob {
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
-    @Override protected void defineSynchedData() { super.defineSynchedData(); this.entityData.define(DW_CHARGE, (byte) 0); }
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) { super.defineSynchedData(builder); builder.define(DW_CHARGE, (byte) 0); }
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 50.0D).add(Attributes.MOVEMENT_SPEED, 0.8D).add(Attributes.FOLLOW_RANGE, 64.0D);
     }
@@ -58,7 +58,7 @@ public class EntityTungSoulEater extends EntityEvilMob {
     private void fireAtTarget(LivingEntity target) {
         double dx=target.getX()-this.getX(),dy=target.getBoundingBox().minY+(target.getBbHeight()/2F)-(this.getY()+(this.getBbHeight()/2F)),dz=target.getZ()-this.getZ();
         double speed=Math.sqrt(dx*dx+dy*dy+dz*dz);
-        LargeFireball fireball = new LargeFireball(this.level(), this, dx/speed, dy/speed, dz/speed, 1);
+        LargeFireball fireball = new LargeFireball(this.level(), this, new Vec3(dx/speed, dy/speed, dz/speed), 1);
         fireball.setPos(this.getX()+(dx/speed), this.getY()+(this.getBbHeight()/2F)+1.0D, this.getZ()+(dz/speed));
         this.level().addFreshEntity(fireball);
         this.playSound(SoundEvents.GHAST_SHOOT, 1.0F, this.random.nextFloat()*0.2F+0.85F);

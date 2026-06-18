@@ -38,7 +38,7 @@ public final class BiomeInjectionHook {
 
             String baseRegName = baseName + "_" + type.baseProfile().id();
             ResourceKey<Biome> baseKey = ResourceKey.create(Registries.BIOME,
-                new ResourceLocation(BicBiomeCraft.MODID, baseRegName));
+                ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, baseRegName));
             Climate.ParameterPoint baseParams = getClimateParameters(type, false);
             try {
                 consumer.accept(Pair.of(baseParams, baseKey));
@@ -50,7 +50,7 @@ public final class BiomeInjectionHook {
             if (type.hillsProfile() != null && hasHillsProfile(def)) {
                 String hillsRegName = baseName + "_" + type.hillsProfile().id();
                 ResourceKey<Biome> hillsKey = ResourceKey.create(Registries.BIOME,
-                    new ResourceLocation(BicBiomeCraft.MODID, hillsRegName));
+                    ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, hillsRegName));
                 Climate.ParameterPoint hillsParams = getClimateParameters(type, true);
                 try {
                     consumer.accept(Pair.of(hillsParams, hillsKey));
@@ -75,7 +75,7 @@ public final class BiomeInjectionHook {
 
             String baseRegName = baseName + "_" + type.baseProfile().id();
             ResourceKey<Biome> baseKey = ResourceKey.create(Registries.BIOME,
-                new ResourceLocation(BicBiomeCraft.MODID, baseRegName));
+                ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, baseRegName));
             if (family >= 0) {
                 com.bicbiomecraft.biomefix.BiomeInjectionAPI.setFamily(baseKey, family);
             }
@@ -86,7 +86,7 @@ public final class BiomeInjectionHook {
             if (type.hillsProfile() != null && hasHillsProfile(def)) {
                 String hillsRegName = baseName + "_" + type.hillsProfile().id();
                 ResourceKey<Biome> hillsKey = ResourceKey.create(Registries.BIOME,
-                    new ResourceLocation(BicBiomeCraft.MODID, hillsRegName));
+                    ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, hillsRegName));
                 if (family >= 0) {
                     com.bicbiomecraft.biomefix.BiomeInjectionAPI.setFamily(hillsKey, family);
                 }

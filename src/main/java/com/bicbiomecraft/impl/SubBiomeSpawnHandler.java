@@ -1,8 +1,8 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.ZoneType;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.SubscribeEvent;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.MagmaCube;
 import net.minecraft.world.entity.monster.ZombifiedPiglin;
@@ -11,8 +11,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.core.BlockPos;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.living.MobSpawnEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 
 /**
  * Spawn handler for Forge 1.19.4.
@@ -31,9 +31,9 @@ public class SubBiomeSpawnHandler {
     }
 
     @SubscribeEvent
-    public void onFinalizeSpawn(MobSpawnEvent.FinalizeSpawn event) {
+    public void onFinalizeSpawn(FinalizeSpawnEvent event) {
         if (event.getEntity()==null||event.getLevel()==null) return;
-        net.minecraft.world.level.LevelAccessor iworld=event.getLevel();
+        net.minecraft.world.level.ServerLevelAccessor iworld=event.getLevel();
         if (!(iworld instanceof Level)) return;
         Level world=(Level)iworld;
         int x=Mth.floor(event.getX()),z=Mth.floor(event.getZ());

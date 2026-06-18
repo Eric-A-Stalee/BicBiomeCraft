@@ -12,7 +12,7 @@ import net.minecraft.world.entity.Entity;
 
 @SuppressWarnings("rawtypes")
 public class ModelTurret extends EntityModel {
-    public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(new ResourceLocation("bicbiomecraft","turret"),"main");
+    public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath("bicbiomecraft","turret"),"main");
     private final ModelPart base;
     private final ModelPart head;
     private final ModelPart barrel;
@@ -41,9 +41,9 @@ public class ModelTurret extends EntityModel {
     }
 
     @Override
-    public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-        base.render(matrixStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        head.render(matrixStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
-        barrel.render(matrixStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+    public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, int color) {
+        base.render(matrixStack, buffer, packedLight, packedOverlay, color);
+        head.render(matrixStack, buffer, packedLight, packedOverlay, color);
+        barrel.render(matrixStack, buffer, packedLight, packedOverlay, color);
     }
 }

@@ -588,7 +588,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         // --- Grass (tall grass) ---
         int grass = vegDef.grassPerChunk();
         if (grass != -999 && grass > 0) {
-            BlockState grassState = Blocks.GRASS.defaultBlockState();
+            BlockState grassState = Blocks.SHORT_GRASS.defaultBlockState();
             for (int i = 0; i < grass; i++) {
                 int x = chunkX + random.nextInt(16);
                 int z = chunkZ + random.nextInt(16);

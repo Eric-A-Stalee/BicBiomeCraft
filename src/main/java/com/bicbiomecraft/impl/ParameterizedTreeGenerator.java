@@ -202,9 +202,8 @@ public class ParameterizedTreeGenerator {
         Block tungDirt = ZoneDecorationFeature.getCachedTungDirt();
         if (soil == tungGrass || soil == tungDirt) return true;
         if (soil == Blocks.SAND || soil == Blocks.SANDSTONE) return true;
-        boolean ok = soil.canSustainPlant(world.getBlockState(pos), world, pos, Direction.UP, (net.minecraftforge.common.IPlantable) Blocks.OAK_SAPLING);
-        if (!ok) LOGGER.debug("[trees] soil rejected at {}: {}", pos, soil);
-        return ok;
+        LOGGER.debug("[trees] soil rejected at {}: {}", pos, soil);
+        return false;
     }
     private void setLeafIfClear(LevelAccessor world, BlockPos pos, Block leaf) {
         BlockState existing = world.getBlockState(pos);

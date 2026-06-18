@@ -7,7 +7,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 
 public class RenderProjectile extends EntityRenderer<EntityTungFireball> {
-    private static final ResourceLocation DEFAULT_TEXTURE = new ResourceLocation("bicbiomecraft","textures/entity/projectile.png");
+    private static final ResourceLocation DEFAULT_TEXTURE = ResourceLocation.fromNamespaceAndPath("bicbiomecraft","textures/entity/projectile.png");
     public RenderProjectile(EntityRendererProvider.Context context) { super(context); }
     @Override public void render(EntityTungFireball entity, float entityYaw, float partialTicks, PoseStack matrixStack, MultiBufferSource buffer, int packedLight) {
         matrixStack.pushPose(); matrixStack.scale(0.5F,0.5F,0.5F); matrixStack.popPose();

@@ -20,16 +20,16 @@ public class ParameterizedProjectile extends Arrow {
 
     public ParameterizedProjectile(EntityType<? extends Arrow> type, Level world) { super(type, world); this.setBaseDamage(2.0D); }
     public ParameterizedProjectile(Level world, double x, double y, double z, ProjectileDefinition definition) {
-        super(world, x, y, z); this.health=5; this.innerRotation=this.random.nextInt(100000);
+        super(world, x, y, z, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null); this.health=5; this.innerRotation=this.random.nextInt(100000);
         this.definition=definition; this.setBaseDamage(definition!=null?definition.baseDamage():2.0D);
     }
     public ParameterizedProjectile(Level world, LivingEntity shooter, LivingEntity target, float velocity, float spread, ProjectileDefinition definition) {
-        super(world, shooter); this.definition=definition; this.setBaseDamage(definition!=null?definition.baseDamage():2.0D);
+        super(world, shooter, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null); this.definition=definition; this.setBaseDamage(definition!=null?definition.baseDamage():2.0D);
         double dx=target.getX()-shooter.getX(),dy=target.getBoundingBox().minY+(target.getBbHeight()/3F)-(shooter.getY()+shooter.getEyeHeight()),dz=target.getZ()-shooter.getZ();
         this.shoot(dx, dy, dz, velocity, spread);
     }
     public ParameterizedProjectile(Level world, LivingEntity shooter, float velocity, ProjectileDefinition definition) {
-        super(world, shooter); this.definition=definition; this.setBaseDamage(definition!=null?definition.baseDamage():2.0D);
+        super(world, shooter, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null); this.definition=definition; this.setBaseDamage(definition!=null?definition.baseDamage():2.0D);
         this.shoot((-Mth.sin(this.getYRot()/180F*(float)Math.PI)*Mth.cos(this.getXRot()/180F*(float)Math.PI)),
             (-Mth.sin(this.getXRot()/180F*(float)Math.PI)),
             (Mth.cos(this.getYRot()/180F*(float)Math.PI)*Mth.cos(this.getXRot()/180F*(float)Math.PI)), velocity*1.5F, 1.0F);

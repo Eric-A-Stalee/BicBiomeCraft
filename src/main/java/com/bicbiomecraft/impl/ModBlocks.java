@@ -9,7 +9,7 @@ import com.bicbiomecraft.data.ZoneType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.BlockItem;
-import net.minecraftforge.registries.RegisterEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,7 +54,7 @@ public class ModBlocks {
             MaterialDefinition mat = mats[i];
             Block ore = new ParameterizedOreBlock(mat);
             String name = stripNamespace(mat.id()) + "_ore";
-            helper.register(new ResourceLocation(BicBiomeCraft.MODID, name), ore);
+            helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, name), ore);
             REGISTRY.put(mat.id() + "_ore", ore);
             oreBlocks[i] = ore;
         }
@@ -72,12 +72,12 @@ public class ModBlocks {
             Block log = new ParameterizedLogBlock(tree);
             Block leaf = new ParameterizedLeafBlock(tree);
             String baseName = stripNamespace(tree.id()).replace("_tree", "");
-            helper.register(new ResourceLocation(BicBiomeCraft.MODID, baseName + "_log"), log);
-            helper.register(new ResourceLocation(BicBiomeCraft.MODID, baseName + "_leaf"), leaf);
+            helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, baseName + "_log"), log);
+            helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, baseName + "_leaf"), leaf);
             REGISTRY.put(tree.logBlockId(), log);
             REGISTRY.put(tree.leafBlockId(), leaf);
             Block sapling = new ParameterizedSaplingBlock(tree);
-            helper.register(new ResourceLocation(BicBiomeCraft.MODID, baseName + "_sapling"), sapling);
+            helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, baseName + "_sapling"), sapling);
             if (tree.saplingId() != null) REGISTRY.put(tree.saplingId(), sapling);
             logBlocks[idx] = log; leafBlocks[idx] = leaf; saplingBlocks[idx] = sapling; idx++;
         }
@@ -94,7 +94,7 @@ public class ModBlocks {
             if (hugeTree == null) continue;
             ParameterizedHugeSaplingBlock hugeSapling = new ParameterizedHugeSaplingBlock(normalTree, hugeTree);
             String name = stripNamespace(hugeSapId);
-            helper.register(new ResourceLocation(BicBiomeCraft.MODID, name), hugeSapling);
+            helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, name), hugeSapling);
             REGISTRY.put(hugeSapId, hugeSapling);
             registered.add(hugeSapId);
             hugeList.add(hugeSapling);
@@ -119,7 +119,7 @@ public class ModBlocks {
         plantBlocks = new Block[PLANT_NAMES.length];
         for (int i = 0; i < PLANT_NAMES.length; i++) {
             BicPlantBlock plant = new BicPlantBlock(PLANT_NAMES[i]);
-            helper.register(new ResourceLocation(BicBiomeCraft.MODID, PLANT_NAMES[i]), plant);
+            helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, PLANT_NAMES[i]), plant);
             REGISTRY.put("bicbiome:" + PLANT_NAMES[i], plant);
             plantBlocks[i] = plant;
         }
@@ -128,11 +128,11 @@ public class ModBlocks {
     private static void registerMossBlocks(RegisterEvent.RegisterHelper<Block> helper) {
         mossBlocks = new Block[2];
         BicMossBlock moss1 = new BicMossBlock(false);
-        helper.register(new ResourceLocation(BicBiomeCraft.MODID, "moss"), moss1);
+        helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, "moss"), moss1);
         REGISTRY.put("bicbiome:moss", moss1);
         mossBlocks[0] = moss1;
         BicMossBlock moss2 = new BicMossBlock(true);
-        helper.register(new ResourceLocation(BicBiomeCraft.MODID, "moss2"), moss2);
+        helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, "moss2"), moss2);
         REGISTRY.put("bicbiome:moss2", moss2);
         mossBlocks[1] = moss2;
     }
@@ -140,15 +140,15 @@ public class ModBlocks {
     private static void registerCloudBlocks(RegisterEvent.RegisterHelper<Block> helper) {
         cloudBlocks = new Block[3];
         CloudBlock cloud = new CloudBlock(CloudBlock.CloudType.CLOUD);
-        helper.register(new ResourceLocation(BicBiomeCraft.MODID, "cloud"), cloud);
+        helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, "cloud"), cloud);
         REGISTRY.put("bicbiome:cloud", cloud);
         cloudBlocks[0] = cloud;
         CloudBlock cloudRed = new CloudBlock(CloudBlock.CloudType.RED_CLOUD);
-        helper.register(new ResourceLocation(BicBiomeCraft.MODID, "cloud_red"), cloudRed);
+        helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, "cloud_red"), cloudRed);
         REGISTRY.put("bicbiome:cloud_red", cloudRed);
         cloudBlocks[1] = cloudRed;
         CloudBlock cloudPendulum = new CloudBlock(CloudBlock.CloudType.PENDULUM_CLOUD);
-        helper.register(new ResourceLocation(BicBiomeCraft.MODID, "cloud_pendulum"), cloudPendulum);
+        helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, "cloud_pendulum"), cloudPendulum);
         REGISTRY.put("bicbiome:cloud_pendulum", cloudPendulum);
         cloudBlocks[2] = cloudPendulum;
     }
@@ -165,7 +165,7 @@ public class ModBlocks {
             String zoneName = zone.name().toLowerCase();
             String blockName = zoneName + "_grass_block";
             ParameterizedGrassBlock grass = new ParameterizedGrassBlock(zoneName, zone.grassColor());
-            helper.register(new ResourceLocation(BicBiomeCraft.MODID, blockName), grass);
+            helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, blockName), grass);
             REGISTRY.put("bicbiome:" + blockName, grass);
             tintedGrassMap.put(zoneName, grass);
             grassList.add(grass);

@@ -5,10 +5,13 @@ import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.AbstractPackResources;
+import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.metadata.MetadataSectionSerializer;
 import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackCompatibility;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.world.flag.FeatureFlagSet;
@@ -67,6 +70,7 @@ public final class RuntimeDataPack implements PackResources {
 
     private final PackType type;
     private final String packId;
+    private final PackLocationInfo locationInfo;
     /** resource-root-relative path ("data/..." or "assets/...") -> file bytes */
     private final Map<String, byte[]> files = new LinkedHashMap<>();
     private final Set<String> namespaces;
@@ -76,6 +80,7 @@ public final class RuntimeDataPack implements PackResources {
     private RuntimeDataPack(PackType type, String packId, Map<String, String> entries, String description) {
         this.type = type;
         this.packId = packId;
+        this.locationInfo = new PackLocationInfo(packId, Component.literal(description), PackSource.BUILT_IN, java.util.Optional.empty());
         // "data/" for SERVER_DATA, "assets/" for CLIENT_RESOURCES
         String root = type.getDirectory() + "/";
         Set<String> ns = new LinkedHashSet<>();
@@ -143,21 +148,25 @@ public final class RuntimeDataPack implements PackResources {
     }
 
     private static Pack makePack(RuntimeDataPack resources, String title, String description) {
-        return Pack.create(
+        PackLocationInfo location = new PackLocationInfo(
             resources.packId,
             Component.literal(title),
-            true,                                   // required: force-inserted by PackRepository.rebuildSelected, not deselectable in UI
-            id -> resources,                        // Pack.ResourcesSupplier
-            new Pack.Info(
-                Component.literal(description),
-                SharedConstants.getCurrentVersion().getPackVersion(PackType.SERVER_DATA),
-                SharedConstants.getCurrentVersion().getPackVersion(PackType.CLIENT_RESOURCES),
-                FeatureFlagSet.of(),
-                false),                             // hidden: keep visible (required already blocks deselection)
-            resources.type,
+            PackSource.BUILT_IN,
+            java.util.Optional.empty());
+        Pack.Metadata metadata = new Pack.Metadata(
+            Component.literal(description),
+            PackCompatibility.COMPATIBLE,
+            FeatureFlagSet.of(),
+            java.util.List.of());
+        PackSelectionConfig selectionConfig = new PackSelectionConfig(
+            true,                                   // required
             Pack.Position.TOP,
-            false,                                  // fixedPosition
-            PackSource.BUILT_IN);                   // shouldAddAutomatically() == true
+            false);                                 // fixedPosition
+        Pack.ResourcesSupplier supplier = new Pack.ResourcesSupplier() {
+            @Override public PackResources openPrimary(PackLocationInfo loc) { return resources; }
+            @Override public PackResources openFull(PackLocationInfo loc, Pack.Metadata meta) { return resources; }
+        };
+        return new Pack(location, supplier, metadata, selectionConfig);
     }
 
     @Override
@@ -187,7 +196,7 @@ public final class RuntimeDataPack implements PackResources {
             String relPath = e.getKey().substring(root.length());
             if (!relPath.startsWith(prefix)) continue;
             byte[] data = e.getValue();
-            output.accept(new ResourceLocation(namespace, relPath), () -> new ByteArrayInputStream(data));
+            output.accept(ResourceLocation.fromNamespaceAndPath(namespace, relPath), () -> new ByteArrayInputStream(data));
         }
     }
 
@@ -204,13 +213,13 @@ public final class RuntimeDataPack implements PackResources {
     }
 
     @Override
-    public String packId() {
-        return packId;
+    public PackLocationInfo location() {
+        return locationInfo;
     }
 
     @Override
-    public boolean isBuiltin() {
-        return true;
+    public String packId() {
+        return packId;
     }
 
     @Override

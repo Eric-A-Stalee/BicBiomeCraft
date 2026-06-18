@@ -5,11 +5,11 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
-import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegisterEvent;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
  * Event-driven registration handler for Forge 1.19.4.
@@ -53,7 +53,7 @@ public class RegistrationHandler {
         // LIVE chunk generator into level.dat, so the filter must be a real
         // registered codec type (encodes as {delegate: <multi_noise>}).
         event.register(Registries.BIOME_SOURCE, helper -> {
-            helper.register(new net.minecraft.resources.ResourceLocation(
+            helper.register(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
                 BicBiomeCraft.MODID, "prevalence_filter"), BiomePrevalenceFilter.CODEC);
         });
     }
@@ -122,9 +122,9 @@ public class RegistrationHandler {
     }
 
     private static void addModItemsByType(BuildCreativeModeTabContentsEvent event, Class<?> itemClass) {
-        for (Item item : ForgeRegistries.ITEMS) {
+        for (Item item : BuiltInRegistries.ITEM) {
             if (itemClass.isInstance(item)) {
-                net.minecraft.resources.ResourceLocation key = ForgeRegistries.ITEMS.getKey(item);
+                net.minecraft.resources.ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
                 if (key != null && key.getNamespace().equals(BicBiomeCraft.MODID)) {
                     event.accept(item);
                 }

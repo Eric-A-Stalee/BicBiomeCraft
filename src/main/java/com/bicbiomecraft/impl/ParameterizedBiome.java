@@ -38,7 +38,7 @@ public class ParameterizedBiome {
         this.definition = definition; this.profile = profile;
         this.zoneVariationEnabled = shouldEnableZoneVariation(definition);
         String regName = definition.id().replace("bicbiome:","")+"_"+profile.id();
-        this.registryKey = ResourceKey.create(Registries.BIOME, new ResourceLocation(BicBiomeCraft.MODID, regName));
+        this.registryKey = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, regName));
         METADATA.put(registryKey, this);
     }
 

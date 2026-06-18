@@ -3,7 +3,7 @@ package com.bicbiomecraft.impl;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
-import net.minecraftforge.registries.RegisterEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
  * Registers the zone surface and decoration features for Forge 1.19.4.
@@ -40,10 +40,10 @@ public class ZoneWorldGenHandler {
      */
     public static void registerFeatures(RegisterEvent.RegisterHelper<Feature<?>> helper) {
         ZONE_SURFACE_FEATURE = new ZoneSurfaceFeature(NoneFeatureConfiguration.CODEC);
-        helper.register(new ResourceLocation(BicBiomeCraft.MODID, "zone_surface"), ZONE_SURFACE_FEATURE);
+        helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, "zone_surface"), ZONE_SURFACE_FEATURE);
 
         ZONE_DECORATION_FEATURE = new ZoneDecorationFeature(NoneFeatureConfiguration.CODEC);
-        helper.register(new ResourceLocation(BicBiomeCraft.MODID, "zone_decoration"), ZONE_DECORATION_FEATURE);
+        helper.register(ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, "zone_decoration"), ZONE_DECORATION_FEATURE);
 
         System.out.println("[BicBiomeCraft] Registered ZoneSurfaceFeature and ZoneDecorationFeature via RegisterEvent.");
     }

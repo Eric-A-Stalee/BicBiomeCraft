@@ -17,8 +17,8 @@ import net.minecraft.client.resources.model.ModelState;
 import net.minecraft.client.resources.model.SimpleBakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.client.event.ModelEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.bus.api.SubscribeEvent;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -53,29 +53,29 @@ public class TintedBlockModelLoader {
     private static final Map<String, ModelResourceLocation[]> VANILLA_MODEL_KEYS = new HashMap<>();
     static {
         VANILLA_MODEL_KEYS.put("oak", new ModelResourceLocation[]{
-            new ModelResourceLocation(new ResourceLocation("minecraft", "oak_log"), "axis=y"),
-            new ModelResourceLocation(new ResourceLocation("minecraft", "oak_leaves"), ""),
-            new ModelResourceLocation(new ResourceLocation("minecraft", "oak_sapling"), "stage=0")
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "oak_log"), "axis=y"),
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "oak_leaves"), ""),
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "oak_sapling"), "stage=0")
         });
         VANILLA_MODEL_KEYS.put("birch", new ModelResourceLocation[]{
-            new ModelResourceLocation(new ResourceLocation("minecraft", "birch_log"), "axis=y"),
-            new ModelResourceLocation(new ResourceLocation("minecraft", "birch_leaves"), ""),
-            new ModelResourceLocation(new ResourceLocation("minecraft", "birch_sapling"), "stage=0")
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "birch_log"), "axis=y"),
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "birch_leaves"), ""),
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "birch_sapling"), "stage=0")
         });
         VANILLA_MODEL_KEYS.put("spruce", new ModelResourceLocation[]{
-            new ModelResourceLocation(new ResourceLocation("minecraft", "spruce_log"), "axis=y"),
-            new ModelResourceLocation(new ResourceLocation("minecraft", "spruce_leaves"), ""),
-            new ModelResourceLocation(new ResourceLocation("minecraft", "spruce_sapling"), "stage=0")
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "spruce_log"), "axis=y"),
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "spruce_leaves"), ""),
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "spruce_sapling"), "stage=0")
         });
         VANILLA_MODEL_KEYS.put("acacia", new ModelResourceLocation[]{
-            new ModelResourceLocation(new ResourceLocation("minecraft", "acacia_log"), "axis=y"),
-            new ModelResourceLocation(new ResourceLocation("minecraft", "acacia_leaves"), ""),
-            new ModelResourceLocation(new ResourceLocation("minecraft", "acacia_sapling"), "stage=0")
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "acacia_log"), "axis=y"),
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "acacia_leaves"), ""),
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "acacia_sapling"), "stage=0")
         });
         VANILLA_MODEL_KEYS.put("jungle", new ModelResourceLocation[]{
-            new ModelResourceLocation(new ResourceLocation("minecraft", "jungle_log"), "axis=y"),
-            new ModelResourceLocation(new ResourceLocation("minecraft", "jungle_leaves"), ""),
-            new ModelResourceLocation(new ResourceLocation("minecraft", "jungle_sapling"), "stage=0")
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "jungle_log"), "axis=y"),
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "jungle_leaves"), ""),
+            new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("minecraft", "jungle_sapling"), "stage=0")
         });
     }
 
@@ -101,7 +101,7 @@ public class TintedBlockModelLoader {
     ));
 
     private static final FaceBakery FACE_BAKERY = new FaceBakery();
-    private static final ResourceLocation DYNAMIC_MODEL_LOC = new ResourceLocation("bicbiomecraft", "dynamic_tinted");
+    private static final ResourceLocation DYNAMIC_MODEL_LOC = ResourceLocation.fromNamespaceAndPath("bicbiomecraft", "dynamic_tinted");
 
     public TintedBlockModelLoader() {
         for (String color : TINTED_COLORS) {
@@ -146,7 +146,7 @@ public class TintedBlockModelLoader {
             if ("yellow".equals(color)) {
                 texPath = "block/hugeyellowsapling";  // V7.0 naming inconsistency
             }
-            hugeSaplingTextures.put(hugePath, new ResourceLocation("bicbiomecraft", texPath));
+            hugeSaplingTextures.put(hugePath, ResourceLocation.fromNamespaceAndPath("bicbiomecraft", texPath));
             handledSaplingPaths.add(hugePath);
         }
         // Huge saplings: 4 tinted colors use tinted jungle sapling
@@ -163,7 +163,7 @@ public class TintedBlockModelLoader {
 
     @SubscribeEvent
     public void onModelBake(ModelEvent.ModifyBakingResult event) {
-        Map<ResourceLocation, BakedModel> registry = event.getModels();
+        Map<ModelResourceLocation, BakedModel> registry = event.getModels();
 
         Map<String, TextureAtlasSprite> logSideSprites = new HashMap<>();
         Map<String, TextureAtlasSprite> logTopSprites = new HashMap<>();
@@ -193,21 +193,18 @@ public class TintedBlockModelLoader {
                 leafSprites.put(type, ls);
                 leafTransforms.put(type, leafModel.getTransforms());
             } else {
-                for (Map.Entry<ResourceLocation, BakedModel> regEntry : registry.entrySet()) {
-                    ResourceLocation rl = regEntry.getKey();
-                    if (rl instanceof ModelResourceLocation) {
-                        ModelResourceLocation mrl = (ModelResourceLocation) rl;
-                        if (mrl.getNamespace().equals(keys[1].getNamespace())
-                                && mrl.getPath().equals(keys[1].getPath())
-                                && !mrl.getVariant().equals("inventory")) {
-                            BakedModel found = regEntry.getValue();
-                            TextureAtlasSprite ls = extractSprite(found, Direction.NORTH);
-                            if (ls == null) ls = found.getParticleIcon();
-                            if (ls != null) {
-                                leafSprites.put(type, ls);
-                                leafTransforms.put(type, found.getTransforms());
-                                break;
-                            }
+                for (Map.Entry<ModelResourceLocation, BakedModel> regEntry : registry.entrySet()) {
+                    ModelResourceLocation mrl = regEntry.getKey();
+                    if (mrl.id().getNamespace().equals(keys[1].id().getNamespace())
+                            && mrl.id().getPath().equals(keys[1].id().getPath())
+                            && !mrl.getVariant().equals("inventory")) {
+                        BakedModel found = regEntry.getValue();
+                        TextureAtlasSprite ls = extractSprite(found, Direction.NORTH);
+                        if (ls == null) ls = found.getParticleIcon();
+                        if (ls != null) {
+                            leafSprites.put(type, ls);
+                            leafTransforms.put(type, found.getTransforms());
+                            break;
                         }
                     }
                 }
@@ -235,12 +232,12 @@ public class TintedBlockModelLoader {
             if (sideSprite == null || topSprite == null) continue;
             ItemTransforms xform = logTransforms.getOrDefault(type, ItemTransforms.NO_TRANSFORMS);
             BakedModel yModel = buildCubeColumnModel(sideSprite, topSprite, BlockModelRotation.X0_Y0, xform);
-            registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", logPath), "axis=y"), yModel);
-            registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", logPath), "axis=x"),
+            registry.put(new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("bicbiomecraft", logPath), "axis=y"), yModel);
+            registry.put(new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("bicbiomecraft", logPath), "axis=x"),
                 buildCubeColumnModel(sideSprite, topSprite, BlockModelRotation.X90_Y90, xform));
-            registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", logPath), "axis=z"),
+            registry.put(new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("bicbiomecraft", logPath), "axis=z"),
                 buildCubeColumnModel(sideSprite, topSprite, BlockModelRotation.X90_Y0, xform));
-            registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", logPath), "inventory"), yModel);
+            registry.put(new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("bicbiomecraft", logPath), "inventory"), yModel);
             logCount++;
         }
 
@@ -251,20 +248,29 @@ public class TintedBlockModelLoader {
             if (leafSprite == null) continue;
             ItemTransforms xform = leafTransforms.getOrDefault(type, ItemTransforms.NO_TRANSFORMS);
             BakedModel leafModel = buildCubeAllModel(leafSprite, xform);
-            registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", leafPath), ""), leafModel);
-            registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", leafPath), "inventory"), leafModel);
+            registry.put(new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("bicbiomecraft", leafPath), ""), leafModel);
+            registry.put(new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("bicbiomecraft", leafPath), "inventory"), leafModel);
             leafCount++;
         }
 
-        // Get block atlas for loading custom huge sapling textures
-        TextureAtlas blockAtlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
+        // Get block atlas for loading custom huge sapling textures.
+        // In 1.21.1 the atlas may not be initialized during ModifyBakingResult
+        // (getSprite throws IllegalStateException). Custom-art huge saplings
+        // fall back to their static JSON models in that case.
+        TextureAtlas blockAtlas = null;
+        try {
+            blockAtlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
+        } catch (Exception ignored) {}
 
         for (String saplingPath : handledSaplingPaths) {
             TextureAtlasSprite sapSprite = null;
 
-            // Huge saplings with custom V7.0 artwork: load texture from atlas directly
             if (hugeSaplingTextures.containsKey(saplingPath)) {
-                sapSprite = blockAtlas.getSprite(hugeSaplingTextures.get(saplingPath));
+                if (blockAtlas != null) {
+                    try {
+                        sapSprite = blockAtlas.getSprite(hugeSaplingTextures.get(saplingPath));
+                    } catch (Exception ignored) {}
+                }
             } else {
                 // Normal saplings and tinted huge saplings: use extracted vanilla sprite
                 String type = sourceTypeMap.get(saplingPath);
@@ -292,14 +298,14 @@ public class TintedBlockModelLoader {
 
             // Huge saplings use "ready=false/true" variants; normal saplings use empty variant
             if (saplingPath.startsWith("huge_")) {
-                registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", saplingPath), "ready=false"), crossModel);
-                registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", saplingPath), "ready=true"), crossModel);
+                registry.put(new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("bicbiomecraft", saplingPath), "ready=false"), crossModel);
+                registry.put(new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("bicbiomecraft", saplingPath), "ready=true"), crossModel);
             } else {
-                registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", saplingPath), ""), crossModel);
+                registry.put(new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("bicbiomecraft", saplingPath), ""), crossModel);
             }
 
             BakedModel itemModel = buildFlatItemModel(sapSprite, xform);
-            registry.put(new ModelResourceLocation(new ResourceLocation("bicbiomecraft", saplingPath), "inventory"), itemModel);
+            registry.put(new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath("bicbiomecraft", saplingPath), "inventory"), itemModel);
             saplingCount++;
         }
 
@@ -329,7 +335,7 @@ public class TintedBlockModelLoader {
         for (Direction dir : Direction.values()) {
             TextureAtlasSprite sprite = (dir == Direction.UP || dir == Direction.DOWN) ? topSprite : sideSprite;
             BlockElementFace face = new BlockElementFace(dir, 0, "#side", fullUV);
-            faceQuads.get(dir).add(FACE_BAKERY.bakeQuad(from, to, face, sprite, dir, rotation, null, true, DYNAMIC_MODEL_LOC));
+            faceQuads.get(dir).add(FACE_BAKERY.bakeQuad(from, to, face, sprite, dir, rotation, null, true));
         }
         return new SimpleBakedModel(Collections.emptyList(), faceQuads, true, true, false, sideSprite, transforms, ItemOverrides.EMPTY);
     }
@@ -342,7 +348,7 @@ public class TintedBlockModelLoader {
         for (Direction dir : Direction.values()) faceQuads.put(dir, new ArrayList<>());
         for (Direction dir : Direction.values()) {
             BlockElementFace face = new BlockElementFace(dir, 0, "#all", fullUV);
-            faceQuads.get(dir).add(FACE_BAKERY.bakeQuad(from, to, face, sprite, dir, BlockModelRotation.X0_Y0, null, true, DYNAMIC_MODEL_LOC));
+            faceQuads.get(dir).add(FACE_BAKERY.bakeQuad(from, to, face, sprite, dir, BlockModelRotation.X0_Y0, null, true));
         }
         return new SimpleBakedModel(Collections.emptyList(), faceQuads, false, true, false, sprite, transforms, ItemOverrides.EMPTY);
     }
@@ -390,8 +396,8 @@ public class TintedBlockModelLoader {
         BlockFaceUV fullUV = new BlockFaceUV(new float[]{0, 0, 16, 16}, 0);
         Vector3f from = new Vector3f(0.0F, 0.0F, 7.5F), to = new Vector3f(16.0F, 16.0F, 8.5F);
         BlockElementFace face = new BlockElementFace(null, 0, "#layer0", fullUV);
-        generalQuads.add(FACE_BAKERY.bakeQuad(from, to, face, sprite, Direction.SOUTH, BlockModelRotation.X0_Y0, null, true, DYNAMIC_MODEL_LOC));
-        generalQuads.add(FACE_BAKERY.bakeQuad(from, to, face, sprite, Direction.NORTH, BlockModelRotation.X0_Y0, null, true, DYNAMIC_MODEL_LOC));
+        generalQuads.add(FACE_BAKERY.bakeQuad(from, to, face, sprite, Direction.SOUTH, BlockModelRotation.X0_Y0, null, true));
+        generalQuads.add(FACE_BAKERY.bakeQuad(from, to, face, sprite, Direction.NORTH, BlockModelRotation.X0_Y0, null, true));
         return new SimpleBakedModel(generalQuads, faceQuads, false, false, false, sprite, transforms, ItemOverrides.EMPTY);
     }
 
