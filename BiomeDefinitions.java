@@ -279,14 +279,14 @@ public final class BiomeDefinitions {
 
     // --- TUNG_SFOREST ---
     // Consolidated from: BiomeGenTungSForest (IDs 51 × 7 tiers)
-    // Snowy white-tree forest with blue sky. Always generates white trees.
+    // White-tree forest with blue sky. Always generates white trees.
     public static final BiomeDefinition TUNG_SFOREST = new BiomeDefinition(
         "bicbiome:tung_sforest",
         "Tung Forest",
         new String[]{"BiomeGenTungSForest"},
         BiomeType.FOREST,
         0x0033FF,           // skyColor
-        0.0f,               // temperature
+        0.5f,               // temperature (V7.0 default: BiomeGenBase 0.5)
         0.5f,               // rainfall
         false,              // enableSnow
         false,              // disableRain
