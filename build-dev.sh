@@ -20,14 +20,14 @@ printf 'Using Gradle Java: %s\n' "$JAVA_HOME"
 
 # Do not follow libs/BiomeInjectionFix: that link targets the older 1.20.1 project.
 # Rebuilding the dependency is a separate, explicit action.
-BIOMEFIX_JAR="$SCRIPT_DIR/libs/biomeinjectionfix-2.0.0.jar"
-BIOMEFIX_SHA256=3142561216f8025fd74b9da25962848ee1df1c002ba427d751082301ecff9a4d
+BIOMEFIX_JAR="$SCRIPT_DIR/libs/biomeinjectionfix-2.1.0.jar"
+BIOMEFIX_SHA256=dcf2340b3df49b269e2f75f0aa44a6f7660186e9a5c6d03af7a54df5bc50ebad
 if [ ! -f "$BIOMEFIX_JAR" ]; then
-    printf 'Missing pinned BiomeInjectionFix 2.0.0 jar: %s\n' "$BIOMEFIX_JAR" >&2
+    printf 'Missing pinned BiomeInjectionFix 2.1.0 jar: %s\n' "$BIOMEFIX_JAR" >&2
     exit 1
 fi
 printf '%s  %s\n' "$BIOMEFIX_SHA256" "$BIOMEFIX_JAR" | sha256sum --check --status || {
-    printf 'BiomeInjectionFix differs from the verified 1.21.1 baseline; review it before building.\n' >&2
+    printf 'BiomeInjectionFix differs from the pinned 2.1.0 build; review it before building.\n' >&2
     exit 1
 }
 

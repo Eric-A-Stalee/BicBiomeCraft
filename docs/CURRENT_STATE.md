@@ -2,13 +2,57 @@
 
 Updated 2026-09-17 (local date; repaired Dynamic Height save/reload verified). This is the operational companion to [the living design document](../BicBiomeCraft_Rebuild_Design_Document.md#part-14-current-architecture-and-validation), not a release announcement.
 
+## Source publication scope, 2026-09-17
+
+After the passed visual/reload/save smoke check, the user explicitly authorized committing and pushing the tested BBC and BIF source from Strix: BBC `mc/1.21.1-neoforge` (including prior local boundary commits) and BIF `neoforge-1.21.1`. This supersedes the earlier local-only/no-push restriction for those two source branches. It does not authorize binary releases, backports or Dynamic Height publication. Private Dynamic Height patch/binary, workspace handoffs, logs, worlds, unrelated Migration files and the existing submodule state stay outside this source publication. Git branch history and remote HEADs identify the resulting commits.
+
+## Current work: optional vanilla ground snow and freezing through BIF
+
+**2026-09-17:** implemented on Strix by the main session after the stopped implementation agent left no edits. BIF 2.1.0 and BBC integration build and pass CPU-only regressions. User authorized launch: a new desktop instance `bbc-snow-freezing` (BBC Snow - BIF Surface Freezing) received the hash-verified candidate pair, accepted Dynamic Height local.4, unchanged configs, and the preserved fresh same-seed template/preset. Existing instances/worlds remained untouched. First launch entered the world at 11:38 and saved all dimensions normally at 11:44; Java subsequently stopped and no crash report was created. BIF 2.1.0, all 36 injected biome keys and the dedicated config loaded. The user reported snow "massively improved if not fixed outright" and, after reopening, "still looks alright." Reload at 11:51 restored 4,205 sparse assignments; further exploration completed and the final save at 12:03:24 recorded 25,707 assignments and all dimensions saved. Minecraft then exited; no Java process or crash report remained. Visual and reload smoke checks pass for this seed/preset/stack. This is a tested release candidate, not a universal boundary guarantee. Runtime opt-out and an instrumented feature-list audit were not performed; their CPU/source coverage is recorded below, not a new required test campaign. The tested source is included in the authorized BBC/BIF branch publication described above. Evidence: Strix BBC `boundary-validation/snow-first-launch/` and `boundary-validation/snow-reload/latest.log`.
+
+### Implemented policy and validation
+
+- `BiomeInjectionAPI.setVanillaFreezeTopLayerParticipation(key, boolean)` registers a mod default; the matching getter reads that default. Unspecified defaults are false. Only keys actually emitted through BIF injection are eligible. BBC opts in all 36 generated biome IDs.
+- Separate NeoForge SERVER config `biomeinjectionfix-surface-freezing.toml`: `enabled_biomes = []`, `disabled_biomes = []`; full biome IDs, disabled > enabled > API default. Config snapshots compile on Loading, ignore live Reloading, clear on Unloading. Restart/reopen the world for changes. Prevalence config is untouched.
+- One BIF modifier adds the exact `minecraft:freeze_top_layer` holder at `TOP_LAYER_MODIFICATION` in `ADD`. Existing registrations are not duplicated or removed; unusual off-stage registrations warn and remain where their author placed them. No new snow algorithm or decoration mixin.
+- Opt-out controls BIF's addition, not every possible snow block. Vanilla feature-origin biome filtering gates a whole-chunk pass, which then checks temperature per column. Weather, neighboring passes and other mods remain independent.
+- Verified scheduling: vanilla deduplicates the same placed feature across nearby biome lists, but first applies `BiomeFilter` at the feature origin. Missing BBC membership can suppress that entire pass. The exact accepted RTF preset appends `decorate_snow` in `AFTER_EVERYTHING`; its implementation smooths/erodes existing snow, not initial freezing. BIF's ADD phase preserves vanilla-before-RTF processing order. NeoForge loads server configs before modifiers and refreshes feature indexes afterward. No late server-start registration was used.
+- BIF regression: **70 CPU-only checks** including defaults/precedence, invalid IDs, real config Loading/Unloading and cross-world reset, exact resource codec resolution, feature phases, idempotence/off-stage preservation, shared-holder dedup and append ordering with vanilla's sorter. BBC integration checks all **36 IDs** against generated biome IDs and the real BIF modifier. Existing **103 ownership checks** and mixed-tree-budget suite still pass.
+- Package inspection: BBC's original data-layer classes, assets and datapack entries unchanged; only injection-hook bytecode and required-dependency metadata differ from the accepted boundary jar. No tests packaged. Existing BIF prevalence/filter/mixin classes unchanged.
+- Candidate BIF 2.1.0 SHA256: `dcf2340b3df49b269e2f75f0aa44a6f7660186e9a5c6d03af7a54df5bc50ebad`; candidate BBC SHA256: `90742ab9be30af99cc980b35756be0cd3e3293eee128d377345f88b59ccd6da8`. BBC build/dependency metadata now requires/pins BIF 2.1.0. Both accepted baseline jars are preserved separately.
+- Final same-seed visual/reload/save smoke check passed. Consolidate the tested candidate; no new generation/performance campaign is planned. Only claim the tested scope: config opt-out has CPU regression coverage, not a separate gameplay comparison. The desktop pull helper remains pinned to old BIF 2.0.0 and MUST NOT be used to apply this new BBC jar until updated for a single installed BIF 2.1.0 jar. The authorized first deployment bypassed that helper and hash-verified both jars into the separate new `bbc-snow-freezing` instance; exactly one BIF jar is installed there.
+
+### Accepted constraints
+
+- Reuse the existing vanilla feature through BIF, not an additional BBC modifier. Do not create a global noise/zone redesign or duplicate custom snow feature.
+- User accepts vanilla temperature-driven snow and water freezing throughout the biome's internal zones, including exotic zones, snow on eligible trees/surfaces, and possible covering of distinctive ground art. No zone-specific exemptions need to be designed unless testing reveals a concrete problem.
+- New-generation-only behavior is fine. Compare fresh worlds with the same seed/preset; do not retrofit or repaint existing terrain.
+- Keep the intentional ice/packed-ice overlap into vanilla biomes. User explicitly corrected the suggestion to add strict crystal placement guards: overlap smooths the transition and is not the defect under discussion.
+
+### Findings already established; do not repeat the broad investigation
+
+- Reported edge near X=-6794,Z=-5103 is BBC `swinter_surface` / WINTER with CRYSTAL_HYBRID adjoining vanilla `old_growth_spruce_taiga`. Nearby BBC chunks keep the same zone. Block-level biome zoom produces a curved boundary, not a universal16-block cutoff.
+- BBC Winter base temperature0.0, downfall0.9, precipitation enabled; vanilla old-growth spruce taiga temperature0.25, downfall0.8, precipitation enabled. Vanilla snow threshold is temperature<0.15 after altitude/noise adjustment. Exact sample: taiga(-6794,164,-5109)0.14640; winter(-6794,165,-5103)-0.10678. BBC is colder, so warmth/dryness does not explain its missing snow.
+- Text-only saved-block sample across63 boundary chunks: exposed-ground actual `minecraft:snow` coverage ~65% vanilla (2734/4192 columns), ~4% BBC (155/4236). Snow layers were distinguished from quartz/white grass/ice/canopies. These are static counts, not proof of scheduling causation.
+- Vanilla `SnowAndFreezeFeature` loops16×16 but resolves biome separately per column at motion-blocking height. `Biome.shouldSnow` checks temperature, vertical limits, block light and survival, not downfall/climate humidity. Sharp temperature borders are possible; automatic whole-chunk snowy/non-snowy classification is not its rule.
+- Current `BiomeJsonGenerator.biomeJson` emits `features: []`; BBC resource modifiers add zone surface at local_modifications and decoration at vegetal_decoration, not vanilla freeze_top_layer. Vanilla Overworld biomes normally include surface freezing at TOP_LAYER_MODIFICATION.
+- The source-level scheduling check is complete (above). Missing registration is a verified mechanism that can gate the pass; the subsequent full-stack visual improvement and reload smoke check support this fix for the reported case. No exact per-column causal replay was performed. Don't add competing passes or alter temperatures/data values.
+
+### Execution boundaries and references
+
+Develop/build only in the Strix1.21.1 workspace via `ssh strix`; desktop host Prism is testing only. Use accepted repaired-height instance `bbc-boundary-heightfix` as the input set for a separate fresh same-seed comparison (503584864489552398, exact exported RTF preset, Dynamic Height local.4 and DH FEATURES). Recheck availability before any later authorized launch. Existing accepted performance validation is CLOSED; no broad benchmark campaign or migration restart.
+
+No tool-reading image files, cropping/re-encoding or dumping image data. If visual evidence is needed, ask the user to upload it; text logs/NBT/source are fine. Prior code commits: BBC `ef0504c`, docs `51cb643`, Dynamic Height `f2132f8e`. BBC's prior commits are part of the authorized source push; Dynamic Height remains local-only. Main repo's unrelated submodule/untracked Migration state must remain untouched. Update living docs with the eventual verified outcome, not just session memory.
+
+Text diagnostic leads: Strix BBC `boundary-validation/snow-temperature-check/SnowTemperatureProbe.java`; portable scratch `bbc-snow-temperature.Ss9TBk` holds `inspect_snow.py` and samples.json if still present. These scripts are evidence, not new production source.
+
 ## What is current
 
 | Item | State |
 |---|---|
 | Primary target | NeoForge 1.21.1; 1.21.2 migration deliberately deferred |
 | Main repository source | `mc/1.21.1-neoforge`; reviewed implementation locally committed as `ef0504c`, pre-fix baseline `cd982c9` |
-| BBC boundary correction | Reviewed implementation/tests/build scaffold committed locally; tested Strix workspace retained; no push/backport/release |
+| BBC boundary correction | Reviewed implementation/tests/build scaffold included in authorized source branch publication; tested Strix workspace retained; no backport/binary release |
 | Visual feedback | User reports more natural boundaries; targeted saved ownership/log checks agree |
 | Performance | Accepted by the user as sufficient, 2026-09-17. Recorded test scope is unchanged; no further performance gate is open. |
 | Dynamic Height biome loss | Accepted local.4 serializer fix/harness locally committed as `f2132f8e` on `biome-preservation-fix`; no push/submission |
@@ -27,9 +71,9 @@ Within the BBC workspace:
 - `AGENT_SUMMARY.md`: implementation handoff and verification limits.
 - `boundary-baseline/`: original source, build inputs, jars and compact regression evidence.
 - `boundary-validation/`: `regression-pass.log`, `storage-cost.log`, `clean-build.log`, and `no-dynamicheight-result.json`.
-- `build/libs/bicbiomecraft-8.0.0-1.21.1.jar`: boundary candidate, not baseline.
+- `build/libs/bicbiomecraft-8.0.0-1.21.1.jar`: current snow candidate, deployed only to desktop `bbc-snow-freezing`; accepted boundary jar preserved at `boundary-validation/snow-feature-baseline/` and existing `local-patch/`.
 
-The corrected wrapper `build-dev.sh` and build scaffold are now tracked in the BBC branch as well as this workspace. Fresh checkouts must supply the separately preserved pinned BIF 2.0.0 jar; binary mods are excluded from commits. It no longer builds through `libs/BiomeInjectionFix`, whose symlink points to the older dependency workspace. It verifies the BIF 2.0.0 jar instead. Do not blindly normalize this checkout/submodule arrangement or synchronize all workspaces.
+The corrected wrapper `build-dev.sh` and build scaffold are tracked in the BBC branch and workspace. The current tested snow candidate requires the separately built and hash-pinned BIF 2.1.0 jar; the accepted boundary commits used BIF 2.0.0. Binary mods are excluded from commits. The wrapper does not build through `libs/BiomeInjectionFix`, whose symlink points to the older dependency workspace. Do not blindly normalize this checkout/submodule arrangement or synchronize all workspaces.
 
 ## Desktop testing matrix
 
@@ -41,13 +85,14 @@ Instance IDs beneath Prism's `instances/` directory:
 | `bbc-boundary-control` | BBC Boundary - Baseline Control; fresh control not yet launched at this update | Baseline | Present |
 | `bbc-boundary-candidate` | BBC Boundary - Candidate; boundary playtest | Candidate | Present |
 | `bbc-boundary-no-dynamicheight` | BBC Boundary - No Dynamic Height; diagnostic comparison only | Candidate | Absent only here |
-| `bbc-boundary-heightfix` | BBC Boundary - Dynamic Height Fix; fresh-world and reload test passed | Candidate | Repaired biomefix-local.4 |
+| `bbc-boundary-heightfix` | BBC Boundary - Dynamic Height Fix; fresh-world and reload test passed | Accepted boundary candidate / BIF 2.0.0 | Repaired biomefix-local.4 |
+| `bbc-snow-freezing` | BBC Snow - BIF Surface Freezing; visual improvement and reload/save smoke check passed | Snow candidate / BIF 2.1.0 | Repaired biomefix-local.4 |
 
 The test worlds are named **Boundary Test - Fresh**, seed **503584864489552398**. They began from identical fresh creative metadata and the exact reference world's exported RTF datapack, not copied regions, zone files, player records or map caches. The candidate/control initially differed only by BBC jar; the no-height-mod comparison matched the candidate's runtime inputs except Dynamic Height. Java21, 2048–30224 MiB memory, and Distant Horizons FEATURES mode were retained.
 
 Both candidate and no-Dynamic-Height runs have since saved and shut down. Do not describe either as still running without rechecking. The no-mod instance is a control, **not a decision to abandon Dynamic Height**.
 
-**Working test instance: `bbc-boundary-heightfix`.** Reference/comparison instances remain preserved; no further clones or cleanup are implied. The desktop command now REQUIRES `pull-bicbiomecraft-test-builds --instance bbc-boundary-heightfix`; this is a dry run. Add `--apply` only with Minecraft closed to hash-check and install staged BBC/BIF jars with rollback copies. Baseline/comparison targets are rejected. Dynamic Height, configs, worlds and credentials are never touched by that command, and nothing pushes back to Strix. Syntax/help/dry-run verified; apply path not executed during consolidation.
+**Current snow-test instance: `bbc-snow-freezing`.** The accepted boundary comparison remains in `bbc-boundary-heightfix`; reference worlds are preserved. The older desktop pull helper still targets heightfix and BIF 2.0.0, so its `--apply` must not be used with the new BBC build. Snow deployment used a separate hash-verified transfer. Updating the helper is a distinct remaining convenience task, not a snow-validation gate. Dynamic Height, worlds and credentials must not be overwritten by future BBC/BIF pulls; nothing pushes back to Strix.
 
 ### Artifact identities
 
@@ -118,4 +163,4 @@ BBC patch also preserved locally at `~/BicBiomeCraft-1.21.1-neoforge-dev/local-p
 2. Before additional launches or deployment elsewhere, get explicit authorization and recheck machine availability. Additional seeds/heights/dedicated-server coverage remain optional validation work, not completed checks.
 3. Performance validation is accepted and closed. Retain the measurements as evidence; investigate new concrete problems if they arise, not an indefinite benchmark backlog.
 4. Preserve worlds. Saved Plains palettes cannot be repaired with a graphics refresh; any terrain/biome repair needs a separate decision and backups.
-5. Local commits are authorized. No pushes, upstream submissions or backports are authorized. Any future propagation must be deliberate between isolated version workspaces.
+5. The later explicit authorization permits committing/pushing the reviewed BBC and BIF 1.21.1 source branches from Strix. No Dynamic Height push/submission, binary release or version backport is authorized. Any future propagation must be deliberate between isolated version workspaces.

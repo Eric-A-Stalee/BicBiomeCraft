@@ -76,6 +76,7 @@ public final class BiomeInjectionHook {
             String baseRegName = baseName + "_" + type.baseProfile().id();
             ResourceKey<Biome> baseKey = ResourceKey.create(Registries.BIOME,
                 ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, baseRegName));
+            com.bicbiomecraft.biomefix.BiomeInjectionAPI.setVanillaFreezeTopLayerParticipation(baseKey, true);
             if (family >= 0) {
                 com.bicbiomecraft.biomefix.BiomeInjectionAPI.setFamily(baseKey, family);
             }
@@ -87,6 +88,7 @@ public final class BiomeInjectionHook {
                 String hillsRegName = baseName + "_" + type.hillsProfile().id();
                 ResourceKey<Biome> hillsKey = ResourceKey.create(Registries.BIOME,
                     ResourceLocation.fromNamespaceAndPath(BicBiomeCraft.MODID, hillsRegName));
+                com.bicbiomecraft.biomefix.BiomeInjectionAPI.setVanillaFreezeTopLayerParticipation(hillsKey, true);
                 if (family >= 0) {
                     com.bicbiomecraft.biomefix.BiomeInjectionAPI.setFamily(hillsKey, family);
                 }
@@ -95,7 +97,7 @@ public final class BiomeInjectionHook {
                 }
             }
         }
-        LOGGER.info("Biome family and prevalence defaults registered");
+        LOGGER.info("Biome family, prevalence and vanilla surface-freezing defaults registered");
     }
 
     private static int familyForType(BiomeType type) {

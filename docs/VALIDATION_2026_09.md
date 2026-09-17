@@ -2,7 +2,15 @@
 
 User accepted the current correctness/performance evidence as sufficient on2026-09-17. There are no further required performance gates. This record preserves measurement scope rather than claiming unperformed tests.
 
-## Local commits and artifact identities
+## Snow candidate and source publication
+
+The subsequent BIF 2.1.0 surface-freezing addition passes 70 CPU regression checks, all 36 BBC biome opt-in/modifier integration cases and the existing boundary regressions. Tested jars: BIF `dcf2340b3df49b269e2f75f0aa44a6f7660186e9a5c6d03af7a54df5bc50ebad`, BBC `90742ab9be30af99cc980b35756be0cd3e3293eee128d377345f88b59ccd6da8`. Original BBC data/assets/datapacks remain unchanged.
+
+Separate desktop instance `bbc-snow-freezing` used the same seed/preset and accepted local Dynamic Height repair. The user reported substantially improved snow coverage, still looking right on reload. The second run restored 4,205 assignments and ended with 25,707 assignments and a clean all-dimensions save; no crash report, Java exited. Evidence is retained under BBC `boundary-validation/snow-first-launch/` and `snow-reload/`. Config opt-out has CPU coverage, not a separate gameplay comparison. No new performance gate was opened.
+
+After that final smoke check, the user explicitly authorized committing/pushing the tested BBC and BIF 1.21.1 source from Strix, including BBC's prior local boundary commits. The earlier no-push status below is historical for BBC/BIF. Dynamic Height remains local/private; no binary release, upstream submission or backport is authorized.
+
+## Prior boundary/height commits and artifact identities
 
 - BBC implementation/tests/build scaffold: `ef0504c` on `mc/1.21.1-neoforge`; original baseline `cd982c9`.
 - Dynamic Height patch/transformer/regression harness: `f2132f8e` on separate `biome-preservation-fix` branch in `/home/eas/DynamicHeight-biome-fix-dev`.
@@ -42,4 +50,4 @@ Ranges overlap; no material generation slowdown observed. Height fix adds1.28% r
 - Private patch bundles in each workspace's `local-patch/`.
 - Desktop disposable benchmark runs at `/home/ghostinshell/.local/share/BicBiomeCraftBench/`; no benchmark server remains running.
 
-Working desktop instance is **BBC Boundary - Dynamic Height Fix**. Explicit-target pull updates BBC/BIF only, defaults dry-run and preserves rollback jars on apply. Other instances/worlds are preserved. No further benchmark, world repair, push or backport is implied by these commits.
+The accepted boundary/height comparison remains in **BBC Boundary - Dynamic Height Fix**; the newer snow candidate is in **BBC Snow - BIF Surface Freezing**. Other instances/worlds are preserved. The older pull helper still selects BIF 2.0.0 and must not apply the new BBC build until its jar pairing is updated. No further benchmark, world repair or backport is implied. The later BBC/BIF source push authorization is recorded above.

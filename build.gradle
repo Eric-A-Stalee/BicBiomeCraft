@@ -70,7 +70,7 @@ configurations {
 }
 
 dependencies {
-    implementation name: 'biomeinjectionfix-2.0.0'
+    implementation name: 'biomeinjectionfix-2.1.0'
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
@@ -150,8 +150,21 @@ tasks.register('boundaryRegressionTest') {
     dependsOn zoneOwnershipTest, zoneTreeBudgetTest
 }
 
+tasks.register('surfaceFreezingTest', JavaExec) {
+    group = 'verification'
+    description = 'Check all BBC biome opt-ins against BIF without launching Minecraft.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.bicbiomecraft.impl.SurfaceFreezingIntegrationTest'
+    javaLauncher = boundaryTestLauncher
+    enableAssertions = true
+    maxHeapSize = '512m'
+    workingDir = layout.buildDirectory.dir('surface-freezing-test').get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+
 tasks.named('check') {
-    dependsOn tasks.named('boundaryRegressionTest')
+    dependsOn tasks.named('boundaryRegressionTest'), tasks.named('surfaceFreezingTest')
 }
 
 // Explicit CPU-only comparison, never part of routine build/check.

@@ -26,7 +26,7 @@ side="BOTH"
 [[dependencies.${mod_id}]]
 modId="biomeinjectionfix"
 type="required"
-versionRange="[2.0.0,)"
+versionRange="[2.1.0,)"
 ordering="BEFORE"
 side="BOTH"
 
