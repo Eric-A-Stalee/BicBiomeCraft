@@ -37,7 +37,8 @@ public class BicBiomeCraft {
     public static BicBiomeCraft instance;
     public static IEventBus MOD_BUS;
 
-    private static final String PROTOCOL_VERSION = "1";
+    /** Sparse per-archetype zone ownership packet; incompatible old clients must not decode it. */
+    private static final String PROTOCOL_VERSION = "2";
 
     public BicBiomeCraft(IEventBus modBus) {
         instance = this;
@@ -160,6 +161,13 @@ public class BicBiomeCraft {
      * dropped the cache while the overworld was still live.
      */
     private static void onWorldUnload(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
+        // A client level unload also occurs at a dimension transition. Sparse
+        // ownership is dimension/session scoped, so discard it rather than
+        // allowing stale packet state to affect the next level.
+        if (event.getLevel().isClientSide()) {
+            ZoneStorage.clearClientInstance();
+            return;
+        }
         if (event.getLevel() instanceof ServerLevel
                 && ((ServerLevel) event.getLevel()).dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             ZoneStorage storage = ZoneStorage.getServerInstance();

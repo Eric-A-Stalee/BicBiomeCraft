@@ -5,19 +5,17 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * Handler for zone sync packets.
- *
- * DIST SAFETY (task #38 sibling): this class must not reference client-only
- * types — ClientZoneSync is reached only through the dist guard.
+ * Common-side packet handler. Client-only code stays behind the dist guard so
+ * dedicated-server verification never resolves Minecraft or ClientZoneSync.
  */
-public class ZoneSyncHandler {
+public final class ZoneSyncHandler {
 
-    public static void handleClient(ZoneSyncMessage msg, IPayloadContext context) {
-        final int chunkX = msg.chunkX();
-        final int chunkZ = msg.chunkZ();
-        final int zoneOrdinal = msg.zoneOrdinal();
+    private ZoneSyncHandler() {
+    }
+
+    public static void handleClient(ZoneSyncMessage message, IPayloadContext context) {
         if (FMLEnvironment.dist == Dist.CLIENT) {
-            context.enqueueWork(() -> ClientZoneSync.apply(chunkX, chunkZ, zoneOrdinal));
+            context.enqueueWork(() -> ClientZoneSync.apply(message));
         }
     }
 }

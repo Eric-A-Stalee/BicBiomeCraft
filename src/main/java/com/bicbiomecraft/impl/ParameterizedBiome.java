@@ -102,11 +102,20 @@ public class ParameterizedBiome {
         int b=Math.min(255,Math.max(0,(int)((color&0xFF)*factor)));
         return (r<<16)|(g<<8)|b;
     }
+    /**
+     * Resolves a zone for an already-classified archetype. Client and render
+     * callers take the read-only path and never create assignment/dirty state.
+     */
     public static ZoneType resolveZone(Level world, long worldSeed, int blockX, int blockZ, BiomeType archetype) {
-        if (world!=null) { int cx=blockX>>4,cz=blockZ>>4; ZoneStorage storage=ZoneStorage.get(world);
-            ZoneType stored=storage.getZone(cx,cz); if(stored!=null)return stored;
-            return storage.getOrAssignZone(world,cx,cz,archetype); }
-        return ZoneResolver.getZone(worldSeed,blockX,blockZ,archetype);
+        if (world != null) {
+            int cx = blockX >> 4;
+            int cz = blockZ >> 4;
+            ZoneStorage storage = ZoneStorage.get(world);
+            if (storage != null) {
+                return storage.resolveZoneReadOnly(worldSeed, cx, cz, archetype);
+            }
+        }
+        return ZoneResolver.getZone(worldSeed, blockX, blockZ, archetype);
     }
     private static boolean shouldEnableZoneVariation(BiomeDefinition def) {
         ColorScheme scheme=def.colorScheme(); return scheme!=ColorScheme.NETHER&&scheme!=ColorScheme.DEAD;

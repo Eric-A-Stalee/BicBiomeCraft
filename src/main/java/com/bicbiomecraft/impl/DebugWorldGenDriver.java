@@ -80,23 +80,19 @@ public final class DebugWorldGenDriver {
     private static java.util.Set<Long> getStoredKeys() {
         ZoneStorage storage = ZoneStorage.getServerInstance();
         if (storage == null) return java.util.Collections.emptySet();
-        return storage.snapshotZones().keySet();
+        return storage.snapshotAssignments().keySet();
     }
 
     private static void runAreaTally(int areaIdx, String areaSpec, java.util.Set<Long> previousKeys) {
         ZoneStorage storage = ZoneStorage.getServerInstance();
         if (storage == null) return;
-        java.util.Map<Long, com.bicbiomecraft.data.ZoneType> snap = storage.snapshotZones();
-        java.util.Map<Long, com.bicbiomecraft.data.BiomeType> archSnap = storage.snapshotArchetypes();
+        java.util.Map<Long, ZoneStorage.ChunkSnapshot> snap = storage.snapshotAssignments();
         java.util.Map<String, java.util.Map<com.bicbiomecraft.data.ZoneType, Integer>> byArch = new java.util.TreeMap<>();
         int newChunks = 0;
-        for (java.util.Map.Entry<Long, com.bicbiomecraft.data.ZoneType> e : snap.entrySet()) {
+        for (var e : snap.entrySet()) {
             if (previousKeys != null && previousKeys.contains(e.getKey())) continue;
             newChunks++;
-            com.bicbiomecraft.data.BiomeType arch = archSnap.get(e.getKey());
-            byArch.computeIfAbsent(arch == null ? "-" : arch.name(),
-                    k -> new java.util.EnumMap<>(com.bicbiomecraft.data.ZoneType.class))
-                .merge(e.getValue(), 1, Integer::sum);
+            tallySnapshot(e.getKey(), e.getValue(), byArch, false);
         }
         LOGGER.info("[zonetally] --- area {} '{}': {} new zone chunks ---", areaIdx, areaSpec, newChunks);
         for (java.util.Map.Entry<String, java.util.Map<com.bicbiomecraft.data.ZoneType, Integer>> a : byArch.entrySet()) {
@@ -128,45 +124,38 @@ public final class DebugWorldGenDriver {
             LOGGER.warn("[zonetally] no ZoneStorage server instance — nothing to tally");
             return;
         }
-        java.util.Map<Long, com.bicbiomecraft.data.ZoneType> snap = storage.snapshotZones();
-        java.util.Map<Long, com.bicbiomecraft.data.BiomeType> archSnap = storage.snapshotArchetypes();
-        java.util.Map<com.bicbiomecraft.data.ZoneType, Integer> counts =
-            new java.util.EnumMap<>(com.bicbiomecraft.data.ZoneType.class);
-        for (com.bicbiomecraft.data.ZoneType z : snap.values()) {
-            counts.merge(z, 1, Integer::sum);
+        var snap = storage.snapshotAssignments();
+        java.util.Map<String, java.util.Map<com.bicbiomecraft.data.ZoneType, Integer>> byArch = new java.util.TreeMap<>();
+        int legacy = 0;
+        int sparse = 0;
+        for (var entry : snap.entrySet()) {
+            ZoneStorage.ChunkSnapshot state = entry.getValue();
+            if (state.legacyZone() != null) legacy++;
+            sparse += state.archetypeZones().size();
+            tallySnapshot(entry.getKey(), state, byArch, true);
         }
-        final int total = Math.max(1, snap.size());
-        LOGGER.info("[zonetally] {} chunks have zone assignments", snap.size());
-        counts.entrySet().stream()
-            .sorted(java.util.Map.Entry.<com.bicbiomecraft.data.ZoneType, Integer>comparingByValue().reversed())
-            .forEach(e -> LOGGER.info("[zonetally]   {} = {} ({}%)",
-                e.getKey().name(), e.getValue(),
-                String.format("%.2f", 100.0 * e.getValue() / total)));
+        LOGGER.info("[zonetally] {} chunks: {} legacy records, {} sparse archetype assignments (not area-weighted)",
+            snap.size(), legacy, sparse);
+        for (var entry : byArch.entrySet()) {
+            LOGGER.info("[zonetally] archetype {} assignments={}", entry.getKey(), entry.getValue());
+        }
+    }
 
-        // Per-archetype realized distribution (archetype-bounded consensus
-        // means each archetype's biome regions roll zones independently).
-        java.util.Map<String, java.util.Map<com.bicbiomecraft.data.ZoneType, Integer>> byArch =
-            new java.util.TreeMap<>();
-        for (java.util.Map.Entry<Long, com.bicbiomecraft.data.ZoneType> e : snap.entrySet()) {
-            com.bicbiomecraft.data.BiomeType arch = archSnap.get(e.getKey());
-            byArch.computeIfAbsent(arch == null ? "-" : arch.name(),
-                    k -> new java.util.EnumMap<>(com.bicbiomecraft.data.ZoneType.class))
-                .merge(e.getValue(), 1, Integer::sum);
+    private static void tallySnapshot(long key, ZoneStorage.ChunkSnapshot snapshot,
+            java.util.Map<String, java.util.Map<com.bicbiomecraft.data.ZoneType, Integer>> counts,
+            boolean logEntries) {
+        if (snapshot.legacyZone() != null) {
+            String arch = "legacy/" + (snapshot.legacyArchetype() == null ? "unknown" : snapshot.legacyArchetype().name());
+            counts.computeIfAbsent(arch, unused -> new java.util.EnumMap<>(com.bicbiomecraft.data.ZoneType.class))
+                .merge(snapshot.legacyZone(), 1, Integer::sum);
+            if (logEntries) LOGGER.debug("[zonetally] chunk {},{} {} {}",
+                ZoneStorage.chunkXOf(key), ZoneStorage.chunkZOf(key), snapshot.legacyZone(), arch);
         }
-        for (java.util.Map.Entry<String, java.util.Map<com.bicbiomecraft.data.ZoneType, Integer>> a : byArch.entrySet()) {
-            int archTotal = a.getValue().values().stream().mapToInt(Integer::intValue).sum();
-            String dist = a.getValue().entrySet().stream()
-                .sorted(java.util.Map.Entry.<com.bicbiomecraft.data.ZoneType, Integer>comparingByValue().reversed())
-                .map(e -> e.getKey().name() + "=" + e.getValue())
-                .reduce((x, y) -> x + ", " + y).orElse("-");
-            LOGGER.info("[zonetally] archetype {} ({} chunks): {}", a.getKey(), archTotal, dist);
-        }
-
-        for (java.util.Map.Entry<Long, com.bicbiomecraft.data.ZoneType> e : snap.entrySet()) {
-            com.bicbiomecraft.data.BiomeType arch = archSnap.get(e.getKey());
-            LOGGER.debug("[zonetally] chunk {},{} {} {}",
-                ZoneStorage.chunkXOf(e.getKey()), ZoneStorage.chunkZOf(e.getKey()),
-                e.getValue().name(), arch == null ? "-" : arch.name());
+        for (var assignment : snapshot.archetypeZones().entrySet()) {
+            counts.computeIfAbsent(assignment.getKey().name(), unused -> new java.util.EnumMap<>(com.bicbiomecraft.data.ZoneType.class))
+                .merge(assignment.getValue(), 1, Integer::sum);
+            if (logEntries) LOGGER.debug("[zonetally] chunk {},{} {} {}",
+                ZoneStorage.chunkXOf(key), ZoneStorage.chunkZOf(key), assignment.getValue(), assignment.getKey());
         }
     }
 

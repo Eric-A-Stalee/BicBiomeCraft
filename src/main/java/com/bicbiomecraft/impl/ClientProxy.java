@@ -171,14 +171,18 @@ public class ClientProxy {
         return keyOpt.isPresent() ? ParameterizedBiome.getByKey(keyOpt.get()) : null;
     }
 
-    /** Zone at a block position: synced chunk storage first, Voronoi fallback. */
+    /**
+     * O(1) read-only client resolution. The synchronized exact-archetype entry
+     * wins; an absent entry falls back deterministically without dirtying local
+     * storage or scanning/classifying the chunk during a render frame.
+     */
     private static ZoneType resolveClientZone(ClientLevel level, int bx, int bz, BiomeDefinition def) {
         ZoneStorage storage = ZoneStorage.get(level);
-        ZoneType zone = storage != null ? storage.getZone(bx >> 4, bz >> 4) : null;
-        if (zone == null) {
-            zone = ZoneResolver.getZone(ZoneStorage.getCachedWorldSeed(), bx, bz, def.type());
+        long seed = ZoneStorage.getCachedWorldSeed();
+        if (storage != null) {
+            return storage.resolveZoneReadOnly(seed, bx >> 4, bz >> 4, def.type());
         }
-        return zone;
+        return ZoneResolver.getZone(seed, bx, bz, def.type());
     }
 
     /** Un-jittered per-position zone grass color (chromatic TUNG handled). */
@@ -331,13 +335,7 @@ public class ClientProxy {
                     return net.minecraft.client.renderer.BiomeColors.getAverageFoliageColor(world, pos);
                 }
                 BiomeDefinition def = pb.getDefinition();
-                int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
-                ZoneStorage clientStorage = ZoneStorage.get(world);
-                ZoneType zone = (clientStorage != null) ? clientStorage.getZone(cx, cz) : null;
-                if (zone == null) {
-                    long seed = ZoneStorage.getCachedWorldSeed();
-                    zone = ZoneResolver.getZone(seed, pos.getX(), pos.getZ(), def.type());
-                }
+                ZoneType zone = resolveClientZone(world, pos.getX(), pos.getZ(), def);
                 if (def.colorScheme() == ColorScheme.CHROMATIC && zone == ZoneType.TUNG) {
                     return new ChromaticColorProvider(0.007).getFoliageColor(0L, pos.getX(), pos.getZ());
                 }

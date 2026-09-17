@@ -82,153 +82,55 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         // java.util.Random so all downstream V7.0-ported helpers stay unchanged.
         Random random = new Random(context.random().nextLong());
         BlockPos pos = context.origin();
-
         int chunkX = (pos.getX() >> 4) << 4;
         int chunkZ = (pos.getZ() >> 4) << 4;
 
-        // Try origin first (where the feature was triggered — should be near our biome),
-        // then chunk center, then grid search. Our biome may only occupy part of the chunk.
-        // Probe at surface height, not y=64 — 1.18.2 biomes are 3D and y=64 may resolve
-        // to a different biome than the actual surface on high/low terrain.
-        ParameterizedBiome pb = ZoneSurfaceFeature.lookupPB(world,
-            new BlockPos(pos.getX(), world.getHeight(Heightmap.Types.WORLD_SURFACE, pos.getX(), pos.getZ()), pos.getZ()));
-        if (pb == null) pb = ZoneSurfaceFeature.lookupPB(world,
-            new BlockPos(chunkX + 8, world.getHeight(Heightmap.Types.WORLD_SURFACE, chunkX + 8, chunkZ + 8), chunkZ + 8));
-        if (pb == null) {
-            // Grid search: 4x4 probe across the chunk
-            for (int gx = 2; gx < 16 && pb == null; gx += 4) {
-                for (int gz = 2; gz < 16 && pb == null; gz += 4) {
-                    pb = ZoneSurfaceFeature.lookupPB(world,
-                        new BlockPos(chunkX + gx, world.getHeight(Heightmap.Types.WORLD_SURFACE, chunkX + gx, chunkZ + gz), chunkZ + gz));
-                }
-            }
-        }
-        if (pb == null) return false;
-
-        BiomeDefinition definition = pb.getDefinition();
-        BiomeType archetype = definition.type();
-        boolean zoneVariationEnabled = pb.isZoneVariationEnabled();
-
         ensureZoneBlocksCached();
-
         long worldSeed = ZoneStorage.getCachedWorldSeed();
         if (worldSeed == 0) worldSeed = world.getSeed();
         ZoneStorage storage = ZoneStorage.getServerInstance();
 
-        // DEBUG: per-chunk zone assignment log for census (zone_decor)
-        ZoneType decorZone = null;
-        if (zoneVariationEnabled && storage != null) {
-            decorZone = storage.getOrAssignZone(worldSeed,
-                (chunkX + 8) >> 4, (chunkZ + 8) >> 4, archetype);
-            LOGGER.debug("[zone_decor] chunk {},{} biome={} archetype={} zone={}",
-                chunkX >> 4, chunkZ >> 4, definition.id(), archetype.name(),
-                decorZone.name());
-        } else {
-            LOGGER.debug("[zone_decor] chunk {},{} biome={} archetype={} zone=NONE (variation disabled)",
-                chunkX >> 4, chunkZ >> 4, definition.id(), archetype.name());
+        // The bounded table is the sole whole-chunk classification pass. It
+        // gives trees actual surface roots and performs assignment once per
+        // encountered archetype instead of once per placement attempt.
+        ChunkTreePlan treePlan = ChunkTreePlan.prepare(world, chunkX, chunkZ, worldSeed, storage);
+        if (treePlan.groupCount == 0) return false;
+        RootGroup primary = treePlan.dominantGroup();
+        BiomeDefinition definition = primary.definition;
+        BiomeType archetype = definition.type();
+        boolean zoneVariationEnabled = primary.zoneVariationEnabled;
+
+        boolean diagnostics = LOGGER.isDebugEnabled();
+        String groupSummary = diagnostics ? treePlan.describeGroups() : null;
+        if (diagnostics) {
+            LOGGER.debug("[zone_decor] chunk {},{} primaryBiome={} archetype={} zone={} groups={}",
+                chunkX >> 4, chunkZ >> 4, definition.id(), archetype.name(), primary.zone.name(), groupSummary);
         }
 
         // --- Ore generation ---
-        boolean isNetherZone = false;
-        if (!zoneVariationEnabled) {
-            isNetherZone = (definition.colorScheme() == ColorScheme.NETHER
-                         || definition.colorScheme() == ColorScheme.DEAD);
-        } else if (storage != null) {
-            ZoneType chunkZone = storage.getOrAssignZone(worldSeed,
-                (chunkX + 8) >> 4, (chunkZ + 8) >> 4, archetype);
-            isNetherZone = (chunkZone == ZoneType.NETHER || chunkZone == ZoneType.NETHER_HYBRID);
-        }
+        boolean isNetherZone = !zoneVariationEnabled
+            ? definition.colorScheme() == ColorScheme.NETHER || definition.colorScheme() == ColorScheme.DEAD
+            : primary.zone == ZoneType.NETHER || primary.zone == ZoneType.NETHER_HYBRID;
         ModWorldGen.generateOres(world, random, chunkX, chunkZ, isNetherZone);
 
-        // --- Tree generation with per-position biome check ---
-        int zoneTrees = definition.treesPerChunk();
-        if (zoneVariationEnabled && storage != null) {
-            ZoneType chunkZone = storage.getOrAssignZone(worldSeed,
-                (chunkX + 8) >> 4, (chunkZ + 8) >> 4, archetype);
-            BiomeDefinition zoneDef = BiomeDefinitions.forZone(archetype, chunkZone);
-            if (zoneDef != null && zoneDef != definition) {
-                zoneTrees = zoneDef.treesPerChunk();
-            }
+        TreePlacementStats treeStats = generateTrees(world, random, chunkX, chunkZ, worldSeed, treePlan);
+        if (diagnostics) {
+            LOGGER.debug("[trees] chunk {},{} groups={} target={} attempts={} placed={} failed={}",
+                chunkX >> 4, chunkZ >> 4, groupSummary, treeStats.target,
+                treeStats.attempts, treeStats.placed, treeStats.failed);
         }
 
-        int treeCount = zoneTrees;
-        if (zoneTrees > 0) {
-            int jitter = Math.max(2, zoneTrees / 4);
-            treeCount = zoneTrees - jitter + random.nextInt(jitter * 2 + 1);
-            if (treeCount < 0) treeCount = 0;
-        } else if (zoneTrees == 0 && random.nextInt(10) == 0) {
-            treeCount = 1;
-        }
-
-        int treeAttempts = 0, treePbMiss = 0, treePlaced = 0, treeFailed = 0;
-        if (treeCount > 0) {
-            for (int i = 0; i < treeCount; i++) {
-                int x = chunkX + random.nextInt(16);
-                int z = chunkZ + random.nextInt(16);
-
-                // Per-position biome check: only place tree if our biome is here
-                int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-                treeAttempts++;
-                ParameterizedBiome posPb = ZoneSurfaceFeature.lookupPB(world, new BlockPos(x, y, z));
-                if (posPb == null) { treePbMiss++; continue; }
-
-                // Use this position's PB for definition/archetype (handles chunk borders)
-                BiomeDefinition posDef = posPb.getDefinition();
-                BiomeType posArchetype = posDef.type();
-
-                ZoneType treeZone;
-                if (posPb.isZoneVariationEnabled() && storage != null) {
-                    treeZone = resolveZoneThreadSafe(worldSeed, x, z, posArchetype, storage);
-                } else if (posPb.isZoneVariationEnabled()) {
-                    treeZone = ZoneResolver.getZone(worldSeed, x, z, posArchetype);
-                } else {
-                    treeZone = ZoneType.TUNG;
-                }
-
-                TreeDefinition treeDef = getTreeDefinitionForZone(
-                    treeZone, worldSeed, x, z, random, posDef);
-
-                int hugeChance = posArchetype.hugeTreeChance();
-                if (hugeChance > 0 && random.nextInt(hugeChance) == 0) {
-                    TreeDefinition hugeDef = getHugeVariant(treeDef);
-                    if (hugeDef != null) {
-                        treeDef = hugeDef;
-                    }
-                }
-
-                try {
-                    ParameterizedTreeGenerator generator = new ParameterizedTreeGenerator(treeDef);
-                    if (generator.generateTree(world, random, new BlockPos(x, y, z))) {
-                        treePlaced++;
-                    } else {
-                        treeFailed++;
-                    }
-                } catch (Exception e) {
-                    treeFailed++;
-                    LOGGER.warn("Tree gen failed at {},{},{} def={}: {}",
-                        x, y, z, treeDef.id(), e.getMessage());
-                }
-            }
-        }
-        // DEBUG evidence for the zero-trees bug: attempts vs placements per chunk.
-        LOGGER.debug("[trees] chunk {},{} biome={} target={} attempts={} pbMiss={} placed={} failed={}",
-            chunkX >> 4, chunkZ >> 4, definition.id(), treeCount,
-            treeAttempts, treePbMiss, treePlaced, treeFailed);
-
-        // --- Vegetation generation ---
-        BiomeDefinition vegDef = definition;
-        if (zoneVariationEnabled && storage != null) {
-            ZoneType chunkZoneForVeg = storage.getOrAssignZone(worldSeed,
-                (chunkX + 8) >> 4, (chunkZ + 8) >> 4, archetype);
-            BiomeDefinition zoneDef = BiomeDefinitions.forZone(archetype, chunkZoneForVeg);
-            if (zoneDef != null) {
-                vegDef = zoneDef;
-            }
-        }
-        generateVegetation(world, random, chunkX, chunkZ, vegDef, cachedTungGrass);
+        // Other decoration deliberately retains the existing chunk-wide policy.
+        // It now uses an explicit actual archetype/zone from the bounded table,
+        // but does not expand this ownership patch into vegetation redistribution.
+        generateVegetation(world, random, chunkX, chunkZ, primary.budgetDefinition, cachedTungGrass);
 
         // --- Zone-specific decoration ---
-        if (zoneVariationEnabled) {
+        // Retain the prior one-archetype behavior here. Tree density is the
+        // targeted mixed-boundary correction; broad ecology redistribution is
+        // intentionally deferred. The explicit dominant group avoids first-hit
+        // archetype selection without adding another traversal.
+        if (zoneVariationEnabled && storage != null) {
             generateZoneFire(world, random, chunkX, chunkZ, worldSeed, archetype, storage);
             generateCrystalDecoration(world, random, chunkX, chunkZ, worldSeed, archetype, storage);
             generateMushroomDecoration(world, random, chunkX, chunkZ, worldSeed, archetype, storage, context);
@@ -265,9 +167,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
 
         // --- Zone-gated custom mob spawning ---
         if (zoneVariationEnabled && storage != null) {
-            ZoneType spawnZone = storage.getOrAssignZone(worldSeed,
-                (chunkX + 8) >> 4, (chunkZ + 8) >> 4, archetype);
-
+            ZoneType spawnZone = primary.zone;
             boolean isHostileZone = spawnZone == ZoneType.TUNG
                 || spawnZone == ZoneType.NETHER || spawnZone == ZoneType.NETHER_HYBRID;
 
@@ -294,8 +194,225 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                 spawnModEntity(world, ModEntities.TUNG_SOUL_EATER, chunkX, chunkZ, random);
             }
         }
-
         return true;
+    }
+
+    /**
+     * Bounded 16x16 preparation state for trees. No data survives a feature
+     * invocation. Its root and group tables are bounded by 256 columns. Heights
+     * are read at placement time so earlier trees cannot leave stale root heights.
+     */
+    private static final class ChunkTreePlan {
+        private final RootGroup[] groups = new RootGroup[MixedTreeBudget.CHUNK_COLUMNS];
+        private final int[] orderedGroups = new int[MixedTreeBudget.CHUNK_COLUMNS];
+        private final short[] columnGroup = new short[MixedTreeBudget.CHUNK_COLUMNS];
+        private final short[] roots = new short[MixedTreeBudget.CHUNK_COLUMNS];
+        private final ZoneType[] zones = new ZoneType[BiomeType.values().length];
+        private final boolean[] zoneResolved = new boolean[BiomeType.values().length];
+        private final long worldSeed;
+        private final int chunkX;
+        private final int chunkZ;
+        private final ZoneStorage storage;
+        private int groupCount;
+        private RootGroup dominant;
+
+        private ChunkTreePlan(long worldSeed, int chunkX, int chunkZ, ZoneStorage storage) {
+            this.worldSeed = worldSeed;
+            this.chunkX = chunkX;
+            this.chunkZ = chunkZ;
+            this.storage = storage;
+        }
+
+        static ChunkTreePlan prepare(WorldGenLevel world, int chunkX, int chunkZ,
+                long worldSeed, ZoneStorage storage) {
+            ChunkTreePlan plan = new ChunkTreePlan(worldSeed, chunkX, chunkZ, storage);
+            for (int dx = 0; dx < 16; dx++) {
+                for (int dz = 0; dz < 16; dz++) {
+                    int column = (dx << 4) | dz;
+                    int x = chunkX + dx;
+                    int z = chunkZ + dz;
+                    int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+                    ParameterizedBiome pb = ZoneSurfaceFeature.lookupPB(world, new BlockPos(x, y, z));
+                    if (pb == null) {
+                        plan.columnGroup[column] = -1;
+                        continue;
+                    }
+                    BiomeDefinition definition = pb.getDefinition();
+                    ZoneType zone = pb.isZoneVariationEnabled()
+                        ? plan.zoneFor(definition.type()) : ZoneType.TUNG;
+                    BiomeDefinition budgetDefinition = definition;
+                    if (pb.isZoneVariationEnabled()) {
+                        BiomeDefinition zoneDefinition = BiomeDefinitions.forZone(definition.type(), zone);
+                        if (zoneDefinition != null) budgetDefinition = zoneDefinition;
+                    }
+                    int group = plan.groupFor(definition, budgetDefinition, pb.isZoneVariationEnabled(), zone);
+                    plan.columnGroup[column] = (short) group;
+                    plan.groups[group].size++;
+                }
+            }
+            plan.finalizeRoots();
+            return plan;
+        }
+
+        private ZoneType zoneFor(BiomeType archetype) {
+            int ordinal = archetype.ordinal();
+            if (!zoneResolved[ordinal]) {
+                zones[ordinal] = storage != null
+                    ? storage.getOrAssignZone(worldSeed, chunkX >> 4, chunkZ >> 4, archetype)
+                    : ZoneResolver.getZone(worldSeed, chunkX + 8, chunkZ + 8, archetype);
+                zoneResolved[ordinal] = true;
+            }
+            return zones[ordinal];
+        }
+
+        private int groupFor(BiomeDefinition definition, BiomeDefinition budgetDefinition,
+                boolean zoneVariationEnabled, ZoneType zone) {
+            for (int i = 0; i < groupCount; i++) {
+                RootGroup candidate = groups[i];
+                if (candidate.definition == definition && candidate.zone == zone) return i;
+            }
+            groups[groupCount] = new RootGroup(definition, budgetDefinition, zoneVariationEnabled, zone);
+            return groupCount++;
+        }
+
+        private void finalizeRoots() {
+            for (int i = 0; i < groupCount; i++) orderedGroups[i] = i;
+            // Stable insertion sort fixes group order independent of the first
+            // encountered column, preserving deterministic mixed-group rolls.
+            for (int i = 1; i < groupCount; i++) {
+                int value = orderedGroups[i];
+                int j = i - 1;
+                while (j >= 0 && compare(groups[value], groups[orderedGroups[j]]) < 0) {
+                    orderedGroups[j + 1] = orderedGroups[j];
+                    j--;
+                }
+                orderedGroups[j + 1] = value;
+            }
+            int nextRoot = 0;
+            for (int i = 0; i < groupCount; i++) {
+                RootGroup group = groups[orderedGroups[i]];
+                group.rootStart = nextRoot;
+                group.rootCursor = nextRoot;
+                nextRoot += group.size;
+                if (dominant == null || group.size > dominant.size
+                        || group.size == dominant.size && compare(group, dominant) < 0) {
+                    dominant = group;
+                }
+            }
+            for (int column = 0; column < MixedTreeBudget.CHUNK_COLUMNS; column++) {
+                int groupIndex = columnGroup[column];
+                if (groupIndex >= 0) {
+                    RootGroup group = groups[groupIndex];
+                    roots[group.rootCursor++] = (short) column;
+                }
+            }
+        }
+
+        private static int compare(RootGroup left, RootGroup right) {
+            int byArchetype = Integer.compare(left.definition.type().ordinal(), right.definition.type().ordinal());
+            if (byArchetype != 0) return byArchetype;
+            int byZone = Integer.compare(left.zone.ordinal(), right.zone.ordinal());
+            if (byZone != 0) return byZone;
+            return left.definition.id().compareTo(right.definition.id());
+        }
+
+        RootGroup dominantGroup() {
+            return dominant;
+        }
+
+        boolean isUniform() {
+            return groupCount == 1 && dominant != null && dominant.size == MixedTreeBudget.CHUNK_COLUMNS;
+        }
+
+        RootGroup orderedGroup(int index) {
+            return groups[orderedGroups[index]];
+        }
+
+        String describeGroups() {
+            StringBuilder result = new StringBuilder();
+            for (int i = 0; i < groupCount; i++) {
+                if (i > 0) result.append(',');
+                RootGroup group = orderedGroup(i);
+                result.append(group.definition.type().name()).append('/').append(group.zone.name())
+                    .append('=').append(group.size);
+            }
+            return result.toString();
+        }
+    }
+
+    private static final class RootGroup {
+        private final BiomeDefinition definition;
+        private final BiomeDefinition budgetDefinition;
+        private final boolean zoneVariationEnabled;
+        private final ZoneType zone;
+        private int size;
+        private int rootStart;
+        private int rootCursor;
+
+        RootGroup(BiomeDefinition definition, BiomeDefinition budgetDefinition,
+                boolean zoneVariationEnabled, ZoneType zone) {
+            this.definition = definition;
+            this.budgetDefinition = budgetDefinition;
+            this.zoneVariationEnabled = zoneVariationEnabled;
+            this.zone = zone;
+        }
+
+        long stableKey() {
+            return ((long) definition.type().ordinal() << 32)
+                ^ ((long) zone.ordinal() << 16)
+                ^ definition.id().hashCode();
+        }
+    }
+
+    private static final class TreePlacementStats {
+        private int target;
+        private int attempts;
+        private int placed;
+        private int failed;
+    }
+
+    private static TreePlacementStats generateTrees(WorldGenLevel world, Random random,
+            int chunkX, int chunkZ, long worldSeed, ChunkTreePlan plan) {
+        TreePlacementStats stats = new TreePlacementStats();
+        boolean uniform = plan.isUniform();
+        for (int i = 0; i < plan.groupCount; i++) {
+            RootGroup group = plan.orderedGroup(i);
+            int target = uniform
+                ? MixedTreeBudget.uniform(group.budgetDefinition.treesPerChunk(), random)
+                : MixedTreeBudget.apportion(group.budgetDefinition.treesPerChunk(), group.size,
+                    worldSeed, chunkX >> 4, chunkZ >> 4, group.stableKey());
+            stats.target += target;
+            for (int attempt = 0; attempt < target; attempt++) {
+                int column = uniform ? MixedTreeBudget.uniformColumn(random)
+                    : Short.toUnsignedInt(plan.roots[group.rootStart + random.nextInt(group.size)]);
+                int x = chunkX + (column >> 4);
+                int z = chunkZ + (column & 15);
+                int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+                stats.attempts++;
+
+                TreeDefinition treeDef = getTreeDefinitionForZone(
+                    group.zone, worldSeed, x, z, random, group.definition);
+                int hugeChance = group.definition.type().hugeTreeChance();
+                if (hugeChance > 0 && random.nextInt(hugeChance) == 0) {
+                    TreeDefinition hugeDef = getHugeVariant(treeDef);
+                    if (hugeDef != null) treeDef = hugeDef;
+                }
+
+                try {
+                    ParameterizedTreeGenerator generator = new ParameterizedTreeGenerator(treeDef);
+                    if (generator.generateTree(world, random, new BlockPos(x, y, z))) {
+                        stats.placed++;
+                    } else {
+                        stats.failed++;
+                    }
+                } catch (Exception e) {
+                    stats.failed++;
+                    LOGGER.warn("Tree gen failed at {},{},{} def={}: {}",
+                        x, y, z, treeDef.id(), e.getMessage());
+                }
+            }
+        }
+        return stats;
     }
 
     // =========================================================================
@@ -504,11 +621,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
     private static ZoneType resolveZoneThreadSafe(long worldSeed, int blockX, int blockZ,
             BiomeType archetype, ZoneStorage storage) {
         if (storage != null) {
-            int chunkX = blockX >> 4;
-            int chunkZ = blockZ >> 4;
-            ZoneType stored = storage.getZone(chunkX, chunkZ);
-            if (stored != null) return stored;
-            return storage.getOrAssignZone(worldSeed, chunkX, chunkZ, archetype);
+            return storage.resolveZoneReadOnly(worldSeed, blockX >> 4, blockZ >> 4, archetype);
         }
         return ZoneResolver.getZone(worldSeed, blockX, blockZ, archetype);
     }
@@ -889,7 +1002,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                 int cX = (chunkX + 8) >> 4;
                 int cZ = (chunkZ + 8) >> 4;
                 for (int[] dir : new int[][]{{1,0},{-1,0},{0,1},{0,-1}}) {
-                    ZoneType neighborZone = storage.getZone(cX + dir[0], cZ + dir[1]);
+                    ZoneStorage.ChunkSnapshot neighbor = storage.getAssignmentSnapshot(cX + dir[0], cZ + dir[1]);
+                    ZoneType neighborZone = neighbor != null ? neighbor.neighborZone(archetype) : null;
                     if (neighborZone != null && neighborZone.generatesFire()) {
                         hasBlendFire = true;
                         break;
@@ -913,7 +1027,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                 int pChunkZ = z >> 4;
                 boolean neighborHasFire = false;
                 for (int[] dir : new int[][]{{1,0},{-1,0},{0,1},{0,-1}}) {
-                    ZoneType nz = storage.getZone(pChunkX + dir[0], pChunkZ + dir[1]);
+                    ZoneStorage.ChunkSnapshot neighbor = storage.getAssignmentSnapshot(pChunkX + dir[0], pChunkZ + dir[1]);
+                    ZoneType nz = neighbor != null ? neighbor.neighborZone(archetype) : null;
                     if (nz != null && nz.generatesFire()) { neighborHasFire = true; break; }
                 }
                 if (!neighborHasFire) continue;

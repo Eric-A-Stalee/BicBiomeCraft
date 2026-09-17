@@ -36,11 +36,12 @@ public class SubBiomeSpawnHandler {
         net.minecraft.world.level.ServerLevelAccessor iworld=event.getLevel();
         if (!(iworld instanceof Level)) return;
         Level world=(Level)iworld;
-        int x=Mth.floor(event.getX()),z=Mth.floor(event.getZ());
-        ParameterizedBiome pb=lookupPB(world.getBiome(new BlockPos(x,64,z)));
+        int x=Mth.floor(event.getX()),y=Mth.floor(event.getY()),z=Mth.floor(event.getZ());
+        ParameterizedBiome pb=lookupPB(world.getBiome(new BlockPos(x,y,z)));
         if (pb==null) return;
         int cx=x>>4,cz=z>>4; ZoneStorage storage=ZoneStorage.get(world);
-        ZoneType zone=storage.getOrAssignZone(world,cx,cz,pb.getDefinition().type());
+        if (storage == null) return;
+        ZoneType zone=storage.resolveZoneReadOnly(ZoneStorage.getCachedWorldSeed(),cx,cz,pb.getDefinition().type());
         if (zone.suppressesHostileMobs()&&isHostileMob(event.getEntity())) { event.setSpawnCancelled(true); return; }
         if (isNetherMob(event.getEntity())) {
             if (!zone.spawnsNetherMobs()) { event.setSpawnCancelled(true); }
@@ -59,11 +60,12 @@ public class SubBiomeSpawnHandler {
     public void onEntityJoinLevel(EntityJoinLevelEvent event) {
         if (event.getLevel()==null||event.getLevel().isClientSide) return;
         if (!(event.getEntity() instanceof MushroomCow)) return;
-        int x=Mth.floor(event.getEntity().getX()),z=Mth.floor(event.getEntity().getZ());
-        ParameterizedBiome pb=lookupPB(event.getLevel().getBiome(new BlockPos(x,64,z)));
+        int x=Mth.floor(event.getEntity().getX()),y=Mth.floor(event.getEntity().getY()),z=Mth.floor(event.getEntity().getZ());
+        ParameterizedBiome pb=lookupPB(event.getLevel().getBiome(new BlockPos(x,y,z)));
         if (pb==null||!pb.isZoneVariationEnabled()) return;
         int cx=x>>4,cz=z>>4; ZoneStorage storage=ZoneStorage.get(event.getLevel());
-        ZoneType zone=storage.getOrAssignZone(event.getLevel(),cx,cz,pb.getDefinition().type());
+        if (storage == null) return;
+        ZoneType zone=storage.resolveZoneReadOnly(ZoneStorage.getCachedWorldSeed(),cx,cz,pb.getDefinition().type());
         if (!zone.spawnsMooshrooms()) event.setCanceled(true);
     }
 }

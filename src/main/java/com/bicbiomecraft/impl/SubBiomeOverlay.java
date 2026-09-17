@@ -36,7 +36,9 @@ public class SubBiomeOverlay {
         if (mc.player!=null && mc.level!=null) {
             Player player=mc.player; Level world=mc.level;
             int x=Mth.floor(player.getX()),y=Mth.floor(player.getY()),z=Mth.floor(player.getZ());
-            Holder<Biome> holder=world.getBiome(new BlockPos(x,64,z));
+            // The actual player-height biome is the relevant tall-world
+            // diagnostic, not the old fixed y=64 slice.
+            Holder<Biome> holder=world.getBiome(new BlockPos(x,y,z));
             ParameterizedBiome paramBiome=null;
             Optional<ResourceKey<Biome>> keyOpt=holder.unwrapKey();
             if (keyOpt.isPresent()) paramBiome=ParameterizedBiome.getByKey(keyOpt.get());
@@ -45,7 +47,10 @@ public class SubBiomeOverlay {
                 BiomeType archetype=paramBiome.getDefinition().type();
                 int cx=x>>4,cz=z>>4;
                 ZoneStorage storage=ZoneStorage.get(world);
-                ZoneType effectiveZone=storage.getOrAssignZone(world,cx,cz,archetype);
+                long worldSeed=ZoneStorage.getCachedWorldSeed();
+                ZoneType effectiveZone=storage != null
+                    ? storage.resolveZoneReadOnly(worldSeed,cx,cz,archetype)
+                    : com.bicbiomecraft.data.ZoneResolver.getZone(worldSeed,x,z,archetype);
                 String visualName;
                 if (effectiveZone==ZoneType.TUNG) { ColorScheme scheme=paramBiome.getDefinition().colorScheme(); visualName=(scheme!=null)?scheme.displayName():"Tung"; }
                 else visualName=effectiveZone.displayName();
@@ -57,7 +62,6 @@ public class SubBiomeOverlay {
                 if (effectiveZone.isHybrid()) overlay.append(" [MIXED]");
                 if (effectiveZone.spawnsMooshrooms()) overlay.append(" [MOOSHROOMS]");
                 event.getLeft().add(overlay.toString());
-                long worldSeed=ZoneStorage.getCachedWorldSeed();
                 float[] terrain=new float[2]; BicTerrainNoise.getTerrainValues(worldSeed,x,z,terrain);
                 event.getLeft().add(String.format("Terrain: h=%.2f v=%.2f",terrain[0],terrain[1]));
             }

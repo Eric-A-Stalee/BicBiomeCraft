@@ -1,0 +1,175 @@
+plugins {
+    id 'idea'
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neoforge_version
+
+    runs {
+        client {
+            client()
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            environment 'BBC_BIOMECENSUS', System.getenv().getOrDefault('BBC_BIOMECENSUS', '')
+            environment 'BBC_BIOMEDIAG', System.getenv().getOrDefault('BBC_BIOMEDIAG', '')
+            environment 'BBC_FORCEGEN', System.getenv().getOrDefault('BBC_FORCEGEN', '')
+            environment 'BBC_ZONETALLY', System.getenv().getOrDefault('BBC_ZONETALLY', '')
+        }
+
+        data {
+            data()
+            programArguments.addAll '--mod', project.mod_id, '--all',
+                '--output', file('src/generated/resources/').getAbsolutePath(),
+                '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+
+        configureEach {
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+repositories {
+    mavenLocal()
+    flatDir { dirs 'libs' }
+    maven {
+        name = "Jared's maven"
+        url = "https://maven.blamejared.com/"
+    }
+    maven {
+        name = "ModMaven"
+        url = "https://modmaven.dev"
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    implementation name: 'biomeinjectionfix-2.0.0'
+}
+
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version        : minecraft_version,
+            minecraft_version_range  : minecraft_version_range,
+            neoforge_version         : neoforge_version,
+            neoforge_version_range   : neoforge_version_range,
+            loader_version_range     : loader_version_range,
+            mod_id                   : mod_id,
+            mod_name                 : mod_name,
+            mod_license              : mod_license,
+            mod_version              : mod_version,
+            mod_authors              : mod_authors,
+            mod_description          : mod_description
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// ModDev adds game artifacts only to main by default. These regression mains
+// exercise NBT and packet codecs without booting a game/server.
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.runtimeClasspath
+
+// Dependency-free regression mains: no game/server launch and no JUnit download.
+def boundaryTestLauncher = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.of(21)
+}
+
+def zoneOwnershipTest = tasks.register('zoneOwnershipTest', JavaExec) {
+    group = 'verification'
+    description = 'Check mixed-archetype ownership, persistence, and sync contracts.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.bicbiomecraft.impl.ZoneOwnershipRegressionTest'
+    javaLauncher = boundaryTestLauncher
+    enableAssertions = true
+    maxHeapSize = '512m'
+}
+
+def zoneTreeBudgetTest = tasks.register('zoneTreeBudgetTest', JavaExec) {
+    group = 'verification'
+    description = 'Check bounded mixed-chunk tree budgets and uniform behavior.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.bicbiomecraft.impl.MixedTreeBudgetTest'
+    javaLauncher = boundaryTestLauncher
+    enableAssertions = true
+    maxHeapSize = '512m'
+}
+
+tasks.register('boundaryRegressionTest') {
+    group = 'verification'
+    description = 'Run boundary regression tests without launching Minecraft.'
+    dependsOn zoneOwnershipTest, zoneTreeBudgetTest
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('boundaryRegressionTest')
+}
+
+// Explicit CPU-only comparison, never part of routine build/check.
+def baselineZoneCost = tasks.register('baselineZoneCost', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('testClasses')
+    classpath = files('boundary-baseline/bicbiomecraft-8.0.0-1.21.1.jar') + sourceSets.test.runtimeClasspath
+    mainClass = 'com.bicbiomecraft.impl.ZoneStorageCostProbe'
+    javaLauncher = boundaryTestLauncher
+    minHeapSize = '256m'
+    maxHeapSize = '512m'
+}
+tasks.register('candidateZoneCost', JavaExec) {
+    group = 'verification'
+    dependsOn baselineZoneCost
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.bicbiomecraft.impl.ZoneStorageCostProbe'
+    javaLauncher = boundaryTestLauncher
+    minHeapSize = '256m'
+    maxHeapSize = '512m'
+}
