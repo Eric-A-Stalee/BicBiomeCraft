@@ -1,54 +1,55 @@
 # BicBiomeCraft
 
-A Minecraft biome expansion mod — rebuilt and modernized from tung362's original 1.4.2 mod.
+A reconstruction and modernization of the original BicBiomeCraft mod, preserving content provenance through incremental Minecraft/loader migrations.
 
-## Status
-- **Current version:** 8.0.0-1.7.10 (Forge 1.7.10-10.13.4.1614)
-- **Phase:** 4 complete — mod compiles, loads, and runs in MC 1.7.10
+## Current status
 
-## What This Mod Does
+**Primary target: NeoForge 1.21.1**, BBC 8.0.0 with BiomeInjectionFix 2.0.0. The June migration builds and runs with ReTerraForged, Distant Horizons, Iris/Sodium and the associated test stack. Earlier Forge/Fabric/NeoForge version branches remain available.
 
-BicBiomeCraft adds rich, varied biomes to Minecraft through an innovative sub-biome zone system. Instead of registering hundreds of biome IDs (the original mod's approach), the rebuild uses position-based noise to create seamless variation within a small number of registered biomes.
+The September 2026 boundary correction is **locally committed as `ef0504c`** on `mc/1.21.1-neoforge`, with the tested Strix workspace preserved. It has not been pushed, backported, or released. It fixes mixed-biome chunks inheriting the first column's zone and tree budget. Build/regression checks and desktop playtests passed; the user accepted the measured performance as sufficient on 2026-09-17. Additional performance scenarios are not open acceptance gates. The original pre-fix baseline is `cd982c9`; this checkout now contains the reviewed implementation and tests.
 
-### Features
-- **18 biome archetypes** (Tung Jungle, Tung Death, Tung Glacier, etc.) with terrain height variants
-- **6 zone types** (Tung, Nether, Glass, Purple, White, Yellow) that vary by world position within each biome
-- Zone-specific surface blocks (netherrack in Nether zones, glass in Glass zones)
-- Zone-specific mob spawns (nether mobs only in Nether zones)
-- Zone-specific fire generation and decoration
-- Position-noise-matched tree colors (trees match their surrounding grass color)
-- **8 material tiers** with full tool/armor sets (Harmura through Tung)
-- **12 staff weapons** across 5 weapon lines with tiered upgrades
-- **12 turret variants** (4 types x 3 tiers)
-- **6 mob types** including the Tung Boss (5000 HP)
-- Custom world type "BicBiomeCraft" for per-position terrain height variation
-- BiomeDictionary and OreDictionary integration
-- F3 debug overlay showing current sub-biome zone
+A separate Dynamic Height serializer issue discarded biome-only upper sections and produced saved Plains strips. Its local repair now passes the actual fresh-world/save/reload path with Dynamic Height retained: 6,465 completed chunks showed no original corruption signature, including 132 formerly partial chunks promoted after reload with identical biome data. Bounded repeated backend trials found no material generation slowdown, and the user accepted these checks as sufficient. Their documented measurement scope remains unchanged; no further performance gate is required. Both fixes are privately preserved, not submitted upstream.
 
-### Content Consolidation
-The original mod had ~300 copy-paste classes. This rebuild consolidates them into ~70 parameterized files with full provenance tracking — every definition traces back to its original class(es).
+- [Current state and operational handoff](docs/CURRENT_STATE.md)
+- [Accepted September validation](docs/VALIDATION_2026_09.md)
+- [Living design document](BicBiomeCraft_Rebuild_Design_Document.md), especially Part 14
+- [Content catalog and provenance](docs/CONTENT_CATALOG.md)
+- [Biome injection history and modern status](docs/BIOME_INJECTION_PLAN.md)
 
 ## Architecture
 
-Three-layer design:
-- **Data Layer** (19 files) — Pure Java definitions, zero Minecraft imports. Survives any version migration.
-- **API Layer** (8 files) — Generic factory/behavior interfaces bridging data to implementation.
-- **Implementation Layer** (~40 files) — Forge 1.7.10-specific code. This is what gets rewritten at version cliffs.
+- **36 biome registrations:** 19 base archetypes and 17 terrain variants.
+- **16 internal zone types:** cosmetic, exotic and hybrid variation inside those biomes, not hundreds of registered color biomes.
+- **Three layers:** pure data definitions, abstraction interfaces, and loader/version-specific implementation.
+- **Modern zone authority:** persisted assignments seeded by weighted Voronoi selection and bounded same-archetype consensus. The candidate stores each encountered archetype separately within a chunk. Local blend noise is not the authoritative zone selector.
+- **Biome injection/prevalence:** the standalone BiomeInjectionFix Mixin API integrates climate entries; BBC adds its variant/shadow/reservation behavior. Terrain density shaping is a separate path.
+- **Content fidelity:** extracted weights, definitions, density values, shapes and art are preserved unless a change is explicitly approved. The boundary candidate does not alter the data layer, textures or datapack content.
 
-## Building
+The canonical design document retains legacy 1.7.10 examples as history. Modern branches do not require the historical custom world-type selection or legacy OreDictionary APIs.
+
+## Development and testing
+
+Development lives on **Strix**, accessed from the desktop with `ssh strix`. The verified NeoForge workspace is:
 
 ```bash
-cd ~/BicBiomeCraft-dev
-./build-dev.sh build    # Compile and create JAR
-./build-dev.sh runClient  # Launch dev client
+ssh strix
+cd /home/eas/BicBiomeCraft-1.21.1-neoforge-dev
+./build-dev.sh boundaryRegressionTest
+./build-dev.sh build
 ```
 
-Requires JDK 8 (configured automatically by build-dev.sh).
+The wrapper launches Gradle with JDK 17 and uses the Java 21 toolchain. The reviewed build scaffold and tests are now tracked in this branch as well as the development workspace. A fresh checkout needs the separately supplied `libs/biomeinjectionfix-2.0.0.jar` with SHA256 `3142561216f8025fd74b9da25962848ee1df1c002ba427d751082301ecff9a4d`; compiled mod jars are not committed. The wrapper verifies that artifact rather than building through the older submodule/workspace link. The submodule pointer is intentionally unchanged. Optional `baselineZoneCost` requires the preserved baseline jar under `boundary-baseline/`; routine build/check does not require it.
+
+Desktop Prism instances are test-only. **BBC Boundary - Dynamic Height Fix** (`bbc-boundary-heightfix`) is the working test instance; original reference and comparison instances are preserved. Pulls require explicit selection: `pull-bicbiomecraft-test-builds --instance bbc-boundary-heightfix` previews changes; add `--apply` with Minecraft closed to verify/deploy BBC/BIF with rollback copies. Dynamic Height/configs/worlds/accounts are not updated by that command. Nothing automatically pushes back to Strix. Changing a jar does not repair already-generated terrain or reverse a save-format upgrade.
+
+See [CURRENT_STATE.md](docs/CURRENT_STATE.md) for instance names, evidence locations and pending verification. Game launches and substantial world-generation benchmarks require a machine-availability check and explicit authorization.
 
 ## Credits
-- **tung362 / tung115** — Original BicBiomeCraft creator (MC 1.4.2, 2012)
-- **PoisenFox** — 1.7.10 port and source contributor
-- **BicBiomeCraft Rebuild Team** — Architecture redesign and modernization
+
+- **tung362 / tung115**: original BicBiomeCraft creator.
+- **PoisenFox**: 1.7.10 port and source contributor.
+- **BicBiomeCraft Rebuild Team**: architecture consolidation and modernization.
 
 ## License
-Based on tung362's original mod (MIT license, redistribution permitted with credit).
+
+Based on tung362's original mod (MIT license, redistribution permitted with credit). This historical provenance statement does not establish licenses for bundled third-party mods or authorize publishing local candidate builds; check their own metadata before distribution.

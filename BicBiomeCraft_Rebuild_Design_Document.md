@@ -1,8 +1,12 @@
 # BicBiomeCraft Rebuild: Design Document
 
+> **Living document, updated 2026-09-17 (local save/reload validation).** Primary target: **NeoForge 1.21.1**. Read [Part 14: Current Architecture and Validation](#part-14-current-architecture-and-validation) for the current system and test results. Earlier version-specific implementations, examples, and dated checklists remain as historical design records, not claims about the modern runtime.
+>
+> **Source-state boundary:** the reviewed September implementation/tests/build scaffold are now locally committed as `ef0504c` on `mc/1.21.1-neoforge` (pre-fix baseline `cd982c9`). The tested Strix workspace is retained. Changes have **not been pushed or propagated to other versions**. Its verified jar starts `1d65375f7d88`. Dynamic Height's separate local.4 serializer repair now passes the tested desktop save/reload/promotion path (2026-09-17); the user accepted the available validation as sufficient on 2026-09-17, with no further performance gate.
+
 ## Project Vision
 
-Revive and modernize BicBiomeCraft, an ambitious Minecraft biome expansion mod from the 1.4/1.7 era, bringing it forward to current Forge versions through a systematic incremental migration strategy. Rather than a ground-up rewrite, we pursue a version-by-version update approach that builds understanding of Minecraft's evolution while creating reusable migration documentation.
+Revive and modernize BicBiomeCraft, an ambitious Minecraft biome expansion mod from the 1.4/1.7 era, bringing it forward through Forge, Fabric, and NeoForge versions with a systematic incremental migration strategy. Rather than a ground-up rewrite, we pursue a version-by-version update approach that builds understanding of Minecraft's evolution while creating reusable migration documentation.
 
 The rebuild prioritizes:
 - **Modular, maintainable architecture** over the original's copy-paste patterns
@@ -16,7 +20,7 @@ The rebuild prioritizes:
 
 ### Source Material
 
-The original BicBiomeCraft exists as compiled `.class` files in archived releases on GitHub (github.com/tung362/BicBiomeCraft). No source code is available — only bytecode that can be decompiled and analyzed. The most recent version (V7.0) targets Minecraft 1.4.2 or early 1.7.
+The original V7.0 BicBiomeCraft reference is compiled `.class` material from archived releases (github.com/tung362/BicBiomeCraft), supplemented by the older PoisenFox 1.7.10 source. Do not confuse reconstructed source with original V7.0 source or silently substitute modern values for extracted behavior. [CONTENT_CATALOG.md](docs/CONTENT_CATALOG.md) records content provenance; changes to original values require explicit approval.
 
 ### What We Found
 
@@ -119,7 +123,9 @@ Update the mod version by version, documenting what changes at each step. Start 
 | 1.13+ | Second cliff | The Flattening — numeric IDs removed, blockstates replace metadata |
 | 1.16.5 | Post-Flattening stable | Good target for "modern but stable" |
 | 1.18.2 | Third cliff | World generation completely rewritten, world height changes |
-| 1.20+ | Current target | Modern Minecraft with stable APIs |
+| 1.20.1 Forge / Fabric / NeoForge | Existing migrated branches/workspaces | Multi-noise biome injection and modern zone consensus |
+| 1.21.1 NeoForge | Primary target; migration completed June 18 | Mojang mappings, Java 21, networking/API port; full RTF + DH + Iris/Sodium stack exercised |
+| 1.21.2 | Not started; deliberately deferred June 19 | Broad renderer/model/item/recipe API changes without a then-needed stack benefit |
 
 **Key Insight: Design for the Cliffs**
 
@@ -133,7 +139,7 @@ The architecture we build in 1.7.10 should anticipate the three cliffs:
 
 ## Part 3: Architectural Decomposition
 
-> **Implementation note:** Code examples in this document use modern Java syntax (records, lambdas) for readability. The actual implementation targets Java 6 source level — no records, lambdas, `var`, `List.of()`, or underscores in numeric literals.
+> **Version scope:** the June 1.7.10 implementation targeted its legacy Java/API constraints; that does not describe modern branches. NeoForge 1.21.1 compiles with a Java 21 toolchain, with Gradle launched on JDK 17 in the verified Strix build. Older snippets and class names below are version-specific examples. Part 14 identifies the current ownership and generation paths.
 
 ### The Core Insight: Three Axes of Variation
 
@@ -141,11 +147,11 @@ The implemented architecture separates three independent axes of variation, each
 
 **Axis 1 — Behavioral (BiomeType):** How a biome works — terrain shape, tree density, mob spawning. A Jungle behaves differently from a Grassland. This requires different code and a registered biome ID.
 
-**Axis 2 — Zone (ZoneType via position noise):** Which sub-biome is active at a given position within a biome. The same registered biome ID produces entirely different surface blocks, mob spawns, fire generation, tree families, and grass color depending on the `ZoneType` resolved at each position. Zone boundaries are determined by a shared noise function at ~100-block scale.
+**Axis 2: Zone (ZoneType via persisted ownership):** Sub-biome behavior inside a registered biome. Modern branches use Voronoi seeding plus same-archetype neighbor consensus, not a shared global color-noise index. The September 1.21.1 candidate corrects ownership to `(chunk, archetype)` so different biomes sharing a chunk do not inherit the first column's zone. Surface, trees, runtime tint, and spawn consumers must request the appropriate archetype.
 
-**Axis 3 — Terrain (BicTerrainNoise via position noise):** Terrain height variation within a biome. The custom `BicWorldType` provides a `BicChunkProvider` that queries `BicTerrainNoise` per-position to blend between smooth flat terrain and dramatic hills, independent of biome ID.
+**Axis 3: Terrain (BicTerrainNoise):** Position-based terrain shaping, separate from zone identity. The historical 1.7.10 implementation uses `BicWorldType`/`BicChunkProvider`; modern 1.21.1 injects into the NoiseRouter's final density and has been tested with RTF.
 
-All three axes fire from position-based noise so they remain visually coherent: a "Nether zone" has netherrack surface, nether mobs, nether trees, reddish-orange grass color, and fire — because they all read from the same noise index.
+Visual and behavioral coherence comes from agreeing on the zone assignment. Biome-prevalence simplex noise, terrain noise, and local surface/hybrid blend noise have different roles; they are not one shared authoritative zone field.
 
 ### Sub-Biome Zone System (IMPLEMENTED)
 
@@ -175,7 +181,7 @@ public enum ZoneType {
 }
 ```
 
-`ZoneResolver` maps chromatic palette indices (0–9) from `ChromaticColorProvider` to these sixteen zone types. The same noise is read by:
+**Historical initial implementation:** chromatic palette indices from `ChromaticColorProvider` were mapped to zones and shared by the consumers below. This noise-selector design was later rejected (Part 12). Current `ZoneResolver` provides weighted Voronoi seed selection and local blend/hybrid helpers; persisted ownership is authoritative. The following legacy method names are retained for migration traceability:
 - `ParameterizedBiome.getBiomeGrassColor()` — grass color
 - `ParameterizedBiome.getBiomeFoliageColor()` — foliage color  
 - `ParameterizedBiome.decorate()` — tree family selection (trees match surrounding color)
@@ -183,9 +189,11 @@ public enum ZoneType {
 - Terrain decorator — fire placement (only in NETHER zones)
 - Surface builder — block type (netherrack in NETHER, glass in GLASS, etc.)
 
-This means the original mod's ~54 color × biome-type cross-product is replaced by 19 base biomes with full sub-biome variation falling out of position noise.
+The original color × biome-type cross-product is represented by 36 registrations (19 base + 17 terrain variants) and 16 internal zone types, rather than separately registered color biomes.
 
-### Custom World Type and Terrain (IMPLEMENTED)
+### Custom World Type and Terrain (historical 1.7.10 implementation)
+
+The next three paragraphs describe the legacy implementation and its then-future coremod goal. In NeoForge 1.21.1, biome injection is handled by BiomeInjectionFix and terrain injection by `TerrainNoiseInjector`; selecting a legacy `BicWorldType` is not the modern prerequisite.
 
 `BicWorldType` is registered as "BicBiomeCraft" world type in the world creation GUI. When selected, it provides `BicChunkProvider`, which uses `BicTerrainNoise` to vary terrain height per-position rather than using static biome `rootHeight`/`heightVariation` fields. This gives smooth height transitions — flat valleys blending into rolling hills to dramatic peaks — all within a single biome registration.
 
@@ -221,7 +229,9 @@ In the current implementation, each archetype registers:
 - `TerrainProfile.HILLS` (baseHeight 0.2, heightVariation 1.7) — weight 5 (less common)
 - `TerrainProfile.ISLAND` (baseHeight -0.8, heightVariation 0.3) — used by ISLAND archetype; generates below-sea-level terrain matching V7.0's `BiomeGenTungFIsland`
 
-### F3 Debug Overlay (IMPLEMENTED)
+### F3 Debug Overlay (version-specific implementations)
+
+The descriptions below record the legacy API and packet flow. The September 1.21.1 candidate uses read-only archetype-aware zone resolution, actual-position biome sampling rather than fixed Y=64, and protocol-2 revisioned sparse snapshots on a bounded server tick scan. Rendering and overlay reads never create ownership. See Part 14 for current sync behavior.
 
 `SubBiomeOverlay` hooks the `RenderGameOverlayEvent.Text` event to append sub-biome zone info to the F3 debug screen left column:
 
@@ -686,6 +696,8 @@ public record TreeDefinition(
 
 ## Part 6: Implementation Phases
 
+> **Historical roadmap and June phase records.** Dates, completion labels, source-level restrictions and example counts in this part apply to the original refactor and early migrations. Do not read the 1.8.9 phase below as the next current migration; NeoForge 1.21.1 is already the primary target. Current tested/pending status is in Part 14.
+
 ### Phase 0: Repository & Reference Setup
 
 > **STATUS: COMPLETE**
@@ -970,6 +982,8 @@ Continue the pattern:
 
 ## Part 7: File Structure
 
+> **Legacy reference layout.** Modern NeoForge implementation classes are under `com.bicbiomecraft.impl`, not the historical `impl/v1_7_10` example tree. Part 14 and the workspace handoff describe the current files; historical file counts are not a current inventory.
+
 ```
 bicbiomecraft/
 ├── src/main/java/com/bicbiomecraft/
@@ -1063,10 +1077,11 @@ bicbiomecraft/
 |----------|--------|-----------|
 | Migration strategy | Incremental version-by-version | Builds understanding, creates reusable documentation, allows validation at each step |
 | Biome architecture | BiomeType enum + ColorScheme | Separates behavioral variation (needs code) from cosmetic variation (just data) |
-| Color implementation | Position-derived noise | Eliminates need for separate biome registrations per color; creates smooth transitions |
+| Zone identity | Persisted ownership; Voronoi seeds + bounded consensus | Avoids separate color-biome registrations; candidate isolates archetypes within mixed chunks |
+| Local blending | Bounded surface/hybrid noise, not zone authority | Preserve region identity without a global noise replacement |
 | Item architecture | Parameterized by MaterialDefinition | One sword class handles all 8 materials; special effects driven by data |
 | Block architecture | Separate registrations per tree type | Blocks need distinct textures; can't parameterize at render time |
-| Tree generation | Parameterized generator + TreePalette | Same algorithm places different blocks based on position noise |
+| Tree generation | Parameterized generators + data definitions | Zone-aware families; candidate apportions mixed-chunk tree budgets by actual coverage |
 | Data layer | No Minecraft imports | Ensures definitions survive any Minecraft version; pure portability |
 | Factory interfaces | Generic return types | Allows version-specific types without changing interface |
 
@@ -1078,8 +1093,8 @@ bicbiomecraft/
 |------|--------|------------|
 | Decompiled code is unreadable | Can't extract original parameters | Use bytecode analysis for values; test empirically in original mod |
 | Behavior differences are subtle | Refactored mod doesn't feel the same | Extensive side-by-side testing; document differences explicitly |
-| Some versions have poor Forge support | Migration gets stuck | Identify these early; may need to skip problematic versions |
-| 1.18 world gen is too different | Color noise approach doesn't work | Design backup approach using biome modifiers |
+| Version boundary or loader incompatibility | Migration stalls | Stop at the working boundary, document and resolve the issue; do not silently skip versions |
+| Modern biome placement changes | Registered biomes do not generate | Verify actual source injection via BIF; biome modifiers alone do not add placement entries |
 | Project scope creep | Never reaches modern versions | Define MVP for each version; resist adding features until migration complete |
 | Biome ID exhaustion in 1.7.10 | Can't register all content | The color collapse specifically addresses this; should be fine with ~20 biomes |
 
@@ -1114,6 +1129,8 @@ bicbiomecraft/
 ---
 
 ## Part 11: Coremod Integration Philosophy
+
+> **Historical proposal, followed by modern status below.** The GenLayer/ASM design here belongs to the legacy migration. Modern 1.21.1 uses the standalone BiomeInjectionFix Mixin API plus BBC's prevalence wrapper, not the proposed GenLayer interception or the old JavaScript coremod. [BIOME_INJECTION_PLAN.md](docs/BIOME_INJECTION_PLAN.md) retains the earlier implementation history.
 
 ### The Problem with Additive Biome Registration
 
@@ -1159,13 +1176,15 @@ The coremod approach is most valuable for 1.7.10-1.12.2. For 1.18+, the data-pac
 
 ### Current Status
 
-The current implementation uses weight-based additive registration (balanced at ~33% ours / 67% vanilla). This works for development and testing. The coremod interception approach is planned for a future iteration, potentially bundled with the terrain height injection.
+**Modern 1.21.1 status:** BiomeInjectionFix appends registered mod climate entries through a Mixin into `OverworldBiomeBuilder.addBiomes` and applies generic prevalence/family selection to `MultiNoiseBiomeSource` results. BBC supplies 36 entries and retains its own variant/shadow/reservation wrapper. The old `BiomeManager.addBiome()` list was not a working placement path on the affected modern Forge versions. Temperature/humidity/continentalness are data-driven; erosion/weirdness refactoring remains open. BBC's `TerrainNoiseInjector` changes final density separately. Runtime data/resource packs serve definitions; they are not the zone storage system.
+
+June 18 simplex experiments affected biome prevalence and family allocation, not authoritative zone assignment. Do not use prevalence filtering as a blanket repair for missing section palettes: preserve already-generated biomes, or initialize genuinely missing biome data through the correct effective resolver/sampler. Dynamic Height's current fix may interact with that pipeline, but no BiomeInjectionFix dependency or source change has been selected or verified.
 
 ---
 
 ## Part 12: Zone System Architecture Evolution
 
-The zone system went through four distinct approaches before reaching its current form. Each attempt identified a real problem with the previous one, leading to a progressively more correct architecture.
+The first four approaches below record the June 3–4 legacy design. They are followed by modern neighbor consensus and the September mixed-archetype correction. The principle of coherent biome regions remains, but neither bounded flood-fill nor modern local consensus proves global generation-order-independent ownership for every connected region.
 
 ### Attempt 1 — Per-Position Noise (REJECTED)
 
@@ -1185,7 +1204,7 @@ Replaced noise with Voronoi cell assignment. With ~2000-block cells, each (x, z)
 
 **Why rejected:** Any coordinate-function approach assigns zone by location, not by region membership. No matter the method, a biome region large enough or positioned wrong relative to zone boundaries will straddle them.
 
-### Attempt 4 — Flood-Fill + WorldSavedData (FINAL, ARCHITECTURALLY CORRECT)
+### Attempt 4: Flood-Fill + WorldSavedData (legacy region-ownership implementation)
 
 Zone is determined once per biome region, not per coordinate:
 
@@ -1195,13 +1214,13 @@ Zone is determined once per biome region, not per coordinate:
 4. **Skip chunks that already have an assignment** (critical — see race condition fix below)
 5. Store the chunk→zone mapping in `ZoneStorage` (`WorldSavedData`) for persistence across sessions
 
-This guarantees: every chunk in a contiguous biome region has the same zone, always, regardless of region shape or position. The Voronoi seed still provides spatial variety (adjacent regions tend to differ), but the flood-fill makes the zone a property of the region rather than a function of coordinates.
+The design aimed to keep connected same-biome chunks coherent, with Voronoi choosing the initial identity. The implementation used bounded traversal and required race/ordering fixes; the former claim of unconditional whole-region coherence was too strong. It is not the current 1.21.1 algorithm.
 
-**Key insight:** The zone is a PROPERTY of the biome region, not a function of (x, z) coordinates. Coordinate-based approaches (noise, Voronoi) approximate this but cannot guarantee it. Flood-fill makes it explicit and correct by construction. `ZoneStorage` (a `WorldSavedData` subclass) ensures the assignment is deterministic and persistent across sessions.
+**Design goal:** the zone should behave as a property of the biome region rather than an unrelated coordinate field. Legacy flood-fill represented that goal explicitly and `ZoneStorage` persisted the result. Persistence stabilizes saved decisions across sessions; it does not prove independence from generation order, traversal limits or first-writer races.
 
 ### Race Condition Fixes (Implemented)
 
-Two bugs were found and fixed in the flood-fill implementation:
+Three bugs were found and fixed in the legacy flood-fill implementation:
 
 **Bug 1 — Late seed storage:** The Voronoi seed zone was being stored in `ZoneStorage` *after* the flood-fill loop started. Chunks processed in the first iteration of the fill read stale/empty storage and computed wrong zones by falling back to per-position logic. Fix: write the seed zone to `ZoneStorage` *before* calling the flood-fill method.
 
@@ -1209,7 +1228,7 @@ Two bugs were found and fixed in the flood-fill implementation:
 
 **Bug 3 — Seed chunk blocks BFS propagation (2026-06-04):** `getOrAssignZone()` stored the seed chunk via `putIfAbsent()` *before* calling `floodFillZone()`. When the BFS dequeued the seed chunk, the `containsKey(current)` guard returned true and hit `continue`, skipping the neighbor-enqueuing code entirely. The BFS queue emptied after one iteration — flood-fill was a complete no-op. Zone coherence was accidentally upheld by Voronoi cells (~2000 blocks) being large enough that biome regions usually fell within a single cell. Fix: the BFS now recognizes `startKey` as a special case, skipping the containsKey guard for it while still applying it to all other chunks (which may belong to different flood-fill regions).
 
-All three fixes together ensure that a flood-fill started from any seed converges to a single consistent zone for the entire connected region.
+These fixes made the legacy flood-fill operate as intended within its traversal limits. They do not establish a modern cross-thread or unlimited-region guarantee.
 
 ### Zone Blend Compatibility Families (Implemented)
 
@@ -1231,9 +1250,23 @@ Vanilla biome weights were reduced 40% to achieve an approximate 50/50 split bet
 
 **Weight table rebalancing for 16 zone types (2026-06-04):** All weight tables rebalanced with TUNG at ~50% for Tung-dominant archetypes (was 81-85%). 4 new zone types (BLUE, GREEN, ORANGE, RED) added to all relevant tables. MEGA_JUNGLE TUNG dropped to 12% (designed for full diversity). ALL_TREES uses nearly even distribution across all 16 zone types.
 
-### F3 Debug Overlay Reads ZoneStorage via Server Sync (Implemented)
+### F3 Debug Overlay Reads ZoneStorage via Server Sync (historical packet flow)
+
+The paragraph below describes the legacy implementation. The 1.21.1 candidate uses read-only queries and bounded revisioned snapshots, described in Part 14.
 
 `SubBiomeOverlay` (the F3 debug overlay) reads `ZoneStorage.getOrAssignZone()` directly. Zone assignments are pushed from the server to the client via a one-way packet system (`ZoneSyncMessage`, `ZoneSyncHandler`, `ZoneSyncEventHandler`) triggered on `ChunkWatchEvent.Watch`. The F3 display shows the server's authoritative decision, not an inference from rendered blocks. `SubBiomeOverlay` itself contains no block-scanning logic.
+
+### Attempt 5: Pull consensus for multithreaded worldgen (modern committed baseline)
+
+From the modern worldgen ports, generation workers assign only their current chunk instead of flood-filling neighboring chunks. Existing assignments are reused; a nearby same-archetype assignment is adopted or a fresh weighted Voronoi seed is chosen. Persistence flushing, archetype-bounded consensus, scalable NBT lists, exotic seed-through, and a grass buffer were added during June testing. The active 1.20.1/1.21.1 baseline radius is six chunks after earlier 16→4→6 tuning.
+
+One `(zone, archetype)` per chunk was still insufficient: a first column from a minority biome could label the entire mixed chunk, affecting surface and tree budgets. Reducing the radius could not fix this representation error. Unknown legacy archetypes also required care to avoid wildcard bridges.
+
+### Attempt 6: Sparse per-archetype chunk ownership (September 1.21.1 candidate)
+
+New chunks retain separate entries for each encountered `(chunk, BiomeType)`. A savanna border strip can keep its GREEN zone without forcing neighboring mega-jungle columns in the same chunk to use it. Old saved entries retain explicit legacy behavior; no automatic terrain repaint occurs. New generation uses bounded consensus and unchanged weights. Runtime readers do not assign zones. Mixed tree budgets use actual coverage; uniform budgets/root RNG retain their original path. See Part 14 for sync, tests, and remaining limits.
+
+The old task #51 proposal to replace chunk consensus with global simplex was not implemented. The June 3 coordinate-noise selector was genuinely tried and rejected; June 18 simplex work belongs to biome prevalence. This patch repairs ownership rather than reviving that global selector.
 
 ### Summary Table
 
@@ -1242,7 +1275,9 @@ Vanilla biome weights were reduced 40% to achieve an approximate 50/50 split bet
 | Per-position noise (scale 0.01) | Chaotic patchwork | No | Yes (seed-based) | Rejected — no identity |
 | Large-scale noise (scale 0.0003) | Smooth gradient | No (gradients bisect) | Yes | Rejected — gradients inherently split |
 | Voronoi cells (~2000 block) | Discrete cell edges | ~90-95% | Yes | Rejected — still coordinate-based |
-| Flood-fill + ZoneStorage | Per-region, explicit | 100% | Yes | Correct — zone is a region property |
+| Flood-fill + ZoneStorage | Bounded connected traversal | Intended coherence within traversal | Yes | Legacy; push writes unsuitable for modern parallel worldgen |
+| Chunk-only pull consensus | Chunk assignment + local neighbors | Approximate; minority-column bug | Yes | Committed modern baseline |
+| Sparse `(chunk, archetype)` consensus | Per-biome column consumption of owned zones | Fixes mixed-archetype ownership; not global order independence | Yes, versioned | Tested 1.21.1 workspace candidate, not propagated |
 
 ### Zone System Refinements (Implemented — 2026-06-04)
 
@@ -1256,7 +1291,7 @@ Several improvements were made after the initial flood-fill implementation reach
 
 **Tree improvements.** Trees can plant on any zone surface block (netherrack, soul_sand, mycelium, glass, bookshelf, quartz, ice, packed_ice) and can grow through transparent surfaces (glass, bookshelf, ice, packed_ice) via an `isReplaceable` override. TUNG zones derive their tree color family from `definition.treeGeneratorId` via a `getDefinitionTreeFamily()` helper — Forest(WHITE) gets white trees, Wasteland(YELLOW) gets yellow trees, Death(DEAD) gets nether trees. Geometric archetypes (GEOMETRIC_PILLAR, GEOMETRIC_TRIANGLE) return TUNG_PILLAR and TUNG_TRIANGLE shapes from `getArchetypeBaseTree()`.
 
-**Flood-fill performance confirmed.** A profiling investigation added timing to `floodFillZone()` and confirmed it runs under 0.5ms in practice and always executes on the Server thread. No budget-limiting or async offloading is needed. `ZoneStorage` uses `ConcurrentHashMap` for thread safety.
+**Historical flood-fill measurement.** The June legacy profiling record reported sub-0.5ms calls on its tested server-thread path. This result must not be generalized to modern parallel worldgen, arbitrary region sizes, or the September candidate. `ConcurrentHashMap` alone does not make cross-chunk generation access safe.
 
 **Bug fixes.** `BicTerrainNoise` had a `>> 16` shift bug causing terrain noise to be near-zero everywhere (fixed). `BicChunkProvider` had a bare instance initializer `{}` block calling `TerrainGen.getModdedMapGen()`, which caused `NoClassDefFoundError` at classload time (moved into constructor). Death biome surface was not applying zone-disabled definitions' `surfaceBlockA/B` values (fixed via `Block.getBlockFromName()`). GLASS, GEOMETRIC_PILLAR, and GEOMETRIC_TRIANGLE zones were excluded from `shouldEnableZoneVariation()` (exclusions removed). TUNG zones used a hardcoded `0x99FFFF` fallback instead of `definition.colorScheme().baseColor()` (fixed).
 
@@ -1266,7 +1301,7 @@ Several improvements were made after the initial flood-fill implementation reach
 
 The `forZone()` lookup is the designated extension point: adding a new `BiomeDefinition` with the right `(BiomeType, ColorScheme)` pair is all that's needed to give a zone its own decoration profile. No code changes required.
 
-**Current coverage:**
+**Historical June 4 coverage audit:** this six-color-family table is not a current inventory of all 16 zones. Keep it as extraction history; verify current coverage against the data definitions and CONTENT_CATALOG before authoring changes.
 
 | Archetype | Zone Coverage | Notes |
 |-----------|--------------|-------|
@@ -1301,7 +1336,7 @@ Note: HILLS and SWAMP have ColorSchemes that don't correspond to any ZoneType's 
 
 ## Part 13: Deferred Work Items (as of 2026-06-04)
 
-These items were identified during the Phase 4 code review and intentionally deferred. They are real gaps, not forgotten — each has a reason for waiting.
+These items were identified during the June 4 Phase 4 review. They are retained as a dated backlog, not re-audited completion claims for every later branch. The September boundary patch did not change content definitions, textures, or datapacks. Current priorities and verification gates are in Part 14.
 
 ### Projectile System (14 types)
 
@@ -1352,6 +1387,114 @@ V7.0 included a Penium Portal that transported players to a custom dimension. Th
 **Why deferred:** No materials are configured for nether spawning. The code is harmless dead code.
 
 **When to do it:** If/when the Penium Portal dimension or nether ore spawning is implemented.
+
+---
+
+## Part 14: Current Architecture and Validation
+
+### Target and source-of-truth boundaries
+
+**NeoForge 1.21.1 remains the primary target.** The June 18 migration completed the Java 21/Mojang-mapping/API/networking port; June 19 brought together RTF, DH, Iris/Sodium and shaders. Stopping at 1.21.1 was deliberate: 1.21.2 imposed another large renderer/model/item/recipe migration without a required stack benefit. It was not a failed 1.21.2 port.
+
+Keep three states distinct:
+
+| State | Location / identity | Meaning |
+|---|---|---|
+| Historical BBC baseline | `cd982c9` | Prior single-zone-per-chunk design; preserved for comparison |
+| Accepted boundary implementation | `mc/1.21.1-neoforge`, local commit `ef0504c`; matching Strix dev workspace | Implementation/tests/build scaffold committed; no push/backport/release |
+| Accepted Dynamic Height repair | Strix `~/DynamicHeight-biome-fix-dev/`, local commit `f2132f8e` | Local.4 reproducible build, regression and save/reload/promotion verified; validation accepted; no push/submission |
+
+Candidate BBC jar SHA-256: `1d65375f7d88de648cde5688587ee4f7928ccd684cc257271685b553eb75468c`.
+Original BBC jar SHA-256: `c7ec9ae9277524bdde099d8359a49b614a70024586b932b79a7a89d38c7ac2ea`.
+Pinned BIF 2.0.0 jar SHA-256: `3142561216f8025fd74b9da25962848ee1df1c002ba427d751082301ecff9a4d`.
+
+These are local verification identities, not released versions. Detailed implementation notes and commands are in the Strix workspace `AGENT_SUMMARY.md`; `boundary-baseline/` preserves original source/jars, and `boundary-validation/` holds logs and comparison results. See [CURRENT_STATE.md](docs/CURRENT_STATE.md) for operational paths and test-instance selection.
+
+### Ownership, consumers, and persistence
+
+New assignments use sparse immutable per-chunk snapshots containing actual `BiomeType -> ZoneType` entries and a revision. The assignment path checks exact archetype hits and race winners, adopts an eligible same-archetype neighbor, or uses the existing Voronoi/exotic seed logic. Radius six and original weights remain unchanged. No recursive world/chunk loading or push flood-fill was introduced.
+
+The critical distinction is **assignment versus lookup**:
+- Surface/decor generation assigns once per encountered archetype and caches it for the invocation.
+- Tint, foliage, F3 and runtime spawn readers use read-only resolution. A miss may use deterministic fallback, but cannot seed a new persisted assignment.
+- Neighbor eligibility is separate from legacy consumption. A known matching legacy archetype may preserve continuity; unknown or foreign legacy entries cannot bridge new assignments.
+
+Historical formats load as explicit legacy whole-chunk records, preserving existing appearance/ownership. New sparse records save in a versioned layout. Old blocks and trees are not regenerated. Rolling back a jar does not reverse a world-format upgrade; use separate worlds/backups.
+
+### Boundary behavior and performance limits
+
+The per-column surface traversal already existed. It now caches ownership by encountered archetype and reads at most four neighboring chunk snapshots per invocation. Tree preparation performs one bounded 16×16 classification, groups valid roots by definition and zone, and apportions original density by actual group coverage. Homogeneous chunks retain the original density/jitter and two-draw x/z RNG sequence. Placement height is re-read so earlier trees cannot leave stale root heights.
+
+Non-tree decoration still uses a dominant-group chunk policy. This is not a complete per-column ecological simulation. Same-archetype chunk edges, generation-order effects of consensus, and canopy spill remain separate questions. The user prioritizes generation performance over exhaustive spatial accuracy; no global biome recomputation, per-tree whole-chunk scan, or unbounded per-position cache is acceptable.
+
+Protocol **2** carries sparse chunk snapshots and revisions, not column tables. Late second-archetype additions are sent; unchanged revisions are skipped. Server work stays within a 21×21 player window, 32 packets/tick and a conservative byte budget. Client invalidation targets changed populated loaded sections and respects actual dimension height. Briefly stale neighboring blended tint is known and accepted; do not introduce broad redraws solely to eliminate it.
+
+### Verification of the boundary candidate
+
+Completed:
+- Clean build and both dependency-free regression mains passed. Ownership suite: **103 checks**, including reverse-order/multi-thread assignment, immutable cache reads, old/new persistence and codec/sync behavior.
+- Tree-budget fixtures: 11/245 and 14/242 coverage, all coverages 0..256, and uniform RNG parity.
+- Package inspection: no test harnesses shipped; data-layer classes, assets and datapack entries are byte-identical to baseline.
+- Desktop candidate entered a fresh same-seed world and saved multiple archetypes in a single chunk. At the first photographed seam, chunks `(-484,-264)` and `(-482,-264)` retain both SAVANNA/GREEN and MEGA_JUNGLE/NETHER.
+- Generation logs at those chunks show jungle-appropriate tree attempts (90 and 87) instead of the former savanna budgets (1 and 0); uniform neighbor remains 97. This is intended workload restoration, not by itself a speed result.
+- User screenshots/feedback indicate more natural borders. This is local playtest evidence, not a guarantee that every boundary defect is gone.
+
+Storage-only CPU probe, baseline first, five-trial medians:
+
+| Operation | Baseline | Candidate |
+|---|---:|---:|
+| Cached assignment lookup | 28.5 ns | 30.2 ns |
+| Isolated assignment | 1.226 microseconds | 1.247 microseconds |
+| Allocations around cached loop | 79.1 B/op | 79.1 B/op |
+| Allocations around isolated assignment | 4971 B/op | 5019 B/op |
+
+These probes do **not** measure full chunk generation, renderer/network costs, or memory under the complete stack. Full performance sign-off, replay/reload coverage, and systematic visual comparison remain pending. Compare matched inputs and separate restored tree workload from algorithm overhead; investigate repeatable throughput regressions rather than accepting them for extra accuracy.
+
+### Separate defect: Dynamic Height biome-section loss
+
+A rectangular Plains strip is not the zone ownership defect. Read-only server Anvil inspection found completed chunks whose lowest sections `-4,-3` retained correct biomes but all higher stored sections defaulted to Plains. The pattern occurred in **94 pre-patch** and **142 candidate** completed chunks; these counts have different exploration coverage and are not a regression rate. One edge spans 59 chunks and crosses region files, so it is not a 512-block region-file boundary. Raw server palettes rule out a merely stale map/tint explanation.
+
+Installed Dynamic Height: `0.3.5+neoforge-1.21.1`, SHA-256 `21dab944f7e36735a1479e74f823d95c7cbbb7746912d873c58105ed0e756fbe`. The concrete loss path is now isolated in `ChunkSerializerMixin.dynamicheight$desiredMaxLightSectionExclusive`: the save loop's vertical extent was bounded by `getHighestFilledSectionIndex()`. A BIOMES-stage chunk can have valid biome palettes but only air blocks, giving index -1 and a save bound of `minSection + 2`. Upper biome-only sections are then omitted, matching the two-section saved signature.
+
+The agent exercised the actual private helper from the original and transformed jars against a 67-section all-air `ChunkAccess` fixture at BIOMES status. Original returns exclusive -2; the candidate returns 64, retaining sections -4..62 plus the upper light boundary. The strengthened test installs test-registered Taiga holder entries in upper air-only palettes and centrally passes under `-Xverify:all`, including pre-BIOMES parity, BIOMES/NOISE/FULL ranges, no section/block mutation, and legitimate Plains retention. It is **not** a complete NBT save/load round trip or applied-Mixin game test. Main independently verified that the jar changes only `ChunkSerializerMixin.class` and identifying metadata. The original `GenerationBounds` class and Mixin configuration are unchanged.
+
+The candidate retains the existing allocated section range for BIOMES-and-later saves. It adds no block sections and does not rerun biome selection; save size/time remain to be measured. The earlier generator-depth-32 theory and its accessor-only compile-proof test were rejected as insufficient and are not part of this candidate. Do not use the old sidecar jar. The final hash-guarded runner `build-and-test-biomefix.sh` now passes centrally and produces byte-identical repeat transforms. The authoritative replacement candidate is `biomefix-local.4`, SHA256 `98706dd23a385d9df5d4a95717caf66c93ecc458f2acffcabad5d09b27913998`; filename and metadata agree. See CURRENT_STATE and the Dynamic Height workspace summary for the exact path. With explicit authorization it was installed only into a new isolated desktop instance for the verified test below; original installed jars/worlds remain unchanged.
+
+A fresh single-variable comparison omitted **only Dynamic Height**, retaining BBC candidate, seed `503584864489552398`, RTF datapack, Java/heap, other mods and Distant Horizons FEATURES mode. It entered, saved and shut down normally. **4,248 completed chunks all retained 67 biome sections (-4..62); zero matched the specific biome-loss signature.** Three formerly affected coordinates regained taiga/snow. This strongly implicates Dynamic Height or its stack interaction, not an independently proven universal cause.
+
+Both the dimension and noise settings specify `min_y=-64`, `height=1072`: valid blocks are Y=-64..1007. The datapack supports that height without Dynamic Height. Sparse allocation may still offer important memory/performance benefits; the no-mod run is a diagnostic control, **not the chosen final solution**.
+
+**User decision:** retain Dynamic Height and fix the defect. One agent is authorized to obtain matching source from [AndyOfcourse/Dynamic-Height-Mod](https://github.com/AndyOfcourse/Dynamic-Height-Mod), implement and build/test a local Strix fix, and return a candidate without altering installed jars/worlds. Source metadata/license discrepancies require care before any distribution; no publication is authorized. A successful patch or benchmark must not be recorded until the agent's result is verified.
+
+**BiomeInjectionFix boundary:** if biomes were already calculated, preserve them instead of selecting replacements. If new sections truly need initialization, use the correct effective biome resolver/sampler so RTF/BIF/BBC integration participates naturally. Do not hide absent data by assigning arbitrary BBC biomes or copying a biome from below. No BIF source change or new hard dependency has been decided.
+
+### Repaired Dynamic Height: actual save/reload validation
+
+On 2026-09-17 local logs, authorized desktop instance `bbc-boundary-heightfix` loaded the repaired local.4 jar with the same BBC candidate, seed, 1072-height RTF preset and DH FEATURES settings. First save: **5,319 FULL and 338 BIOMES-stage chunks**, all retaining 67 sections, no old corruption signature. After exiting and reopening the same world: **6,465 FULL and 387 BIOMES-stage chunks**, all 67 sections, still zero corruption signatures.
+
+All **5,319 previously completed chunks retained identical full biome-palette hashes**. Of the previously saved BIOMES-stage chunks, **132 became FULL after reload, and all 132 retained identical full biome-palette hashes**. This is actual partial-save/reload/promotion evidence in the applied modded stack, not just the helper test. All four old strip locations remained taiga. Both sessions ended with normal all-dimensions saves; game stopped after the second session. Evidence is in `/home/eas/DynamicHeight-biome-fix-dev/validation/save-reload-20260917/`.
+
+The patch preserves allocation/window code and avoids recomputation, but serializes biome-only sections that were incorrectly omitted before. Save-size/time and whole-stack memory/performance therefore still require measurement. Reload logged one 2.885-second tick delay. This verifies the observed failure path for the tested world, not every seed, height, or mod combination. Existing damaged worlds were not repaired.
+
+### Bounded backend performance, 2026-09-17
+
+After three small pilots, nine dedicated desktop trials compared original BBC/original Dynamic Height, corrected BBC/original Dynamic Height, and both fixes. Three measured runs each, rotated order, same Java21/G1/heap, seed, exported RTF datapack, prevalence config, and two9×9 target areas. All runs reached the same biome/area centers and saved identical status counts (211 FULL plus the same generation-neighbor stages). Tests were loopback-only, sequential and bounded. No interactive renderer, client mods or DH LOD work was included, so this is not a total FPS/full-stack claim.
+
+Median generation: **23.309s baseline,22.953s BBC-only fix,23.017s both fixes**, with overlapping trial ranges. No material slowdown observed in this workload. Dynamic Height preservation adds approximately **1.28% region-file size /4.41% compressed live chunk payload** against corrected BBC alone. Shutdown-to-save completion (including drain) is15.203s versus15.237s, not an isolated serializer CPU measurement. Corrected BBC does about7.5% more tree attempts as intended; it is not merely comparing equal output trees. RSS peaks vary2.6–6.2GiB and do not prove memory parity. Long-session GC, interactive DH/rendering concurrency, broader terrain and per-chunk tail latency were not isolated by these measurements. These are limits of the evidence, not open acceptance gates: the user explicitly accepted the result as sufficient.
+
+Detailed evidence: BBC workspace `boundary-validation/performance-20260917/`. All test servers exited normally. Each inherited the same nonfatal fresh-template DragonFight default warning; no crash/timeout. Original user worlds remain unchanged.
+
+The repaired-height Prism instance `bbc-boundary-heightfix` is now the working local test target; comparison/reference instances are retained. Pulling BBC/BIF requires explicit target selection and defaults to dry-run, with hash verification/rollback on `--apply`; Dynamic Height/worlds/configs are excluded. Both BBC and Dynamic Height patches are preserved in separate small `local-patch/` bundles with hashes and rebuild instructions. BBC implementation/tests/build scaffold are locally committed as `ef0504c`; no push, release, upstream submission or version backport.
+
+### Acceptance and next work
+
+**User acceptance (2026-09-17):** current validation is good enough. Performance is accepted, not an indefinitely open gate. Preserve the measurements and their scope without claiming unperformed tests or scheduling more benchmarks by default.
+
+1. Dynamic Height helper/save-reload validation and bounded dedicated-server performance pass their stated scopes and are accepted. Keep its artifact separate from BBC's boundary patch.
+2. Require explicit approval and machine-availability checks for any further launch/deployment; the completed test does not authorize replacing other instances or repairing original worlds.
+3. Do not reopen performance testing absent a new issue/request. Existing affected worlds require a separate repair decision; no automatic deletion, reseeding or repainting.
+4. Preserve accepted changes as reviewed local commits when explicitly authorized; keep upstream publication and version backports separate. No backport or release completion is implied by this documentation update.
+5. Retain the earlier non-blocking backlog: RTF preset/peak tuning, prevalence config tuning, erosion/weirdness data refactor and audited content gaps. No version migration beyond 1.21.1 is currently planned.
 
 ---
 
@@ -1458,6 +1601,6 @@ b6b1cfd Sub-biome variation system, custom terrain, dictionaries, name fixes
 
 Note: All listed commits are on the master branch. The "(latest)" entry above represents the third review session (per-biome grass colors, bilinear chromatic noise, TUNG weight reduction) and will receive a hash once committed.
 
-*Document Version: 1.5 (updated 2026-06-04)*
+*Document Version: 1.7 (updated 2026-09-17; Dynamic Height serializer fix and actual save/reload/promotion validation recorded)*
 *Created: Design conversation with Claude*
 *For use with: Claude Code implementation*

@@ -1,6 +1,18 @@
 # Biome Injection Plan: Fixing Forge's Broken addBiome()
 
-## Status: IMPLEMENTED (2026-06-08, mc/1.18.2)
+## Modern status (2026-09-16)
+
+This file preserves the **historical 1.18.2 JavaScript-coremod implementation**. Modern NeoForge 1.21.1 uses the standalone **BiomeInjectionFix 2.0.0 Mixin API**, not `biome_injection_transformer.js`:
+
+- BIF hooks `OverworldBiomeBuilder.addBiomes` and modded climate-entry/prevalence selection.
+- BBC supplies 36 registered biomes and its variant/shadow/reservation wrapper. June simplex/family work affects biome allocation, not zone identity inside a biome.
+- `BiomeSourceInjector.java` remains a historical reference, not an active alternate injector.
+- The tested ETcodehome ReTerraForged 0.0.6003R2 NeoForge 1.21.1 stack does generate BBC biomes. The blanket older TerraForged compatibility predictions below must not be applied to every fork/version.
+- A biome-section storage defect in Dynamic Height is being investigated separately. BIF is not a substitute for preserving existing biome palettes. A correct initialization path should use the effective resolver/sampler rather than arbitrarily replace a default Plains value.
+
+See [the living design document, Part 14](../BicBiomeCraft_Rebuild_Design_Document.md#part-14-current-architecture-and-validation) and [CURRENT_STATE.md](CURRENT_STATE.md) for current candidate status, testing and integration boundaries.
+
+## Historical status: IMPLEMENTED (2026-06-08, mc/1.18.2)
 
 The coremod approach described in this document is in production on the `mc/1.18.2` branch.
 
