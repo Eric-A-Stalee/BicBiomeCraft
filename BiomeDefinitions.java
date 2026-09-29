@@ -199,7 +199,10 @@ public final class BiomeDefinitions {
         TUNG_CREATURES,
         NO_SPAWNS,
         ColorScheme.NETHER,
-        -1
+        -1,
+        null,
+        BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.WASTELAND, BiomeTrait.DEAD,
+            BiomeTrait.SPARSE_VEGETATION)
     );
 
     // --- TUNG_SAVANNA ---

@@ -159,4 +159,56 @@ public enum BiomeType {
     public float continentalnessMin() { return continentalnessMin; }
     public float continentalnessMax() { return continentalnessMax; }
     public Set<StructureAffinity> structureAffinities() { return structureAffinities; }
+
+    /** Ecology defaults, not climate-placement ranges or permission for every structure. */
+    public BiomeClassification classification() {
+        switch (this) {
+            case GRASSLAND:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.PLAINS);
+            case FOREST:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.FOREST);
+            case JUNGLE:
+            case MEGA_JUNGLE:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.JUNGLE,
+                    BiomeTrait.WET, BiomeTrait.DENSE_VEGETATION);
+            case SWAMP:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.SWAMP, BiomeTrait.WET);
+            case HILLS:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.HILL, BiomeTrait.WET);
+            case MOUNTAIN:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.MOUNTAIN,
+                    BiomeTrait.FOREST, BiomeTrait.WET);
+            case DESERT_MOUNTAIN:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.DESERT,
+                    BiomeTrait.MOUNTAIN, BiomeTrait.DRY, BiomeTrait.SPARSE_VEGETATION);
+            case GEOMETRIC_PILLAR:
+            case GEOMETRIC_TRIANGLE:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.EXOTIC);
+            case DEATH:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.DEAD,
+                    BiomeTrait.WASTELAND, BiomeTrait.DRY, BiomeTrait.SPARSE_VEGETATION);
+            case ISLAND:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.FOREST, BiomeTrait.WET);
+            case MEADOW:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.PLAINS, BiomeTrait.WET);
+            case SAVANNA:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.SAVANNA,
+                    BiomeTrait.DRY, BiomeTrait.SPARSE_VEGETATION);
+            case WASTELAND:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.WASTELAND,
+                    BiomeTrait.DEAD, BiomeTrait.DRY, BiomeTrait.SPARSE_VEGETATION);
+            case GLACIER:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.ICY, BiomeTrait.SNOWY);
+            case RAINFOREST:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.JUNGLE, BiomeTrait.WET);
+            case ALL_TREES:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.FOREST,
+                    BiomeTrait.WET, BiomeTrait.DENSE_VEGETATION);
+            case WINTER:
+                return BiomeClassification.of(BiomeTrait.OVERWORLD, BiomeTrait.FOREST,
+                    BiomeTrait.SNOWY, BiomeTrait.WET);
+            default:
+                throw new IllegalStateException("Unclassified biome archetype: " + this);
+        }
+    }
 }
