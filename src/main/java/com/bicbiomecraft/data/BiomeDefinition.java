@@ -33,6 +33,7 @@ public final class BiomeDefinition {
     private final ColorScheme colorScheme;
     private final int grassColor;
     private final TreeTypeWeight[] treeTypeWeights;
+    private final BiomeClassification classificationOverride;
 
     public BiomeDefinition(
             String id,
@@ -104,6 +105,25 @@ public final class BiomeDefinition {
             ColorScheme colorScheme,
             int grassColor,
             TreeTypeWeight[] treeTypeWeights) {
+        this(id, displayName, consolidatedFrom, type, skyColor, temperature, rainfall,
+             enableSnow, disableRain, treesPerChunk, flowersPerChunk, grassPerChunk,
+             deadBushPerChunk, mushroomsPerChunk, reedsPerChunk, clayPerChunk,
+             waterLilyPerChunk, cactiPerChunk, bigMushroomsPerChunk, hasVines,
+             surfaceBlockA, surfaceBlockB, treeGeneratorId, terrainProfileIds,
+             monsterSpawns, creatureSpawns, waterCreatureSpawns, colorScheme,
+             grassColor, treeTypeWeights, null);
+    }
+
+    public BiomeDefinition(
+            String id, String displayName, String[] consolidatedFrom, BiomeType type,
+            int skyColor, float temperature, float rainfall, boolean enableSnow, boolean disableRain,
+            int treesPerChunk, int flowersPerChunk, int grassPerChunk, int deadBushPerChunk,
+            int mushroomsPerChunk, int reedsPerChunk, int clayPerChunk, int waterLilyPerChunk,
+            int cactiPerChunk, int bigMushroomsPerChunk, boolean hasVines,
+            String surfaceBlockA, String surfaceBlockB, String treeGeneratorId, String[] terrainProfileIds,
+            List<SpawnEntry> monsterSpawns, List<SpawnEntry> creatureSpawns,
+            List<SpawnEntry> waterCreatureSpawns, ColorScheme colorScheme, int grassColor,
+            TreeTypeWeight[] treeTypeWeights, BiomeClassification classificationOverride) {
         this.id = id;
         this.displayName = displayName;
         this.consolidatedFrom = consolidatedFrom;
@@ -134,6 +154,7 @@ public final class BiomeDefinition {
         this.colorScheme = colorScheme;
         this.grassColor = grassColor;
         this.treeTypeWeights = treeTypeWeights;
+        this.classificationOverride = classificationOverride;
     }
 
     public String id() { return id; }
@@ -176,6 +197,16 @@ public final class BiomeDefinition {
      * Returns null to use the archetype's default weights.
      */
     public TreeTypeWeight[] treeTypeWeights() { return treeTypeWeights; }
+
+    /** Explicit definition ecology overrides the archetype; actual temperature remains authoritative. */
+    public BiomeClassification classification() {
+        BiomeClassification base = classificationOverride == null ? type.classification() : classificationOverride;
+        return base.atTemperature(temperature);
+    }
+
+    public BiomeClassification classification(TerrainProfile profile) {
+        return classification().forTerrain(profile);
+    }
 
     public static final class SpawnEntry {
         private final String entityId;
