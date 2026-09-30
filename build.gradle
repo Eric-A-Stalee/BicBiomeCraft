@@ -50,7 +50,11 @@ neoForge {
     }
 }
 
-sourceSets.main.resources { srcDir 'src/generated/resources' }
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+    // Historical Forge template is not NeoForge metadata and retains unexpanded placeholders.
+    exclude 'META-INF/mods.toml'
+}
 
 repositories {
     mavenLocal()
@@ -163,8 +167,22 @@ tasks.register('surfaceFreezingTest', JavaExec) {
     doFirst { workingDir.mkdirs() }
 }
 
+tasks.register('biomeClassificationTest', JavaExec) {
+    group = 'verification'
+    description = 'Check biome metadata, generated tags and actual NeoForge tag merging.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.bicbiomecraft.impl.BiomeClassificationTest'
+    javaLauncher = boundaryTestLauncher
+    enableAssertions = true
+    maxHeapSize = '512m'
+    if (project.hasProperty('classificationBaselineJar')) {
+        args project.property('classificationBaselineJar')
+    }
+}
+
 tasks.named('check') {
-    dependsOn tasks.named('boundaryRegressionTest'), tasks.named('surfaceFreezingTest')
+    dependsOn tasks.named('boundaryRegressionTest'), tasks.named('surfaceFreezingTest'), tasks.named('biomeClassificationTest')
 }
 
 // Explicit CPU-only comparison, never part of routine build/check.

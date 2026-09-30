@@ -1,8 +1,6 @@
 package com.bicbiomecraft.impl;
 
 import com.bicbiomecraft.data.BiomeDefinition;
-import com.bicbiomecraft.data.BiomeDefinitions;
-import com.bicbiomecraft.data.BiomeType;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -53,7 +51,6 @@ public final class BiomeJsonGenerator {
     private static final String BIOME_DIR = "data/bicbiomecraft/worldgen/biome";
     /** Tag gating the zone-feature biome modifiers — derives from the same definitions. */
     private static final String ZONE_TAG_PATH = "data/bicbiomecraft/tags/worldgen/biome/has_zone_features.json";
-    private static final String MOD_ID = "bicbiomecraft";
 
     private BiomeJsonGenerator() {}
 
@@ -68,19 +65,9 @@ public final class BiomeJsonGenerator {
         Map<String, String> entries = new LinkedHashMap<>();
         List<String> zoneTagValues = new ArrayList<>();
 
-        for (BiomeDefinition def : BiomeDefinitions.REGISTERED_ARCHETYPES) {
-            BiomeType type = def.type();
-            String baseName = def.id().replace("bicbiome:", "");
-
-            String baseRegName = baseName + "_" + type.baseProfile().id();
-            entries.put(BIOME_DIR + "/" + baseRegName + ".json", biomeJson(def));
-            zoneTagValues.add(MOD_ID + ":" + baseRegName);
-
-            if (type.hillsProfile() != null && hasHillsProfile(def)) {
-                String hillsRegName = baseName + "_" + type.hillsProfile().id();
-                entries.put(BIOME_DIR + "/" + hillsRegName + ".json", biomeJson(def));
-                zoneTagValues.add(MOD_ID + ":" + hillsRegName);
-            }
+        for (RegisteredBiomeVariants.Variant variant : RegisteredBiomeVariants.all()) {
+            entries.put(BIOME_DIR + "/" + variant.path() + ".json", biomeJson(variant.definition()));
+            zoneTagValues.add(variant.id());
         }
 
         entries.put(ZONE_TAG_PATH, tagJson(zoneTagValues));
@@ -226,15 +213,6 @@ public final class BiomeJsonGenerator {
     private static String floatStr(float f) {
         if (f == Math.floor(f) && !Float.isInfinite(f)) return String.format(java.util.Locale.ROOT, "%.1f", f);
         return Float.toString(f);
-    }
-
-    private static boolean hasHillsProfile(BiomeDefinition def) {
-        String[] profiles = def.terrainProfileIds();
-        if (profiles == null) return false;
-        for (String p : profiles) {
-            if ("hills".equals(p)) return true;
-        }
-        return false;
     }
 
     public static void main(String[] args) throws IOException {

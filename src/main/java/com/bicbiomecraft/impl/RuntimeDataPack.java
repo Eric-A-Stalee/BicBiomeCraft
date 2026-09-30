@@ -15,6 +15,7 @@ import net.minecraft.server.packs.repository.PackCompatibility;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.world.flag.FeatureFlagSet;
+import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 
 import java.io.ByteArrayInputStream;
@@ -109,25 +110,32 @@ public final class RuntimeDataPack implements PackResources {
      * content counts at mod construction. Generation is pure string building (cheap).
      */
     public static void logStartup() {
-        Map<String, String> entries = BiomeJsonGenerator.generateEntries();
-        LOGGER.info("[BicBiomeCraft] Runtime data pack finder registered: '{}' will serve {} biome JSONs + has_zone_features tag generated from BiomeDefinitions ({} entries total; regenerated per world create/load)",
+        Map<String, String> entries = generateServerEntries();
+        LOGGER.info("[BicBiomeCraft] Runtime data pack finder registered: '{}' will serve {} biome JSONs + generated biome tags from BiomeDefinitions ({} entries total; regenerated per world create/load)",
             PACK_ID, BiomeJsonGenerator.countBiomeEntries(entries), entries.size());
         LOGGER.info("[BicBiomeCraft] Runtime resource pack finder registered: '{}' will serve {} tinted grass blockstate/item-model JSONs generated from ZoneType (regenerated per client resource reload)",
             CLIENT_PACK_ID, ClientResourceJsonGenerator.generateEntries().size());
     }
 
+    private static Map<String, String> generateServerEntries() {
+        Map<String, String> entries = new LinkedHashMap<>(BiomeJsonGenerator.generateEntries());
+        entries.putAll(StructureTagGenerator.generateEntries());
+        entries.putAll(BiomeClassificationTagGenerator.generateEntries(ModList.get()::isLoaded));
+        return entries;
+    }
+
     /**
-     * Builds the always-enabled SERVER_DATA pack (biome JSONs + zone tag).
+     * Builds the always-enabled SERVER_DATA pack (biomes, identity and suitability tags).
      * Called from the AddPackFindersEvent handler in BicBiomeCraft.
      */
     public static Pack makePack() {
-        Map<String, String> entries = BiomeJsonGenerator.generateEntries();
+        Map<String, String> entries = generateServerEntries();
         RuntimeDataPack resources = new RuntimeDataPack(
             PackType.SERVER_DATA, PACK_ID, entries,
             "BicBiomeCraft biomes generated at runtime from BiomeDefinitions");
         Pack pack = makePack(resources, "BicBiomeCraft Runtime Biomes",
             "BicBiomeCraft biomes generated at runtime from BiomeDefinitions");
-        LOGGER.info("[BicBiomeCraft] Runtime data pack '{}' registered: {} biome JSONs + has_zone_features tag generated from BiomeDefinitions (data pack_format {})",
+        LOGGER.info("[BicBiomeCraft] Runtime data pack '{}' registered: {} biome JSONs + generated biome tags from BiomeDefinitions (data pack_format {})",
             PACK_ID, BiomeJsonGenerator.countBiomeEntries(entries), resources.packFormat);
         return pack;
     }

@@ -1,5 +1,13 @@
 # Current State
 
+## Shared biome classification integrated, September 2026
+
+Pure-data metadata is committed as `2471d27` on `data-layer`, integrated into NeoForge 1.21.1 through subtree merge `f64e65b`. The version subtree matches the shared branch exactly. The separate implementation commit adds runtime general tags, preserved vanilla structure exclusions, optional adapters and regression tests. The committed build remains on BIF 2.1.0. See [classification design and validation](BIOME_COMPATIBILITY_2026_09.md).
+
+Fresh checks pass: 1,910 classification checks, 103 ownership checks, mixed-tree suite and 36 surface-freezing integration cases. Actual registry tests, optional-mod absence and seven natural structure starts through FULL generation/save/reload pass within the documented scope. User approved the existing canonical Tung Forest temperature correction to 0.5 rather than the older installed 0.0; this can change its low-altitude snow and derived sky colour. Private operational evidence/deployment details remain outside the public update.
+
+Earlier context remains active: family-noise offsets were playtested but not accepted as a convincing visual improvement, and are not included here. Gradual family preference remains an unresolved separate proposal, preserving surprising colours and exotic identities without simultaneous surface/decor/scale/weight changes. Dynamic Height upstream reporting, provenance-backed content work, climate refactors and deferred version migration remain separate TODOs. Previously accepted performance sign-off stays closed. Other-version subtree propagation is not automatic.
+
 Updated 2026-09-17 (local date; repaired Dynamic Height save/reload verified). This is the operational companion to [the living design document](../BicBiomeCraft_Rebuild_Design_Document.md#part-14-current-architecture-and-validation), not a release announcement.
 
 ## Source publication scope, 2026-09-17
