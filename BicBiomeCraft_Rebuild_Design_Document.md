@@ -366,6 +366,8 @@ public enum ColorScheme {
 }
 ```
 
+> **Historical plan.** This snippet lists the six wood-type colors (which have real log/leaf textures) and left the grass-tint colors (Blue, Green, Orange, Red) to CHROMATIC. The first data commit already shipped all 12 schemes, and the next day the grass-tint colors became their own zones with tinted-oak trees. CHROMATIC now colors only the rainbow `ALL_TREES` biome, which since October 2026 rolls a single TUNG zone so the palette is not duplicated by fixed-color zones. See `ColorScheme.java` and Part 12.
+
 For dynamic schemes, the color provider uses a noise function:
 
 ```java
@@ -790,7 +792,7 @@ public record TreeDefinition(
 > - `SubBiomeOverlay` — F3 debug overlay; reads `ZoneStorage` directly (server-synced via `ZoneSyncMessage`)
 > - `ZoneSyncMessage` / `ZoneSyncHandler` / `ZoneSyncEventHandler` — one-way server→client zone packet system
 > - `SubBiomeSpawnHandler` — filters mob spawns by zone; tiered nether spawns (ghasts in pure NETHER only, pigmen+magma cubes in NETHER_HYBRID, none elsewhere); peaceful zones suppress all hostiles
-> - `BiomeDefinitions.forZone(BiomeType, ZoneType)` — zone-specific decoration rates (data layer lookup)
+> - `BiomeDefinitions.forZone(BiomeType, ZoneType)` — zone-specific decoration rates (data layer lookup; explicit `ZONE_VARIANTS` table since October 2026)
 > - `ModDictionaries` — BiomeDictionary and OreDictionary registration
 > - `ModBiomes` — 19 base + 17 hills variants = 36 registered biome IDs; BiomeDictionary tagging
 > - `BicScatteredFeature` — jungle temples, witch huts in our biomes; villages in open biomes via `MapGenVillage.villageSpawnBiomes` injection
@@ -1297,9 +1299,9 @@ Several improvements were made after the initial flood-fill implementation reach
 
 ### Zone-Specific Decoration Rate Coverage (Extension Point)
 
-`BiomeDefinitions.forZone(BiomeType, ZoneType)` looks up a zone-specific definition by matching `(BiomeType, ColorScheme)`. When a match exists, zone-specific vegetation rates override the archetype's base rates during `decorate()`. When no match exists (`forZone()` returns null), the archetype's base rates apply uniformly to all zones.
+`BiomeDefinitions.forZone(BiomeType, ZoneType, seed, x, z)` returns the zone-specific definition listed for that slot in the explicit `ZONE_VARIANTS` table. When one exists, its vegetation rates override the archetype's base rates during decoration. When none exists (`forZone()` returns null), the archetype's base rates apply.
 
-The `forZone()` lookup is the designated extension point: adding a new `BiomeDefinition` with the right `(BiomeType, ColorScheme)` pair is all that's needed to give a zone its own decoration profile. No code changes required.
+**October 2026:** slots were originally found by matching `(BiomeType, ColorScheme)`, first match wins. Colors were remapped to dodge collisions, and SSNOW_BIG_JUNGLE, GREEN_JUNGLE, PURPLE_JUNGLE and YELLOW_JUNGLE could never be reached. Slots are now listed explicitly, with unchanged primaries. Those four join their mega-jungle slots as alternates, and one candidate is picked per Voronoi zone cell (`ZoneResolver.regionVariant`). The two-argument `forZone()` still returns the primary for branches that have not adopted the pick. To give a zone its own decoration profile, add the definition and list it in `ZONE_VARIANTS`; a definition's ColorScheme no longer decides its slot.
 
 **Historical June 4 coverage audit:** this six-color-family table is not a current inventory of all 16 zones. Keep it as extraction history; verify current coverage against the data definitions and CONTENT_CATALOG before authoring changes.
 
@@ -1326,7 +1328,7 @@ The `forZone()` lookup is the designated extension point: adding a new `BiomeDef
 
 **Effect of missing coverage:** In a JUNGLE biome with a NETHER zone, the surface is netherrack and trees are nether-colored, but vegetation density (80 trees, 20 grass, 70 reeds) matches the lush Tung Jungle — because no `(JUNGLE, NETHER)` definition exists to provide sparse rates. Contrast with MEGA_JUNGLE, where the Nether variant has grass=1, reeds=0.
 
-**Extension plan:** Future definitions can be added to `BiomeDefinitions` for any `(BiomeType, ColorScheme)` gap above. Priority targets are archetypes where the visual mismatch is most noticeable — e.g., JUNGLE/NETHER (lush reeds on netherrack) and FOREST/NETHER (flowers on netherrack). These definitions need only specify vegetation rates; surface blocks and tree colors are already handled by the zone system.
+**Extension plan:** Future definitions can be added to `BiomeDefinitions` and listed in `ZONE_VARIANTS` for any gap above. Priority targets are archetypes where the visual mismatch is most noticeable — e.g., JUNGLE/NETHER (lush reeds on netherrack) and FOREST/NETHER (flowers on netherrack). These definitions need only specify vegetation rates; surface blocks and tree colors are already handled by the zone system.
 
 Note: HILLS and SWAMP have ColorSchemes that don't correspond to any ZoneType's `colorScheme()` field, so their base definitions are never matched by `forZone()`. This is correct — their base rates are set directly in the constructor, and `forZone()` is purely additive for zone-specific overrides.
 

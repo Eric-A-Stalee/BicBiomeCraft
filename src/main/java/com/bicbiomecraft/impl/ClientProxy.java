@@ -193,7 +193,7 @@ public class ClientProxy {
 
     private static int zoneGrassColor(BiomeDefinition def, ZoneType zone, int bx, int bz) {
         if (def.colorScheme() == ColorScheme.CHROMATIC && zone == ZoneType.TUNG) {
-            return new ChromaticColorProvider(0.007).getGrassColor(0L, bx, bz);
+            return new ChromaticColorProvider(0.007).getGrassColor(ChromaticColorProvider.DISPLAY_SEED, bx, bz);
         }
         return ParameterizedBiome.getColorForZone(zone, def);
     }
@@ -337,7 +337,7 @@ public class ClientProxy {
                 BiomeDefinition def = pb.getDefinition();
                 ZoneType zone = resolveClientZone(world, pos.getX(), pos.getZ(), def);
                 if (def.colorScheme() == ColorScheme.CHROMATIC && zone == ZoneType.TUNG) {
-                    return new ChromaticColorProvider(0.007).getFoliageColor(0L, pos.getX(), pos.getZ());
+                    return new ChromaticColorProvider(0.007).getFoliageColor(ChromaticColorProvider.DISPLAY_SEED, pos.getX(), pos.getZ());
                 }
                 int baseColor = ParameterizedBiome.getColorForZone(zone, def);
                 baseColor = ParameterizedBiome.scaleColor(baseColor, 0.90);

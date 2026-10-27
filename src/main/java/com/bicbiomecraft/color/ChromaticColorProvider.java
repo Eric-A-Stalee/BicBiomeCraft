@@ -13,6 +13,13 @@ import com.bicbiomecraft.api.IColorProvider;
  */
 public class ChromaticColorProvider implements IColorProvider {
 
+    /**
+     * Seed for the CHROMATIC biome's visible palette. Clients on a dedicated server
+     * never learn the world seed, so the pattern is seed-independent; server-side
+     * consumers (tree colors) must use this too, or they disagree with the grass.
+     */
+    public static final long DISPLAY_SEED = 0L;
+
     private static final int[] PALETTE = {
         0x4488FF,  // Sky Blue
         0x00FF00,  // Green

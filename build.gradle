@@ -193,9 +193,20 @@ tasks.register('dataPackFormatTest', JavaExec) {
     args file('src/main/resources/data').absolutePath
 }
 
+tasks.register('zoneVariantTableTest', JavaExec) {
+    group = 'verification'
+    description = 'Check explicit zone decoration slots, region alternates and archetype zone overrides.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.bicbiomecraft.impl.ZoneVariantTableTest'
+    javaLauncher = boundaryTestLauncher
+    enableAssertions = true
+    maxHeapSize = '512m'
+}
+
 tasks.named('check') {
     dependsOn tasks.named('boundaryRegressionTest'), tasks.named('surfaceFreezingTest'), tasks.named('biomeClassificationTest'),
-        tasks.named('dataPackFormatTest')
+        tasks.named('dataPackFormatTest'), tasks.named('zoneVariantTableTest')
 }
 
 // Explicit CPU-only comparison, never part of routine build/check.

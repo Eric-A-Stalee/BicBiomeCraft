@@ -1,5 +1,15 @@
 # Current State
 
+## Explicit zone decoration slots and chromatic rainbow biome, October 2026
+
+Data-layer commit `ca78384` on `data-layer`, integrated through a subtree pull. The user approved all three changes and asked that the previously unreachable definitions be included, not dropped.
+
+- **Explicit zone slots.** `BiomeDefinitions.ZONE_VARIANTS` lists every (archetype, zone) decoration slot, replacing the first-match `(BiomeType, ColorScheme)` key. Primaries are unchanged. SSNOW_BIG_JUNGLE, GREEN_JUNGLE, PURPLE_JUNGLE and YELLOW_JUNGLE were never reachable before; they now share their mega-jungle color slots as alternates, picked once per Voronoi zone cell. The two-argument `forZone()` keeps primary-only behavior for other version branches.
+- **Death's behavior flag.** `BiomeType.fixedZone()` (DEATH → NETHER) replaces the NETHER/DEAD ColorScheme checks for zone-variation opt-out and nether ores.
+- **Rainbow biome.** `ALL_TREES` now rolls only the TUNG zone, so the CHROMATIC palette colors the whole biome instead of competing with fixed-color zones; its former exotic zones are gone too. Chromatic tree colors now use the same fixed palette seed as the client grass tint (`ChromaticColorProvider.DISPLAY_SEED`). Previously trees used the world seed, so they did not match the grass under them except in seed-0 worlds.
+
+Existing saves keep stored zone assignments, and consensus can extend them into adjacent new chunks, so already-explored rainbow-biome areas may keep old color zones nearby. Equivalence: getZone() is unchanged for every other archetype (389,664 sampled rolls), and primary lookups are unchanged for all 304 (archetype, zone) pairs. `zoneVariantTableTest` (part of `check`) re-derives the old color-keyed lookup independently. Not yet seen in game.
+
 ## Datapack JSON migrated to 1.21.1 formats, October 2026
 
 The shipped datapack still used pre-1.21 folder names, which 1.21.1 ignores without warning: `recipes/`, `loot_tables/`, `tags/blocks/` and `tags/items/` are now `recipe/`, `loot_table/`, `tags/block/` and `tags/item/`. Block loot table IDs keep their `blocks/` subfolder, and `tags/worldgen/biome/` and `neoforge/biome_modifier/` were already correct. All 126 recipe results now use the 1.20.5+ item stack shape (`{"id": ...}`; cooking results were bare strings). The 39 silk-touch `match_tool` conditions now use `predicates` → `minecraft:enchantments`; the old top-level `enchantments` key is ignored in 1.21, so those conditions would have matched any tool. These formats were checked against vanilla 1.21.1 data. `dataPackFormatTest` (part of `check`) passes on this tree and on vanilla 1.21.1 data, and fails on the previous tree. It has not yet been confirmed in game (crafting, smelting, block drops, leaf shears/silk touch, tool-gated mining).

@@ -118,7 +118,7 @@ public class ParameterizedBiome {
         return ZoneResolver.getZone(worldSeed, blockX, blockZ, archetype);
     }
     private static boolean shouldEnableZoneVariation(BiomeDefinition def) {
-        ColorScheme scheme=def.colorScheme(); return scheme!=ColorScheme.NETHER&&scheme!=ColorScheme.DEAD;
+        return def.type().fixedZone()==null;
     }
     private static final String[] CHROMATIC_TREE_FAMILIES = {"blue","green","red","yellow","orange","purple","green","tung","purple","orange"};
 

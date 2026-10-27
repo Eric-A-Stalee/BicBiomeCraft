@@ -108,9 +108,8 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         }
 
         // --- Ore generation ---
-        boolean isNetherZone = !zoneVariationEnabled
-            ? definition.colorScheme() == ColorScheme.NETHER || definition.colorScheme() == ColorScheme.DEAD
-            : primary.zone == ZoneType.NETHER || primary.zone == ZoneType.NETHER_HYBRID;
+        ZoneType oreZone = zoneVariationEnabled ? primary.zone : archetype.fixedZone();
+        boolean isNetherZone = oreZone == ZoneType.NETHER || oreZone == ZoneType.NETHER_HYBRID;
         ModWorldGen.generateOres(world, random, chunkX, chunkZ, isNetherZone);
 
         TreePlacementStats treeStats = generateTrees(world, random, chunkX, chunkZ, worldSeed, treePlan);
@@ -242,7 +241,9 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
                         ? plan.zoneFor(definition.type()) : ZoneType.TUNG;
                     BiomeDefinition budgetDefinition = definition;
                     if (pb.isZoneVariationEnabled()) {
-                        BiomeDefinition zoneDefinition = BiomeDefinitions.forZone(definition.type(), zone);
+                        // Chunk-center pick keeps one alternate per chunk and per zone region.
+                        BiomeDefinition zoneDefinition = BiomeDefinitions.forZone(
+                            definition.type(), zone, plan.worldSeed, chunkX + 8, chunkZ + 8);
                         if (zoneDefinition != null) budgetDefinition = zoneDefinition;
                     }
                     int group = plan.groupFor(definition, budgetDefinition, pb.isZoneVariationEnabled(), zone);
@@ -466,7 +467,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             if (defFamily != null && !"tung".equals(defFamily)) {
                 colorSource = getOakTypeForFamily(defFamily, rolledType);
             } else if (definition.colorScheme() == ColorScheme.CHROMATIC) {
-                String chromaticFamily = getChromaticTreeFamily(worldSeed, x, z);
+                String chromaticFamily = getChromaticTreeFamily(x, z);
                 if (chromaticFamily != null && !"tung".equals(chromaticFamily)) {
                     colorSource = getOakTypeForFamily(chromaticFamily, rolledType);
                 } else {
@@ -488,7 +489,7 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
             return combineShapeAndColor(getArchetypeBaseTree(definition), getTreeDefForFamily(defFamily));
         }
         if (definition.colorScheme() == ColorScheme.CHROMATIC) {
-            String chromaticFamily = getChromaticTreeFamily(worldSeed, x, z);
+            String chromaticFamily = getChromaticTreeFamily(x, z);
             if (chromaticFamily != null && !"tung".equals(chromaticFamily)) {
                 return combineShapeAndColor(getArchetypeBaseTree(definition), getTreeDefForFamily(chromaticFamily));
             }
@@ -558,8 +559,9 @@ public class ZoneDecorationFeature extends Feature<NoneFeatureConfiguration> {
         "green", "tung", "purple", "orange",
     };
 
-    private static String getChromaticTreeFamily(long worldSeed, int x, int z) {
-        int index = CHROMATIC_PROVIDER.getPaletteIndex(worldSeed, x, z);
+    /** Same seed as the client grass tint, so tree colors match the visible palette. */
+    private static String getChromaticTreeFamily(int x, int z) {
+        int index = CHROMATIC_PROVIDER.getPaletteIndex(ChromaticColorProvider.DISPLAY_SEED, x, z);
         if (index >= 0 && index < CHROMATIC_TREE_FAMILIES.length) {
             return CHROMATIC_TREE_FAMILIES[index];
         }
