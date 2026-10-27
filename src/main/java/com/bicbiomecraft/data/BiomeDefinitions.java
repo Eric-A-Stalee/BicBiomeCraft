@@ -2,7 +2,7 @@ package com.bicbiomecraft.data;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -167,9 +167,10 @@ public final class BiomeDefinitions {
     // --- TUNG_SLAND ---
     // Consolidated from: BiomeGenTungSland (IDs 47 × 7 tiers)
     // Barren red-sky wasteland — virtually no vegetation.
-    // ColorScheme: NETHER (not TUNG) — avoids key collision with TUNG_BASE on the
-    // (GRASSLAND, TUNG) forZone() slot. Thematic fit: nether-corrupted grasslands
-    // should be barren, and this definition's red sky + no vegetation delivers that.
+    // ColorScheme: NETHER (not TUNG) — chosen when zone slots were keyed by color, to
+    // avoid colliding with TUNG_BASE. Slots are now explicit (ZONE_VARIANTS); this one
+    // stays (GRASSLAND, NETHER): nether-corrupted grasslands should be barren, and
+    // this definition's red sky + no vegetation delivers that.
     public static final BiomeDefinition TUNG_SLAND = new BiomeDefinition(
         "bicbiome:tung_sland",
         "Tung Sland",
@@ -391,10 +392,10 @@ public final class BiomeDefinitions {
     // --- TUNG_FHILLS ---
     // Consolidated from: BiomeGenTungFHills (IDs 39 × 7 tiers)
     // Forested hills with magenta sky.
-    // ColorScheme: TUNG (not PURPLE) — avoids key collision with TUNG_BTFOREST on
-    // the (FOREST, PURPLE) forZone() slot. FOREST:TUNG was unoccupied (the
-    // representative TUNG_SFOREST uses WHITE), so this becomes the TUNG zone
-    // variant for forests — moderate trees (7), grassier ground (5).
+    // ColorScheme: TUNG (not PURPLE) — chosen when zone slots were keyed by color, to
+    // avoid colliding with TUNG_BTFOREST. Slots are now explicit (ZONE_VARIANTS);
+    // FOREST:TUNG was unoccupied (the representative TUNG_SFOREST uses WHITE), so
+    // this is the TUNG zone variant for forests — moderate trees (7), grassier ground (5).
     public static final BiomeDefinition TUNG_FHILLS = new BiomeDefinition(
         "bicbiome:tung_fhills",
         "Tung Forested Hills",
@@ -914,9 +915,10 @@ public final class BiomeDefinitions {
     // Consolidated from: BiomeGenSBigJungle (IDs 146 × 2 tiers)
     // Vanilla-style big jungle with standard huge trees. Cyan-blue sky.
     // V7.0: nextInt(1)==0 -> huge jungle, fallback -> huge jungle = 100% huge trees.
-    // ColorScheme: GREEN (not TUNG) — avoids key collision with TUNG_MEGA_JUNGLE
-    // on the (MEGA_JUNGLE, TUNG) forZone() slot. GREEN fits the vanilla-style
-    // jungle feel, and its skyColor (0x24B01C) is already green.
+    // ColorScheme: GREEN (not TUNG) — chosen when zone slots were keyed by color, to
+    // avoid colliding with TUNG_MEGA_JUNGLE. Slots are now explicit (ZONE_VARIANTS);
+    // this one is (MEGA_JUNGLE, GREEN), shared with dead-code GREEN_JUNGLE. GREEN fits
+    // the vanilla-style jungle feel, and its skyColor (0x24B01C) is already green.
     public static final BiomeDefinition SBIG_JUNGLE = new BiomeDefinition(
         "bicbiome:sbig_jungle",
         "Big Jungle",
@@ -1608,7 +1610,8 @@ public final class BiomeDefinitions {
     // instantiated in xz.java (BiomeGenBase). They represent Color × BiomeType cross products
     // the original author planned but never finished wiring up.
     //
-    // In the rebuild, these are fulfilled by combining an existing BiomeType with a ColorScheme.
+    // In the rebuild, each supplies decoration for a color zone of an existing BiomeType
+    // (see ZONE_VARIANTS).
     // They are listed here explicitly so every original class is accounted for.
 
     // --- BLUE_GRASS ---
@@ -2135,43 +2138,133 @@ public final class BiomeDefinitions {
     }
 
     // =====================================================================================
-    //  Zone-specific definition lookup
+    //  Zone-specific definitions
     // =====================================================================================
 
-    private static volatile Map<String, BiomeDefinition> zoneIndex;
+    /**
+     * Definitions that supply decoration rates for a zone inside a registered archetype:
+     * a NETHER zone in a MEGA_JUNGLE biome uses NETHER_MEGA_JUNGLE's sparse vegetation,
+     * not the lush Tung archetype. A zone with no entry uses the archetype's own definition.
+     *
+     * Listed explicitly, not matched by ColorScheme, so a definition's color never decides
+     * whether it is reachable. Where several original classes fit one slot, all are listed
+     * (primary first) and {@link #forZone(BiomeType, ZoneType, long, int, int)} picks one
+     * per zone region.
+     */
+    private static final Map<BiomeType, Map<ZoneType, List<BiomeDefinition>>> ZONE_VARIANTS = buildZoneVariants();
 
-    private static String zoneKey(BiomeType type, ColorScheme color) {
-        return type.name() + ":" + color.name();
+    private static Map<BiomeType, Map<ZoneType, List<BiomeDefinition>>> buildZoneVariants() {
+        Map<BiomeType, Map<ZoneType, List<BiomeDefinition>>> table =
+            new EnumMap<BiomeType, Map<ZoneType, List<BiomeDefinition>>>(BiomeType.class);
+        ZoneType[] nether = {ZoneType.NETHER, ZoneType.NETHER_HYBRID};
+        ZoneType[] glass = {ZoneType.GLASS, ZoneType.GLASS_HYBRID};
+
+        put(table, BiomeType.GRASSLAND, ZoneType.TUNG, TUNG_BASE);
+        put(table, BiomeType.GRASSLAND, ZoneType.PURPLE, PURPLE_GRASS);
+        put(table, BiomeType.GRASSLAND, ZoneType.YELLOW, YELLOW_GRASS);
+        put(table, BiomeType.GRASSLAND, ZoneType.BLUE, BLUE_GRASS);
+        put(table, BiomeType.GRASSLAND, ZoneType.GREEN, GREEN_GRASS);
+        put(table, BiomeType.GRASSLAND, ZoneType.ORANGE, ORANGE_GRASS);
+        put(table, BiomeType.GRASSLAND, ZoneType.RED, RED_GRASS);
+        put(table, BiomeType.GRASSLAND, nether, TUNG_SLAND);
+
+        put(table, BiomeType.FOREST, ZoneType.TUNG, TUNG_FHILLS);
+        put(table, BiomeType.FOREST, ZoneType.PURPLE, TUNG_BTFOREST);
+        put(table, BiomeType.FOREST, ZoneType.WHITE, TUNG_SFOREST);
+        put(table, BiomeType.FOREST, ZoneType.YELLOW, SYELLOW_FOREST);
+        put(table, BiomeType.FOREST, ZoneType.GREEN, TUNG_ATWOODS);
+
+        put(table, BiomeType.JUNGLE, ZoneType.TUNG, TUNG_JUNGLE);
+
+        put(table, BiomeType.MEGA_JUNGLE, ZoneType.TUNG, TUNG_MEGA_JUNGLE);
+        put(table, BiomeType.MEGA_JUNGLE, ZoneType.PURPLE, PURPLE_MEGA_JUNGLE, PURPLE_JUNGLE);
+        put(table, BiomeType.MEGA_JUNGLE, ZoneType.WHITE, WHITE_MEGA_JUNGLE, SSNOW_BIG_JUNGLE);
+        put(table, BiomeType.MEGA_JUNGLE, ZoneType.YELLOW, YELLOW_MEGA_JUNGLE, YELLOW_JUNGLE);
+        put(table, BiomeType.MEGA_JUNGLE, ZoneType.BLUE, BLUE_JUNGLE);
+        put(table, BiomeType.MEGA_JUNGLE, ZoneType.GREEN, SBIG_JUNGLE, GREEN_JUNGLE);
+        put(table, BiomeType.MEGA_JUNGLE, ZoneType.ORANGE, ORANGE_JUNGLE);
+        put(table, BiomeType.MEGA_JUNGLE, ZoneType.RED, RED_JUNGLE);
+        put(table, BiomeType.MEGA_JUNGLE, nether, NETHER_MEGA_JUNGLE);
+        put(table, BiomeType.MEGA_JUNGLE, glass, GLASS_MEGA_JUNGLE);
+
+        put(table, BiomeType.SWAMP, ZoneType.TUNG, DEAD_CODE_SWAMP);
+        put(table, BiomeType.SWAMP, ZoneType.GREEN, TUNG_GSWAMP);
+
+        put(table, BiomeType.HILLS, ZoneType.ORANGE, TUNG_GHILLS);
+        put(table, BiomeType.MOUNTAIN, ZoneType.TUNG, TUNG_TMOUNTAIN);
+        put(table, BiomeType.DESERT_MOUNTAIN, ZoneType.YELLOW, TUNG_DMOUNTAIN);
+
+        put(table, BiomeType.GEOMETRIC_PILLAR, ZoneType.TUNG, TUNG_PILLAR);
+        put(table, BiomeType.GEOMETRIC_PILLAR, ZoneType.PURPLE, PURPLE_PILLAR);
+        put(table, BiomeType.GEOMETRIC_PILLAR, ZoneType.WHITE, WHITE_PILLAR);
+        put(table, BiomeType.GEOMETRIC_PILLAR, ZoneType.YELLOW, YELLOW_PILLAR);
+        put(table, BiomeType.GEOMETRIC_PILLAR, nether, NETHER_PILLAR);
+        put(table, BiomeType.GEOMETRIC_PILLAR, glass, GLASS_PILLAR);
+
+        put(table, BiomeType.GEOMETRIC_TRIANGLE, ZoneType.TUNG, TUNG_TRIANGLE);
+        put(table, BiomeType.GEOMETRIC_TRIANGLE, ZoneType.PURPLE, PURPLE_TRIANGLE);
+        put(table, BiomeType.GEOMETRIC_TRIANGLE, ZoneType.WHITE, WHITE_TRIANGLE);
+        put(table, BiomeType.GEOMETRIC_TRIANGLE, ZoneType.YELLOW, YELLOW_TRIANGLE);
+        put(table, BiomeType.GEOMETRIC_TRIANGLE, nether, NETHER_TRIANGLE);
+        put(table, BiomeType.GEOMETRIC_TRIANGLE, glass, GLASS_TRIANGLE);
+
+        put(table, BiomeType.ISLAND, ZoneType.GREEN, TUNG_FISLAND);
+        put(table, BiomeType.MEADOW, ZoneType.TUNG, TUNG_MEADOW);
+        put(table, BiomeType.SAVANNA, ZoneType.TUNG, TUNG_SAVANNA);
+        put(table, BiomeType.WASTELAND, ZoneType.YELLOW, TUNG_WLAND);
+        put(table, BiomeType.GLACIER, glass, TUNG_GLACIER);
+        put(table, BiomeType.RAINFOREST, ZoneType.PURPLE, TUNG_RAINFOREST);
+        put(table, BiomeType.WINTER, ZoneType.WHITE, SWINTER);
+        return table;
     }
 
-    private static void ensureZoneIndex() {
-        if (zoneIndex != null) return;
-        synchronized (BiomeDefinitions.class) {
-            if (zoneIndex != null) return;
-            Map<String, BiomeDefinition> idx = new HashMap<String, BiomeDefinition>();
-            for (BiomeDefinition def : ALL) {
-                String key = zoneKey(def.type(), def.colorScheme());
-                if (!idx.containsKey(key)) {
-                    idx.put(key, def);
-                }
+    private static void put(Map<BiomeType, Map<ZoneType, List<BiomeDefinition>>> table,
+                            BiomeType archetype, ZoneType zone, BiomeDefinition... candidates) {
+        put(table, archetype, new ZoneType[] {zone}, candidates);
+    }
+
+    private static void put(Map<BiomeType, Map<ZoneType, List<BiomeDefinition>>> table,
+                            BiomeType archetype, ZoneType[] zones, BiomeDefinition... candidates) {
+        Map<ZoneType, List<BiomeDefinition>> byZone = table.get(archetype);
+        if (byZone == null) {
+            byZone = new EnumMap<ZoneType, List<BiomeDefinition>>(ZoneType.class);
+            table.put(archetype, byZone);
+        }
+        List<BiomeDefinition> list = Collections.unmodifiableList(Arrays.asList(candidates.clone()));
+        for (ZoneType zone : zones) {
+            if (byZone.put(zone, list) != null) {
+                throw new IllegalStateException("Duplicate zone slot " + archetype + ":" + zone);
             }
-            zoneIndex = idx;
         }
     }
 
     /**
-     * Look up a zone-specific BiomeDefinition for a given archetype and zone.
-     * Returns the definition whose BiomeType and ColorScheme match, or null
-     * if no zone-specific variant exists (e.g., CRYSTAL zones have no definitions).
-     *
-     * This allows zone-specific decoration rates: a NETHER zone in a MEGA_JUNGLE
-     * biome uses NETHER_MEGA_JUNGLE's sparse vegetation, not the lush Tung archetype.
+     * Every definition that supplies decoration for this zone in this archetype, primary
+     * first. Empty when the archetype's own definition applies.
+     */
+    public static List<BiomeDefinition> zoneVariants(BiomeType archetype, ZoneType zone) {
+        Map<ZoneType, List<BiomeDefinition>> byZone = ZONE_VARIANTS.get(archetype);
+        List<BiomeDefinition> candidates = byZone != null && zone != null ? byZone.get(zone) : null;
+        return candidates != null ? candidates : Collections.<BiomeDefinition>emptyList();
+    }
+
+    /**
+     * The primary definition for a zone in an archetype, or null when the archetype's own
+     * definition applies. Ignores alternates; see the positional overload.
      */
     public static BiomeDefinition forZone(BiomeType archetype, ZoneType zone) {
-        if (zone == null) return null;
-        ColorScheme color = zone.colorScheme();
-        if (color == null) return null;
-        ensureZoneIndex();
-        return zoneIndex.get(zoneKey(archetype, color));
+        List<BiomeDefinition> candidates = zoneVariants(archetype, zone);
+        return candidates.isEmpty() ? null : candidates.get(0);
+    }
+
+    /**
+     * The definition for the zone region at this position, or null when the archetype's
+     * own definition applies. Slots with alternates pick one per Voronoi zone cell
+     * ({@link ZoneResolver#regionVariant}), so a region keeps one choice throughout.
+     */
+    public static BiomeDefinition forZone(BiomeType archetype, ZoneType zone, long worldSeed, int x, int z) {
+        List<BiomeDefinition> candidates = zoneVariants(archetype, zone);
+        if (candidates.isEmpty()) return null;
+        return candidates.get(ZoneResolver.regionVariant(worldSeed, x, z, candidates.size()));
     }
 }

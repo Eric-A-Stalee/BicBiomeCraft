@@ -79,6 +79,25 @@ public final class ZoneResolver {
      * @return the ZoneType governing surface, trees, mobs, and fire at this position
      */
     public static ZoneType getZone(long worldSeed, int x, int z, BiomeType archetype) {
+        // The nearest seed point's hash determines the zone type
+        return rollZoneType(nearestCellHash(worldSeed, x, z), archetype);
+    }
+
+    /**
+     * Picks one of {@code count} alternatives for the Voronoi zone cell containing
+     * this position. Every position in a cell gets the same answer, so a zone region
+     * keeps one choice throughout. Uses hash bits 48..63, which neither the seed-point
+     * jitter (0..15) nor the zone roll (16..47) reads.
+     *
+     * @return an index in [0, count), or 0 when count is 1 or less
+     */
+    public static int regionVariant(long worldSeed, int x, int z, int count) {
+        if (count <= 1) return 0;
+        return (int) ((nearestCellHash(worldSeed, x, z) >>> 48) % count);
+    }
+
+    /** Hash of the nearest jittered seed point in the 3x3 cells around the position. */
+    private static long nearestCellHash(long worldSeed, int x, int z) {
         // Find which Voronoi cell this position belongs to
         int cellX = x >= 0 ? x / CELL_SIZE : ((x + 1) / CELL_SIZE) - 1;
         int cellZ = z >= 0 ? z / CELL_SIZE : ((z + 1) / CELL_SIZE) - 1;
@@ -108,9 +127,7 @@ public final class ZoneResolver {
                 }
             }
         }
-
-        // The nearest seed point's hash determines the zone type
-        return rollZoneType(nearestHash, archetype);
+        return nearestHash;
     }
 
     /**

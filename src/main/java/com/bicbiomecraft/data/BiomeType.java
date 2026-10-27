@@ -160,6 +160,15 @@ public enum BiomeType {
     public float continentalnessMax() { return continentalnessMax; }
     public Set<StructureAffinity> structureAffinities() { return structureAffinities; }
 
+    /**
+     * The one zone character of an archetype that opts out of per-position zone
+     * variation (surface swaps, zone spawns, fire, zone decoration), or null when
+     * zones vary. Its weight table must contain only this zone.
+     */
+    public ZoneType fixedZone() {
+        return this == DEATH ? ZoneType.NETHER : null;
+    }
+
     /** Ecology defaults, not climate-placement ranges or permission for every structure. */
     public BiomeClassification classification() {
         switch (this) {
