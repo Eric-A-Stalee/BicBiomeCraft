@@ -210,26 +210,12 @@ final class ZoneWeightTables {
     };
 
     // -------------------------------------------------------------------------
-    // ALL_TREES — most diverse biome, every zone roughly equal
+    // ALL_TREES — the rainbow biome: one TUNG zone, colored throughout by the
+    // CHROMATIC scheme's position palette. Fixed-color zones would duplicate the
+    // palette's own colors inside the same biome (user decision, 2026-10).
     // -------------------------------------------------------------------------
-    // Nether: 7%, Glass: 6%
     static final ZoneWeight[] ALL_TREES = {
-        new ZoneWeight(ZoneType.TUNG,              0.13),
-        new ZoneWeight(ZoneType.PURPLE,            0.11),
-        new ZoneWeight(ZoneType.WHITE,             0.10),
-        new ZoneWeight(ZoneType.YELLOW,            0.09),
-        new ZoneWeight(ZoneType.BLUE,              0.05),
-        new ZoneWeight(ZoneType.GREEN,             0.05),
-        new ZoneWeight(ZoneType.ORANGE,            0.05),
-        new ZoneWeight(ZoneType.RED,               0.05),
-        new ZoneWeight(ZoneType.NETHER,            0.04),
-        new ZoneWeight(ZoneType.GLASS,             0.04),
-        new ZoneWeight(ZoneType.CRYSTAL,           0.07),
-        new ZoneWeight(ZoneType.MUSHROOM,          0.07),
-        new ZoneWeight(ZoneType.NETHER_HYBRID,     0.03),
-        new ZoneWeight(ZoneType.GLASS_HYBRID,      0.02),
-        new ZoneWeight(ZoneType.CRYSTAL_HYBRID,    0.04),
-        new ZoneWeight(ZoneType.MUSHROOM_HYBRID,   0.06),
+        new ZoneWeight(ZoneType.TUNG,              1.0),
     };
 
     // -------------------------------------------------------------------------
