@@ -181,8 +181,21 @@ tasks.register('biomeClassificationTest', JavaExec) {
     }
 }
 
+tasks.register('dataPackFormatTest', JavaExec) {
+    group = 'verification'
+    description = 'Check datapack folders, recipe results and loot predicates use 1.21.1 formats.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.bicbiomecraft.impl.DataPackFormatTest'
+    javaLauncher = boundaryTestLauncher
+    enableAssertions = true
+    maxHeapSize = '512m'
+    args file('src/main/resources/data').absolutePath
+}
+
 tasks.named('check') {
-    dependsOn tasks.named('boundaryRegressionTest'), tasks.named('surfaceFreezingTest'), tasks.named('biomeClassificationTest')
+    dependsOn tasks.named('boundaryRegressionTest'), tasks.named('surfaceFreezingTest'), tasks.named('biomeClassificationTest'),
+        tasks.named('dataPackFormatTest')
 }
 
 // Explicit CPU-only comparison, never part of routine build/check.

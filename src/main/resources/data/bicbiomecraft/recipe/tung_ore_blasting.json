@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:blasting",
+  "ingredient": {
+    "item": "bicbiomecraft:tung_ore"
+  },
+  "result": {"id": "bicbiomecraft:tung_ingot"},
+  "experience": 1.0,
+  "cookingtime": 100
+}

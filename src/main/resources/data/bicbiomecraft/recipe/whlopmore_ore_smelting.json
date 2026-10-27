@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "bicbiomecraft:whlopmore_ore"
+  },
+  "result": {"id": "bicbiomecraft:whlopmore_ingot"},
+  "experience": 1.0,
+  "cookingtime": 200
+}

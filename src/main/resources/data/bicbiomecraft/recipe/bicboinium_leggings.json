@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "I I",
+    "I I"
+  ],
+  "key": {
+    "I": {
+      "item": "bicbiomecraft:bicboinium_ingot"
+    }
+  },
+  "result": {
+    "id": "bicbiomecraft:bicboinium_leggings"
+  }
+}

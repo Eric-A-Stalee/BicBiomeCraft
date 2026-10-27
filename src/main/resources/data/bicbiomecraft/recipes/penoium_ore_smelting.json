@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "bicbiomecraft:penoium_ore"
-  },
-  "result": "bicbiomecraft:penoium_ingot",
-  "experience": 1.0,
-  "cookingtime": 200
-}

@@ -1,18 +1,16 @@
 package com.bicbiomecraft.impl;
 
 /**
- * Recipe registration -- STUBBED for 1.13.2.
+ * Recipe registration -- STUBBED since 1.13.2.
  *
- * In 1.13.2, all recipes (including smelting) must be JSON files in
- * data/bicbiomecraft/recipes/. GameRegistry.addSmelting() is removed.
+ * All recipes (including smelting and blasting) are JSON files in
+ * data/bicbiomecraft/recipe/ (singular since 1.21). GameRegistry.addSmelting() is removed.
  *
- * Smelting recipe JSON format:
+ * Smelting recipe JSON format (1.21.1):
  *   { "type": "minecraft:smelting",
  *     "ingredient": { "item": "bicbiomecraft:harmura_ore" },
- *     "result": "bicbiomecraft:harmura_ingot",
+ *     "result": { "id": "bicbiomecraft:harmura_ingot" },
  *     "experience": 1.0, "cookingtime": 200 }
- *
- * TODO: Generate smelting JSON files for all 8 materials.
  */
 public class ModRecipes {
 

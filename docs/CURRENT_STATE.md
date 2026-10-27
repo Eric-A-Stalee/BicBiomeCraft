@@ -1,5 +1,9 @@
 # Current State
 
+## Datapack JSON migrated to 1.21.1 formats, October 2026
+
+The shipped datapack still used pre-1.21 folder names, which 1.21.1 ignores without warning: `recipes/`, `loot_tables/`, `tags/blocks/` and `tags/items/` are now `recipe/`, `loot_table/`, `tags/block/` and `tags/item/`. Block loot table IDs keep their `blocks/` subfolder, and `tags/worldgen/biome/` and `neoforge/biome_modifier/` were already correct. All 126 recipe results now use the 1.20.5+ item stack shape (`{"id": ...}`; cooking results were bare strings). The 39 silk-touch `match_tool` conditions now use `predicates` → `minecraft:enchantments`; the old top-level `enchantments` key is ignored in 1.21, so those conditions would have matched any tool. These formats were checked against vanilla 1.21.1 data. `dataPackFormatTest` (part of `check`) passes on this tree and on vanilla 1.21.1 data, and fails on the previous tree. It has not yet been confirmed in game (crafting, smelting, block drops, leaf shears/silk touch, tool-gated mining).
+
 ## Shared biome classification integrated, September 2026
 
 Pure-data metadata is committed as `2471d27` on `data-layer`, integrated into NeoForge 1.21.1 through subtree merge `f64e65b`. The version subtree matches the shared branch exactly. The separate implementation commit adds runtime general tags, preserved vanilla structure exclusions, optional adapters and regression tests. The committed build remains on BIF 2.1.0. See [classification design and validation](BIOME_COMPATIBILITY_2026_09.md).

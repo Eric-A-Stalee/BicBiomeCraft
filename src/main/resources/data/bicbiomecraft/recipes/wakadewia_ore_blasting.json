@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:blasting",
-  "ingredient": {
-    "item": "bicbiomecraft:wakadewia_ore"
-  },
-  "result": "bicbiomecraft:wakadewia_ingot",
-  "experience": 1.0,
-  "cookingtime": 100
-}

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:blasting",
+  "ingredient": {
+    "item": "bicbiomecraft:skinkium_ore"
+  },
+  "result": {"id": "bicbiomecraft:skinkium_ingot"},
+  "experience": 1.0,
+  "cookingtime": 100
+}

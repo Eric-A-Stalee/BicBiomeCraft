@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "ISI",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "bicbiomecraft:tung_ingot"
+    },
+    "S": {
+      "item": "bicbiomecraft:firerar_staff"
+    }
+  },
+  "result": {
+    "id": "bicbiomecraft:warsong_firerar_staff"
+  }
+}

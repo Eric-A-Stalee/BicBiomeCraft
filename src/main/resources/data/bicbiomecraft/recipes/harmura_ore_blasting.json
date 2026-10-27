@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:blasting",
-  "ingredient": {
-    "item": "bicbiomecraft:harmura_ore"
-  },
-  "result": "bicbiomecraft:harmura_ingot",
-  "experience": 1.0,
-  "cookingtime": 100
-}
